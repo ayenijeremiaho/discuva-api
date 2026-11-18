@@ -1,4 +1,5 @@
 import { NetworkShareService } from '../../network-share/network-share.service';
+import { PlatformSettingKey } from '../../platform-admin/enum/platform-setting-key.enum';
 import {
   BadRequestException,
   ConflictException,
@@ -472,15 +473,23 @@ export class AccountSignInService {
     profile: boolean;
     network: boolean;
     inNetwork: boolean;
+    discover: boolean;
   }> {
     const tenantId = this.cls.get('tenantId');
-    const [available, profile, network, rootId] = await Promise.all([
+    const [available, profile, network, rootId, discover] = await Promise.all([
       this.accounts.isOn(),
       this.accounts.isProfileOn(),
       this.accounts.isNetworkOn(),
       tenantId ? this.networkShare.networkRootOf(tenantId) : null,
+      this.accounts.readModeOn(PlatformSettingKey.DISCOVER_MODE),
     ]);
-    return { available, profile, network, inNetwork: network && !!rootId };
+    return {
+      available,
+      profile,
+      network,
+      inNetwork: network && !!rootId,
+      discover,
+    };
   }
 
   // What the member app shows on Account and after sign-in.
