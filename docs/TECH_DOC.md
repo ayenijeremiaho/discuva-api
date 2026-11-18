@@ -2829,7 +2829,7 @@ A network is a **tree of churches** under one top church. Each church is still i
 
 Discover is the public directory of verified churches and groups on the website. Slice A (this part) builds the shared table and the church's listing settings; the public pages, plan a visit and events near me come next.
 
-**Switch:** platform setting `discover_mode` (0 off, 1 test churches in `DISCUVA_ACCOUNT_TEST_TENANTS`, 2 everyone). It doesn't depend on One Discuva sign-in. At 0 no Discover work runs: saves queue nothing (one cached read), and a rebuild already queued is dropped, so existing rows stay for when it's switched back on. `DiscoverQueueService.isOnFor(tenantId)` reads it for one church.
+**Switch:** platform setting `discover_mode` (0 off, 1 test churches in `DISCUVA_ACCOUNT_TEST_TENANTS`, 2 everyone). It doesn't depend on One Discuva sign-in. At 0 no Discover work runs: saves queue nothing (one cached read), and a rebuild already queued is dropped, so existing rows stay for when it's switched back on. `DiscoverQueueService.isOnFor(tenantId)` reads it for one church. The apps learn it from `GET /auth/account/available` (`discover: true|false`); the admin portal shows Church Settings → Discover Listing only while it's on.
 
 **Who is listed:** active, not archived or closed, `verified_at` set, `org_type` CHURCH or GROUP (ministries/NGOs are left out until NGO v1). Churches are listed by default; groups only when an owner switches the listing on (`discover_settings.listed` null = the default). Branches are listed one by one under their path name ("ABC Church · Ikeja").
 
@@ -17350,7 +17350,7 @@ A network is a **tree of churches** under one top church. Each church is still i
 
 Discover is the public directory of verified churches and groups on the website. Slice A (this part) builds the shared table and the church's listing settings; the public pages, plan a visit and events near me come next.
 
-**Switch:** platform setting `discover_mode` (0 off, 1 test churches in `DISCUVA_ACCOUNT_TEST_TENANTS`, 2 everyone). It doesn't depend on One Discuva sign-in. At 0 no Discover work runs: saves queue nothing (one cached read), and a rebuild already queued is dropped, so existing rows stay for when it's switched back on. `DiscoverQueueService.isOnFor(tenantId)` reads it for one church.
+**Switch:** platform setting `discover_mode` (0 off, 1 test churches in `DISCUVA_ACCOUNT_TEST_TENANTS`, 2 everyone). It doesn't depend on One Discuva sign-in. At 0 no Discover work runs: saves queue nothing (one cached read), and a rebuild already queued is dropped, so existing rows stay for when it's switched back on. `DiscoverQueueService.isOnFor(tenantId)` reads it for one church. The apps learn it from `GET /auth/account/available` (`discover: true|false`); the admin portal shows Church Settings → Discover Listing only while it's on.
 
 **Who is listed:** active, not archived or closed, `verified_at` set, `org_type` CHURCH or GROUP (ministries/NGOs are left out until NGO v1). Churches are listed by default; groups only when an owner switches the listing on (`discover_settings.listed` null = the default). Branches are listed one by one under their path name ("ABC Church · Ikeja").
 
