@@ -220,6 +220,9 @@ export class TenantModule implements NestModule {
         // subdomain in its Host header at all — same no-Host-header
         // reasoning as the excludes above.
         { path: 'v1/billing/public/{*path}', method: RequestMethod.ALL },
+        // Discover is the public directory across churches, served to discuva-web.
+        { path: 'v1/discover', method: RequestMethod.GET },
+        { path: 'v1/discover/{*path}', method: RequestMethod.ALL },
         { path: '/', method: RequestMethod.GET },
         { path: 'docs', method: RequestMethod.GET },
         { path: 'health', method: RequestMethod.GET },

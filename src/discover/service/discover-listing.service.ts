@@ -29,6 +29,8 @@ import {
   DISCOVER_MAX_MEETING_TIMES,
 } from '../discover.constants';
 import { DiscoverQueueService, LISTABLE_TYPES } from './discover-queue.service';
+import { CacheService } from '../../utility/service/cache.service';
+import { listingCacheKey } from './discover-public.service';
 
 type ListingRow = Omit<
   DiscoverListing,
@@ -90,6 +92,7 @@ export class DiscoverListingService {
     @InjectRepository(Page)
     private readonly pageRepo: Repository<Page>,
     private readonly queue: DiscoverQueueService,
+    private readonly cache: CacheService,
     private readonly cls: ClsService<AppClsStore>,
     private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
   ) {}
@@ -111,6 +114,7 @@ export class DiscoverListingService {
     );
     if (!row) {
       await this.listingRepo.delete({ tenantId });
+      this.cache.delGlobal(listingCacheKey(church.subdomain));
       return false;
     }
     // Staff moderation (hidden_at, hidden_reason) is never overwritten by a rebuild.
@@ -127,6 +131,7 @@ export class DiscoverListingService {
         ['tenant_id'],
       )
       .execute();
+    this.cache.delGlobal(listingCacheKey(church.subdomain));
     return true;
   }
 

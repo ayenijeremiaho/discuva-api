@@ -106,6 +106,7 @@ describe('DiscoverListingService', () => {
       venueRepo as any,
       pageRepo as any,
       queue as any,
+      { delGlobal: jest.fn() } as any,
       cls as any,
       {} as any,
     );

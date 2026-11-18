@@ -29912,6 +29912,126 @@
       ]
     },
     {
+      "name": "Discover (Public)",
+      "item": [
+        {
+          "name": "Search Discover",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/discover?q=grace&type=church&lat=6.6&lng=3.35&page=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "discover"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "grace"
+                },
+                {
+                  "key": "type",
+                  "value": "church"
+                },
+                {
+                  "key": "lat",
+                  "value": "6.6"
+                },
+                {
+                  "key": "lng",
+                  "value": "3.35"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                }
+              ]
+            },
+            "description": "No sign-in. 20 listings a page. q matches name or town; type church or group; lat and lng together sort by distance within 100 km and add distanceKm. 404 while Discover is off. Cached 5 minutes."
+          }
+        },
+        {
+          "name": "Discover map pins",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/discover/map?south=6.4&west=3.2&north=6.8&east=3.6&type=church",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "discover",
+                "map"
+              ],
+              "query": [
+                {
+                  "key": "south",
+                  "value": "6.4"
+                },
+                {
+                  "key": "west",
+                  "value": "3.2"
+                },
+                {
+                  "key": "north",
+                  "value": "6.8"
+                },
+                {
+                  "key": "east",
+                  "value": "3.6"
+                },
+                {
+                  "key": "type",
+                  "value": "church"
+                }
+              ]
+            },
+            "description": "No sign-in. Up to 200 pins inside the visible map area."
+          }
+        },
+        {
+          "name": "Discover listing",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/discover/{{churchAddress}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "discover",
+                "{{churchAddress}}"
+              ]
+            },
+            "description": "No sign-in. One listing with all its meeting times. 404 when it isn't listed."
+          }
+        },
+        {
+          "name": "Discover sitemap",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/discover/sitemap",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "discover",
+                "sitemap"
+              ]
+            },
+            "description": "No sign-in. Every listed address with its last update, for the website's sitemap."
+          }
+        }
+      ]
+    },
+    {
       "name": "Reminder Settings",
       "item": [
         {

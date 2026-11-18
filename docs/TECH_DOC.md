@@ -2851,6 +2851,13 @@ Discover is the public directory of verified churches and groups on the website.
 - `GET /discover-listing`: `discoverOn`, `listed`, `notListedReason` (`DISCOVER_OFF`, `NOT_VERIFIED`, `NOT_ACTIVE`, `TYPE_NOT_LISTED`, `SWITCHED_OFF` or null), `hiddenByStaff` (`{at, reason}` or null), `lastBuiltAt`, `services` (`id`, `name`, `pattern`, `interval`, `shown`, `note`), published `pages` (`id`, `title`, `slug`), `pageId`, `town`, `region`, `visitExpiryDays`, and `preview` (the row a rebuild would write, built live).
 - `PATCH /discover-listing`: any of `listed` (owners only, else 403), `hiddenSeries`, `seriesNotes`, `pageId` (must be published, else 400), `town`, `region`, `visitExpiryDays`. Returns the same view and rebuilds straight away.
 
+**Public API (slice B)** — `DiscoverPublicController`, `@Public()`, excluded from `TenantMiddleware` (`v1/discover`, `v1/discover/{*path}`), throttled to 120 requests a minute per IP. Every answer is cached in Redis for 5 minutes (`discover:<kind>:<hash of the query>`); a rebuild clears that church's `discover:listing:<address>` straight away. At Off every route is 404; at Test only churches on the test list appear. Rows are joined to `tenants` on its primary key so a church that was deactivated, archived, closed or unverified since its last rebuild drops out at once; hidden rows never show.
+- `GET /discover?q=&type=church|group&lat=&lng=&page=`: 20 cards a page (`page` 1–50). `q` matches name or town (`ILIKE`, wildcards escaped). With `lat` and `lng` (both or neither), only listings within 100 km, nearest first, each with `distanceKm`; the box is applied first so the `(latitude, longitude)` index narrows the rows. Without them, by name. Cards carry the first 2 meeting times. Returns `{ data, page, total, totalPages }`.
+- `GET /discover/map?south=&west=&north=&east=&type=`: up to 200 pins in the visible area (`address`, `name`, `orgType`, `latitude`, `longitude`, `approximate`).
+- `GET /discover/:address`: one listing with all its meeting times, street address (null for groups), support email and page slug. 404 when it isn't listed.
+- `GET /discover/sitemap`: every listed address with its `updatedAt`, for the website's sitemap.
+- **Measured** on 5,000 listings: every query under 7 ms; map and near-me use `idx_discover_listings_lat_lng`, one listing uses `uq_discover_listings_address`.
+
 **Database cost:** no scheduled work. Each save to the tables above costs one cached setting read and, at most once a minute, one Redis mark and one delayed job. Each rebuild is about 6 indexed reads and one upsert.
 
 ### Forms (`src/forms/`)
@@ -17371,6 +17378,13 @@ Discover is the public directory of verified churches and groups on the website.
 **Admin endpoints** (`AdminGuard`, `CHURCH_PROFILE_WRITE`):
 - `GET /discover-listing`: `discoverOn`, `listed`, `notListedReason` (`DISCOVER_OFF`, `NOT_VERIFIED`, `NOT_ACTIVE`, `TYPE_NOT_LISTED`, `SWITCHED_OFF` or null), `hiddenByStaff` (`{at, reason}` or null), `lastBuiltAt`, `services` (`id`, `name`, `pattern`, `interval`, `shown`, `note`), published `pages` (`id`, `title`, `slug`), `pageId`, `town`, `region`, `visitExpiryDays`, and `preview` (the row a rebuild would write, built live).
 - `PATCH /discover-listing`: any of `listed` (owners only, else 403), `hiddenSeries`, `seriesNotes`, `pageId` (must be published, else 400), `town`, `region`, `visitExpiryDays`. Returns the same view and rebuilds straight away.
+
+**Public API (slice B)** — `DiscoverPublicController`, `@Public()`, excluded from `TenantMiddleware` (`v1/discover`, `v1/discover/{*path}`), throttled to 120 requests a minute per IP. Every answer is cached in Redis for 5 minutes (`discover:<kind>:<hash of the query>`); a rebuild clears that church's `discover:listing:<address>` straight away. At Off every route is 404; at Test only churches on the test list appear. Rows are joined to `tenants` on its primary key so a church that was deactivated, archived, closed or unverified since its last rebuild drops out at once; hidden rows never show.
+- `GET /discover?q=&type=church|group&lat=&lng=&page=`: 20 cards a page (`page` 1–50). `q` matches name or town (`ILIKE`, wildcards escaped). With `lat` and `lng` (both or neither), only listings within 100 km, nearest first, each with `distanceKm`; the box is applied first so the `(latitude, longitude)` index narrows the rows. Without them, by name. Cards carry the first 2 meeting times. Returns `{ data, page, total, totalPages }`.
+- `GET /discover/map?south=&west=&north=&east=&type=`: up to 200 pins in the visible area (`address`, `name`, `orgType`, `latitude`, `longitude`, `approximate`).
+- `GET /discover/:address`: one listing with all its meeting times, street address (null for groups), support email and page slug. 404 when it isn't listed.
+- `GET /discover/sitemap`: every listed address with its `updatedAt`, for the website's sitemap.
+- **Measured** on 5,000 listings: every query under 7 ms; map and near-me use `idx_discover_listings_lat_lng`, one listing uses `uq_discover_listings_address`.
 
 **Database cost:** no scheduled work. Each save to the tables above costs one cached setting read and, at most once a minute, one Redis mark and one delayed job. Each rebuild is about 6 indexed reads and one upsert.
 

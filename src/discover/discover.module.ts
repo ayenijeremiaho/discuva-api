@@ -16,6 +16,8 @@ import { DiscoverSettingsService } from './service/discover-settings.service';
 import { DiscoverProcessor } from './processor/discover.processor';
 import { DiscoverSubscriber } from './discover.subscriber';
 import { DiscoverSettingsController } from './controller/discover-settings.controller';
+import { DiscoverPublicController } from './controller/discover-public.controller';
+import { DiscoverPublicService } from './service/discover-public.service';
 
 // Global so profile, verification and console code can queue listing rebuilds without importing Discover.
 @Global()
@@ -31,11 +33,12 @@ import { DiscoverSettingsController } from './controller/discover-settings.contr
     ]),
     BullModule.registerQueue({ name: DISCOVER_QUEUE }),
   ],
-  controllers: [DiscoverSettingsController],
+  controllers: [DiscoverSettingsController, DiscoverPublicController],
   providers: [
     DiscoverQueueService,
     DiscoverListingService,
     DiscoverSettingsService,
+    DiscoverPublicService,
     DiscoverProcessor,
     DiscoverSubscriber,
   ],
