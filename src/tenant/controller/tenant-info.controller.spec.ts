@@ -1,3 +1,4 @@
+import { DiscoverQueueService } from '../../discover/service/discover-queue.service';
 import { ProtectedNameService } from '../../protected-name/protected-name.service';
 import { AccountTypeService } from '../../account-type/account-type.service';
 import { TenantReportService } from '../service/tenant-report.service';
@@ -108,6 +109,15 @@ describe('TenantInfoController', () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [TenantInfoController],
       providers: [
+        {
+          provide: DiscoverQueueService,
+          useValue: {
+            changed: jest.fn().mockResolvedValue(undefined),
+            changedFor: jest.fn().mockResolvedValue(undefined),
+            rebuildNow: jest.fn().mockResolvedValue(undefined),
+            switchChanged: jest.fn().mockResolvedValue(0),
+          },
+        },
         {
           provide: ProtectedNameService,
           useValue: mockProtectedNames,

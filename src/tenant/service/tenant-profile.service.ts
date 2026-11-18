@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { DiscoverQueueService } from '../../discover/service/discover-queue.service';
 import { ProtectedNameService } from '../../protected-name/protected-name.service';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ClsService } from 'nestjs-cls';
@@ -29,6 +30,7 @@ export class TenantProfileService {
     private readonly cacheService: CacheService,
     private readonly auditLogService: AuditLogService,
     private readonly protectedNames: ProtectedNameService,
+    private readonly discover: DiscoverQueueService,
   ) {}
 
   async getCurrentTenant(): Promise<Tenant> {
@@ -81,6 +83,7 @@ export class TenantProfileService {
   clearBranding(tenant: Pick<Tenant, 'id' | 'networkRootId'>): void {
     this.cacheService.del(`tenant-branding:${tenant.id}`);
     this.cacheService.delGlobal(churchTimezoneKey(tenant.id));
+    this.queueDiscover(tenant.id);
     if (tenant.networkRootId !== tenant.id) return;
     this.tenantRepository
       .find({ where: { networkRootId: tenant.id }, select: { id: true } })
@@ -88,12 +91,18 @@ export class TenantProfileService {
         rows
           .filter((r) => r.id !== tenant.id)
           .forEach((r) =>
-            this.cls.runWith({ tenantId: r.id } as AppClsStore, () =>
-              this.cacheService.del(`tenant-branding:${r.id}`),
-            ),
+            this.cls.runWith({ tenantId: r.id } as AppClsStore, () => {
+              this.cacheService.del(`tenant-branding:${r.id}`);
+              // Branch listings carry the top church's name.
+              this.queueDiscover(r.id);
+            }),
           ),
       )
       .catch(() => undefined);
+  }
+
+  private queueDiscover(tenantId: string): void {
+    this.discover.changedFor(tenantId).catch(() => undefined);
   }
 
   // Verified accounts were checked by a person; others can't rename into a protected name.

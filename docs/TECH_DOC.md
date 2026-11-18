@@ -2825,6 +2825,34 @@ A network is a **tree of churches** under one top church. Each church is still i
 
 **Removed in Phase 4:** branch invites, link requests, leaving a parent, unlinking a branch, and the data-sharing switch. Migration `1806604800000-AddChurchNetworkTree` drops `tenant_branch_invites` and `tenant_branch_link_requests` only if they're empty.
 
+### Discover (`src/discover/`, Phase 5)
+
+Discover is the public directory of verified churches and groups on the website. Slice A (this part) builds the shared table and the church's listing settings; the public pages, plan a visit and events near me come next.
+
+**Switch:** platform setting `discover_mode` (0 off, 1 test churches in `DISCUVA_ACCOUNT_TEST_TENANTS`, 2 everyone). It doesn't depend on One Discuva sign-in. At 0 no Discover work runs: saves queue nothing (one cached read), and a rebuild already queued is dropped, so existing rows stay for when it's switched back on. `DiscoverQueueService.isOnFor(tenantId)` reads it for one church.
+
+**Who is listed:** active, not archived or closed, `verified_at` set, `org_type` CHURCH or GROUP (ministries/NGOs are left out until NGO v1). Churches are listed by default; groups only when an owner switches the listing on (`discover_settings.listed` null = the default). Branches are listed one by one under their path name ("ABC Church · Ikeja").
+
+**Shared table (root):** `discover_listings`, one row per listed church, primary key `tenant_id` (FK `tenants`, cascade). Columns: `address` (the church's subdomain, unique), `name`, `org_type`, `logo_url`, `tagline`, `street_address`, `town`, `region`, `country_code`, `latitude`, `longitude`, `approximate`, `venue_name`, `meeting_times` jsonb, `support_email`, `page_slug`, `hidden_at`, `hidden_reason`, `updated_at`. Indexes (all partial on `hidden_at IS NULL`): trigram GIN on `name` and on `town` (search), `(latitude, longitude)` where a pin exists (map area), `(country_code, name)` (default list). Migration `1807555200000-AddDiscoverListings`.
+- **Town, region, country** come from the sign-up details (`tenants.request_details` city/state/countryCode) unless the church typed its own town and region.
+- **Pin and address:** the venue of the first listed service (slot override, else its config's default venue), else the church's first venue by name. **Groups** never show a street or venue name, and their pin is rounded to two decimal places (about 1 km), with `approximate = true`.
+- **`meeting_times`:** up to 6 active repeating services whose audience is everyone, minus the ones the church unticked, by name. Each holds `seriesId`, `name`, `pattern`, `interval`, the church's `note`, its open-to-everyone `slots` (`name`, church-local `time` "HH:mm", `venue`), up to 8 upcoming generated `dates` (church-local) and `skipped` dates (occurrences in that window with no service). Readers pick the next date at read time, so the row never goes stale, and show "Not meeting <skipped> · next: <date>" when a skipped date comes first. Slots narrowed to workers or a group are left out; a service with none left is skipped.
+- **`page_slug`:** the church's chosen published Discuva Page; empty means the listing links to the church's own address.
+- **Staff moderation:** `hidden_at` / `hidden_reason` are never overwritten by a rebuild (the upsert names every other column).
+
+**Church settings (tenant):** `discover_settings`, a single row (`id` 1, check constraint): `listed` (null default / true / false), `hidden_series` uuid[], `series_notes` jsonb (series id → note, 120 characters max), `page_id`, `town`, `region`, `visit_expiry_days` (1–30, default 7; used by plan a visit). Migration `tenant/1806652800000-AddDiscoverSettings`.
+
+**Rebuilds: changes, not a timer.** Queue `discover`, job `listing`, fixed job id `listing:<tenantId>`.
+- **After edits:** a write to `events`, `event_series`, `service_slots`, `event_config`, `venues`, `pages` or `discover_settings` (any code path, via `DiscoverSubscriber`), or a church profile change (`TenantProfileService.clearBranding`, which also rebuilds branches when the top church changes), takes a 60-second Redis mark `discover-mark:<tenantId>` and books one rebuild a minute later. Later saves inside that minute cost one Redis check. Generated services arriving from the nightly series job refresh the dates this way.
+- **Straight away:** verifying a church (`ChurchRequestService.decideVerification`), saving the Discover listing settings, and raising `discover_mode` in the console (`PATCH /platform/settings/discover_mode`), which queues one build per eligible church. Lowering it queues nothing.
+- **The job** (`DiscoverListingService.rebuild`) reads the church row, then, inside its schema: the settings row, active open series, their upcoming events with slots and venues (one query), the first venue, and the chosen page. It upserts the row or deletes it when the church shouldn't be listed. About 6 queries per church per burst of edits.
+
+**Admin endpoints** (`AdminGuard`, `CHURCH_PROFILE_WRITE`):
+- `GET /discover-listing`: `discoverOn`, `listed`, `notListedReason` (`DISCOVER_OFF`, `NOT_VERIFIED`, `NOT_ACTIVE`, `TYPE_NOT_LISTED`, `SWITCHED_OFF` or null), `hiddenByStaff` (`{at, reason}` or null), `lastBuiltAt`, `services` (`id`, `name`, `pattern`, `interval`, `shown`, `note`), published `pages` (`id`, `title`, `slug`), `pageId`, `town`, `region`, `visitExpiryDays`, and `preview` (the row a rebuild would write, built live).
+- `PATCH /discover-listing`: any of `listed` (owners only, else 403), `hiddenSeries`, `seriesNotes`, `pageId` (must be published, else 400), `town`, `region`, `visitExpiryDays`. Returns the same view and rebuilds straight away.
+
+**Database cost:** no scheduled work. Each save to the tables above costs one cached setting read and, at most once a minute, one Redis mark and one delayed job. Each rebuild is about 6 indexed reads and one upsert.
+
 ### Forms (`src/forms/`)
 
 Admin-built dynamic forms — not tied to any one use case (events, surveys, sign-ups, and admin-recorded pastoral
@@ -17317,6 +17345,34 @@ A network is a **tree of churches** under one top church. Each church is still i
 **Console:** `GET /platform/networks` (TENANTS_READ) lists every network `{ rootId, name, subdomain, churches, levels }`. `GET /platform/networks/:rootId` returns the whole tree with each church's `memberCount` from `tenant_rollups`, the level names, the last 20 moves, closings and overseers' names. Structure and figures only, never members' details.
 
 **Removed in Phase 4:** branch invites, link requests, leaving a parent, unlinking a branch, and the data-sharing switch. Migration `1806604800000-AddChurchNetworkTree` drops `tenant_branch_invites` and `tenant_branch_link_requests` only if they're empty.
+
+### Discover (`src/discover/`, Phase 5)
+
+Discover is the public directory of verified churches and groups on the website. Slice A (this part) builds the shared table and the church's listing settings; the public pages, plan a visit and events near me come next.
+
+**Switch:** platform setting `discover_mode` (0 off, 1 test churches in `DISCUVA_ACCOUNT_TEST_TENANTS`, 2 everyone). It doesn't depend on One Discuva sign-in. At 0 no Discover work runs: saves queue nothing (one cached read), and a rebuild already queued is dropped, so existing rows stay for when it's switched back on. `DiscoverQueueService.isOnFor(tenantId)` reads it for one church.
+
+**Who is listed:** active, not archived or closed, `verified_at` set, `org_type` CHURCH or GROUP (ministries/NGOs are left out until NGO v1). Churches are listed by default; groups only when an owner switches the listing on (`discover_settings.listed` null = the default). Branches are listed one by one under their path name ("ABC Church · Ikeja").
+
+**Shared table (root):** `discover_listings`, one row per listed church, primary key `tenant_id` (FK `tenants`, cascade). Columns: `address` (the church's subdomain, unique), `name`, `org_type`, `logo_url`, `tagline`, `street_address`, `town`, `region`, `country_code`, `latitude`, `longitude`, `approximate`, `venue_name`, `meeting_times` jsonb, `support_email`, `page_slug`, `hidden_at`, `hidden_reason`, `updated_at`. Indexes (all partial on `hidden_at IS NULL`): trigram GIN on `name` and on `town` (search), `(latitude, longitude)` where a pin exists (map area), `(country_code, name)` (default list). Migration `1807555200000-AddDiscoverListings`.
+- **Town, region, country** come from the sign-up details (`tenants.request_details` city/state/countryCode) unless the church typed its own town and region.
+- **Pin and address:** the venue of the first listed service (slot override, else its config's default venue), else the church's first venue by name. **Groups** never show a street or venue name, and their pin is rounded to two decimal places (about 1 km), with `approximate = true`.
+- **`meeting_times`:** up to 6 active repeating services whose audience is everyone, minus the ones the church unticked, by name. Each holds `seriesId`, `name`, `pattern`, `interval`, the church's `note`, its open-to-everyone `slots` (`name`, church-local `time` "HH:mm", `venue`), up to 8 upcoming generated `dates` (church-local) and `skipped` dates (occurrences in that window with no service). Readers pick the next date at read time, so the row never goes stale, and show "Not meeting <skipped> · next: <date>" when a skipped date comes first. Slots narrowed to workers or a group are left out; a service with none left is skipped.
+- **`page_slug`:** the church's chosen published Discuva Page; empty means the listing links to the church's own address.
+- **Staff moderation:** `hidden_at` / `hidden_reason` are never overwritten by a rebuild (the upsert names every other column).
+
+**Church settings (tenant):** `discover_settings`, a single row (`id` 1, check constraint): `listed` (null default / true / false), `hidden_series` uuid[], `series_notes` jsonb (series id → note, 120 characters max), `page_id`, `town`, `region`, `visit_expiry_days` (1–30, default 7; used by plan a visit). Migration `tenant/1806652800000-AddDiscoverSettings`.
+
+**Rebuilds: changes, not a timer.** Queue `discover`, job `listing`, fixed job id `listing:<tenantId>`.
+- **After edits:** a write to `events`, `event_series`, `service_slots`, `event_config`, `venues`, `pages` or `discover_settings` (any code path, via `DiscoverSubscriber`), or a church profile change (`TenantProfileService.clearBranding`, which also rebuilds branches when the top church changes), takes a 60-second Redis mark `discover-mark:<tenantId>` and books one rebuild a minute later. Later saves inside that minute cost one Redis check. Generated services arriving from the nightly series job refresh the dates this way.
+- **Straight away:** verifying a church (`ChurchRequestService.decideVerification`), saving the Discover listing settings, and raising `discover_mode` in the console (`PATCH /platform/settings/discover_mode`), which queues one build per eligible church. Lowering it queues nothing.
+- **The job** (`DiscoverListingService.rebuild`) reads the church row, then, inside its schema: the settings row, active open series, their upcoming events with slots and venues (one query), the first venue, and the chosen page. It upserts the row or deletes it when the church shouldn't be listed. About 6 queries per church per burst of edits.
+
+**Admin endpoints** (`AdminGuard`, `CHURCH_PROFILE_WRITE`):
+- `GET /discover-listing`: `discoverOn`, `listed`, `notListedReason` (`DISCOVER_OFF`, `NOT_VERIFIED`, `NOT_ACTIVE`, `TYPE_NOT_LISTED`, `SWITCHED_OFF` or null), `hiddenByStaff` (`{at, reason}` or null), `lastBuiltAt`, `services` (`id`, `name`, `pattern`, `interval`, `shown`, `note`), published `pages` (`id`, `title`, `slug`), `pageId`, `town`, `region`, `visitExpiryDays`, and `preview` (the row a rebuild would write, built live).
+- `PATCH /discover-listing`: any of `listed` (owners only, else 403), `hiddenSeries`, `seriesNotes`, `pageId` (must be published, else 400), `town`, `region`, `visitExpiryDays`. Returns the same view and rebuilds straight away.
+
+**Database cost:** no scheduled work. Each save to the tables above costs one cached setting read and, at most once a minute, one Redis mark and one delayed job. Each rebuild is about 6 indexed reads and one upsert.
 
 ### Forms (`src/forms/`)
 

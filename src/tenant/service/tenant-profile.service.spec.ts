@@ -1,3 +1,4 @@
+import { DiscoverQueueService } from '../../discover/service/discover-queue.service';
 import { BadRequestException } from '@nestjs/common';
 import { ProtectedNameService } from '../../protected-name/protected-name.service';
 /// <reference types="jest" />
@@ -57,6 +58,15 @@ describe('TenantProfileService', () => {
     mockTenantRepository.save.mockImplementation(async (tenant) => tenant);
     const module: TestingModule = await Test.createTestingModule({
       providers: [
+        {
+          provide: DiscoverQueueService,
+          useValue: {
+            changed: jest.fn().mockResolvedValue(undefined),
+            changedFor: jest.fn().mockResolvedValue(undefined),
+            rebuildNow: jest.fn().mockResolvedValue(undefined),
+            switchChanged: jest.fn().mockResolvedValue(0),
+          },
+        },
         {
           provide: ProtectedNameService,
           useValue: mockProtectedNames,

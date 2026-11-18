@@ -29859,6 +29859,59 @@
       ]
     },
     {
+      "name": "Discover (Admin)",
+      "item": [
+        {
+          "name": "Get Discover listing settings",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/discover-listing",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "discover-listing"
+              ]
+            },
+            "description": "Admin (CHURCH_PROFILE_WRITE). Whether Discover is on, whether the church is listed and why not (notListedReason: DISCOVER_OFF, NOT_VERIFIED, NOT_ACTIVE, TYPE_NOT_LISTED, SWITCHED_OFF), staff hide, open repeating services with their tick and note, published pages, chosen page, town, region, visit expiry days, and a live preview of the listing row."
+          }
+        },
+        {
+          "name": "Update Discover listing settings",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/discover-listing",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "discover-listing"
+              ]
+            },
+            "description": "Admin (CHURCH_PROFILE_WRITE). Any field is optional. `listed` is owners only (403 otherwise). `pageId` must be a published page (400 otherwise). Notes are trimmed to 120 characters. visitExpiryDays 1–30. Rebuilds the listing straight away and returns the same view as GET.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"listed\": true,\n  \"hiddenSeries\": [\n    \"{{seriesId}}\"\n  ],\n  \"seriesNotes\": {\n    \"{{seriesId}}\": \"Interpreted in Yoruba\"\n  },\n  \"pageId\": \"{{pageId}}\",\n  \"town\": \"Opebi\",\n  \"region\": \"Lagos\",\n  \"visitExpiryDays\": 7\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "Reminder Settings",
       "item": [
         {
@@ -47168,6 +47221,39 @@
             "description": "Platform admin (tenants:read). The whole tree with paths, level names and member counts, plus the last 20 moves. No members' details."
           },
           "response": []
+        },
+        {
+          "name": "Set Discover switch",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/settings/discover_mode",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "settings",
+                "discover_mode"
+              ]
+            },
+            "description": "Platform admin (BILLING_WRITE). 0 off, 1 test churches (DISCUVA_ACCOUNT_TEST_TENANTS), 2 everyone. Raising it queues one listing build per eligible church; lowering it queues nothing and keeps existing rows.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"value\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
         }
       ]
     },

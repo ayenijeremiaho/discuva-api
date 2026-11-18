@@ -46,6 +46,7 @@ export enum PlatformSettingKey {
   FORM_ACCESS_MODE = 'form_access_mode',
   DISCUVA_PROFILE_MODE = 'discuva_profile_mode',
   CHURCH_NETWORK_MODE = 'church_network_mode',
+  DISCOVER_MODE = 'discover_mode',
   NETWORK_MAX_LEVELS = 'network_max_levels',
   NETWORK_ROLLUP_WAIT_MINUTES = 'network_rollup_wait_minutes',
   PHOTO_REPORT_REMOVALS = 'photo_report_removals',

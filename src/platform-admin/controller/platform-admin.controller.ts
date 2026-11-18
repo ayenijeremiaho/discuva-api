@@ -82,6 +82,7 @@ import { SetGivingProviderActiveDto } from '../dto/set-giving-provider-active.dt
 import { SetPaymentProviderActiveDto } from '../dto/set-payment-provider-active.dto';
 import { UpdatePlatformSettingDto } from '../dto/platform-setting.dto';
 import { PlatformSettingKey } from '../enum/platform-setting-key.enum';
+import { DiscoverQueueService } from '../../discover/service/discover-queue.service';
 import {
   KNOWN_SOCIAL_SCOPES,
   SCOPE_SEPARATOR,
@@ -105,6 +106,7 @@ import { SocialPlatform } from '../../social-media/enum/social-media.enum';
 @Controller('platform')
 export class PlatformAdminController {
   constructor(
+    private readonly discover: DiscoverQueueService,
     private readonly tenantReports: TenantReportService,
     private readonly platformAdminAuthService: PlatformAdminAuthService,
     private readonly tenantService: PlatformTenantService,
@@ -708,7 +710,14 @@ export class PlatformAdminController {
     @Param('key') key: PlatformSettingKey,
     @Body() dto: UpdatePlatformSettingDto,
   ) {
-    return this.platformSettingsService.upsert(key, dto);
+    const before =
+      key === PlatformSettingKey.DISCOVER_MODE
+        ? await this.platformSettingsService.getNumber(key)
+        : 0;
+    const saved = await this.platformSettingsService.upsert(key, dto);
+    if (key === PlatformSettingKey.DISCOVER_MODE)
+      await this.discover.switchChanged(before, dto.value);
+    return saved;
   }
 
   @UseGuards(PlatformAdminGuard)

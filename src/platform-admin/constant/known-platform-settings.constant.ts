@@ -206,6 +206,13 @@ export const KNOWN_PLATFORM_SETTINGS: Record<
     min: 0,
     max: 2,
   },
+  [PlatformSettingKey.DISCOVER_MODE]: {
+    label: 'Discover',
+    unit: '0 = off, 1 = test churches only (DISCUVA_ACCOUNT_TEST_TENANTS), 2 = every verified church and group. Independent of One Discuva Sign-in',
+    defaultValue: 0,
+    min: 0,
+    max: 2,
+  },
   [PlatformSettingKey.NETWORK_ROLLUP_WAIT_MINUTES]: {
     label: 'Network Report Wait',
     unit: 'minutes after a change before a branch’s report figures are recalculated (one recalculation per burst)',
