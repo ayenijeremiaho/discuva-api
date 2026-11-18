@@ -30028,6 +30028,24 @@
             },
             "description": "No sign-in. Every listed address with its last update, for the website's sitemap."
           }
+        },
+        {
+          "name": "Discover available",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/discover/available",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "discover",
+                "available"
+              ]
+            },
+            "description": "No sign-in. { on: true } only when Discover is open to everyone; the website shows it in its menu then."
+          }
         }
       ]
     },

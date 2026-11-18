@@ -76,6 +76,20 @@ describe('DiscoverPublicService', () => {
     await expect(service.listing('grace')).rejects.toThrow(NotFoundException);
   });
 
+  it('says Discover is available only when it is on for everyone', async () => {
+    expect(await service.available()).toEqual({ on: true });
+    settings.getNumber.mockResolvedValue(1);
+    expect(await service.available()).toEqual({ on: false });
+  });
+
+  it('gives the church time zone with a listing', async () => {
+    qb.getRawAndEntities.mockResolvedValue({
+      entities: [listing],
+      raw: [{ timezone: 'Africa/Lagos' }],
+    });
+    expect((await service.listing('grace')).timezone).toBe('Africa/Lagos');
+  });
+
   it('shows only test churches in Test', async () => {
     settings.getNumber.mockResolvedValue(1);
     await service.search({});

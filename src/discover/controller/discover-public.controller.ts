@@ -20,6 +20,11 @@ export class DiscoverPublicController {
     return this.discover.search(q);
   }
 
+  @Get('available')
+  available() {
+    return this.discover.available();
+  }
+
   @Get('map')
   map(@Query() box: DiscoverMapDto) {
     return this.discover.map(box);

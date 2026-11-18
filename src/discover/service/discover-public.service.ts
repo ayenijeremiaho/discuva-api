@@ -58,7 +58,10 @@ type NetworkSibling = {
   town: string | null;
 };
 type CachedListing =
-  | (ReturnType<DiscoverPublicService['full']> & { network: NetworkSibling[] })
+  | (ReturnType<DiscoverPublicService['full']> & {
+      timezone: string;
+      network: NetworkSibling[];
+    })
   | { missing: true };
 
 export const listingCacheKey = (address: string) =>
@@ -74,6 +77,15 @@ export class DiscoverPublicService {
     private readonly settings: PlatformSettingsService,
     private readonly accounts: DiscuvaAccountService,
   ) {}
+
+  // The website shows Discover in its menu only once it's open to everyone; testers go to /discover directly.
+  async available(): Promise<{ on: boolean }> {
+    return {
+      on:
+        (await this.settings.getNumber(PlatformSettingKey.DISCOVER_MODE)) ===
+        AccountMode.ON,
+    };
+  }
 
   async search(s: DiscoverSearch) {
     const scope = await this.scope();
@@ -169,12 +181,14 @@ export class DiscoverPublicService {
     if (!found) {
       const row = await this.base(null)
         .addSelect('t.network_root_id', 'networkRootId')
+        .addSelect('t.timezone', 'timezone')
         .andWhere('l.address = :address', { address: address.toLowerCase() })
         .getRawAndEntities();
       const listing = row.entities[0];
       found = listing
         ? {
             ...this.full(listing),
+            timezone: (row.raw[0]?.timezone as string | undefined) || 'UTC',
             network: await this.networkOf(
               listing.tenantId,
               row.raw[0]?.networkRootId ?? null,

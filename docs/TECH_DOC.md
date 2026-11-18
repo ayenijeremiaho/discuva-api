@@ -2856,6 +2856,7 @@ Discover is the public directory of verified churches and groups on the website.
 - `GET /discover/map?south=&west=&north=&east=&type=`: up to 200 pins in the visible area (`address`, `name`, `orgType`, `latitude`, `longitude`, `approximate`).
 - `GET /discover/:address`: one listing with all its meeting times, street address (null for groups), support email, page slug and `network` (up to 12 other listed churches in the same network: `address`, `name`, `town`, found through `tenants.network_root_id`). 404 when it isn't listed.
 - `GET /discover/sitemap`: every listed address with its `updatedAt`, for the website's sitemap.
+- `GET /discover/available`: `{ on }`, true only when `discover_mode` is 2 (everyone). The website shows Discover in its menu only then; at Test, testers open `/discover` directly. The listing response also carries the church's `timezone` (from `tenants`) so times can be labelled.
 - **Measured** on 5,000 listings: every query under 7 ms; map and near-me use `idx_discover_listings_lat_lng`, one listing uses `uq_discover_listings_address`.
 
 **Database cost:** no scheduled work. Each save to the tables above costs one cached setting read and, at most once a minute, one Redis mark and one delayed job. Each rebuild is about 6 indexed reads and one upsert.
@@ -17384,6 +17385,7 @@ Discover is the public directory of verified churches and groups on the website.
 - `GET /discover/map?south=&west=&north=&east=&type=`: up to 200 pins in the visible area (`address`, `name`, `orgType`, `latitude`, `longitude`, `approximate`).
 - `GET /discover/:address`: one listing with all its meeting times, street address (null for groups), support email, page slug and `network` (up to 12 other listed churches in the same network: `address`, `name`, `town`, found through `tenants.network_root_id`). 404 when it isn't listed.
 - `GET /discover/sitemap`: every listed address with its `updatedAt`, for the website's sitemap.
+- `GET /discover/available`: `{ on }`, true only when `discover_mode` is 2 (everyone). The website shows Discover in its menu only then; at Test, testers open `/discover` directly. The listing response also carries the church's `timezone` (from `tenants`) so times can be labelled.
 - **Measured** on 5,000 listings: every query under 7 ms; map and near-me use `idx_discover_listings_lat_lng`, one listing uses `uq_discover_listings_address`.
 
 **Database cost:** no scheduled work. Each save to the tables above costs one cached setting read and, at most once a minute, one Redis mark and one delayed job. Each rebuild is about 6 indexed reads and one upsert.
