@@ -11,6 +11,9 @@ import { DiscoverListing } from './entity/discover-listing.entity';
 import { DiscoverSettings } from './entity/discover-settings.entity';
 import { PlannedVisit } from './entity/planned-visit.entity';
 import { DiscoverEvent } from './entity/discover-event.entity';
+import { DiscoverModerationLog } from './entity/discover-moderation-log.entity';
+import { DiscoverModerationService } from './service/discover-moderation.service';
+import { DiscoverModerationController } from './controller/discover-moderation.controller';
 import { EventMinister } from '../event/entity/event-minister.entity';
 import { EventDiscoverService } from './service/event-discover.service';
 import { EventDiscoverController } from './controller/event-discover.controller';
@@ -30,7 +33,12 @@ import { DiscoverPublicService } from './service/discover-public.service';
 @Global()
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Tenant, DiscoverListing, DiscoverEvent]),
+    TypeOrmModule.forFeature([
+      Tenant,
+      DiscoverListing,
+      DiscoverEvent,
+      DiscoverModerationLog,
+    ]),
     TenantTypeOrmModule.forFeature([
       DiscoverSettings,
       EventSeries,
@@ -47,6 +55,7 @@ import { DiscoverPublicService } from './service/discover-public.service';
     DiscoverSettingsController,
     DiscoverPublicController,
     EventDiscoverController,
+    DiscoverModerationController,
   ],
   providers: [
     DiscoverQueueService,
@@ -55,6 +64,7 @@ import { DiscoverPublicService } from './service/discover-public.service';
     DiscoverPublicService,
     DiscoverVisitService,
     EventDiscoverService,
+    DiscoverModerationService,
     DiscoverProcessor,
     DiscoverSubscriber,
   ],

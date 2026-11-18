@@ -29,6 +29,7 @@ describe('EventDiscoverService', () => {
     service = new EventDiscoverService(
       eventRepo as any,
       ministerRepo as any,
+      { findOne: jest.fn().mockResolvedValue(null) } as any,
       cloudinary as any,
       queue as any,
       cls as any,

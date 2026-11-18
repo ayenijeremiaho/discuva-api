@@ -14,6 +14,7 @@ import { EventAudienceEnum } from '../../event/enums/event-audience.enum';
 import { CloudinaryService } from '../../utility/service/cloudinary.service';
 import { AppClsStore } from '../../tenant/interface/tenant-cls-store.interface';
 import { UpdateEventDiscoverDto } from '../dto/event-discover.dto';
+import { DiscoverEvent } from '../entity/discover-event.entity';
 import { DiscoverQueueService } from './discover-queue.service';
 
 // The admin event form's Discover section: the switch, the poster and the guest ministers.
@@ -24,6 +25,8 @@ export class EventDiscoverService {
     private readonly eventRepo: Repository<Event>,
     @InjectRepository(EventMinister)
     private readonly ministerRepo: Repository<EventMinister>,
+    @InjectRepository(DiscoverEvent)
+    private readonly copyRepo: Repository<DiscoverEvent>,
     private readonly cloudinary: CloudinaryService,
     private readonly queue: DiscoverQueueService,
     private readonly cls: ClsService<AppClsStore>,
@@ -32,15 +35,24 @@ export class EventDiscoverService {
 
   async get(eventId: string) {
     const event = await this.event(eventId);
-    const ministers = await this.ministerRepo.find({
-      where: { event: { id: eventId } },
-      order: { sortOrder: 'ASC' },
-    });
+    const [ministers, copy] = await Promise.all([
+      this.ministerRepo.find({
+        where: { event: { id: eventId } },
+        order: { sortOrder: 'ASC' },
+      }),
+      this.copyRepo.findOne({
+        where: { eventId },
+        select: { eventId: true, hiddenAt: true, hiddenReason: true },
+      }),
+    ]);
     return {
       discoverOn: await this.queue.isOnFor(this.cls.get('tenantId')),
       openToEveryone: event.audience === EventAudienceEnum.EVERYONE,
       showOnDiscover: event.showOnDiscover,
       posterUrl: event.posterUrl,
+      hiddenByStaff: copy?.hiddenAt
+        ? { at: copy.hiddenAt, reason: copy.hiddenReason }
+        : null,
       ministers: ministers.map((m) => ({
         id: m.id,
         name: m.name,

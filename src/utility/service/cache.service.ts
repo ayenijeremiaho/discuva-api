@@ -303,6 +303,10 @@ export class CacheService implements OnModuleInit, OnApplicationShutdown {
     await this.delByPattern(`tenant:${tenantId}:*`);
   }
 
+  async flushGlobalNamespace(namespace: string): Promise<void> {
+    await this.delByPattern(this.globalKey(`${namespace}:*`));
+  }
+
   async flushNamespace(namespace: string): Promise<void> {
     await this.delByPattern(this.scopedKey(`${namespace}:*`));
   }

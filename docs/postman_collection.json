@@ -4341,6 +4341,162 @@
       ]
     },
     {
+      "name": "Platform Admin - Discover",
+      "item": [
+        {
+          "name": "Hidden on Discover",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/platform/discover/hidden",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "discover",
+                "hidden"
+              ]
+            },
+            "description": "tenants:read. Every listing and event staff have hidden."
+          }
+        },
+        {
+          "name": "Church on Discover",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/platform/discover/tenants/{{tenantId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "discover",
+                "tenants",
+                "{{tenantId}}"
+              ]
+            },
+            "description": "tenants:read. The listing, its upcoming events and the last 10 decisions."
+          }
+        },
+        {
+          "name": "Hide a listing",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/discover/tenants/{{tenantId}}/hide",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "discover",
+                "tenants",
+                "{{tenantId}}",
+                "hide"
+              ]
+            },
+            "description": "tenants:write. Hidden at once; logged; the church's owners are emailed the reason.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Misleading information\",\n  \"details\": \"The meeting times list an address the church no longer uses.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Restore a listing",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/platform/discover/tenants/{{tenantId}}/restore",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "discover",
+                "tenants",
+                "{{tenantId}}",
+                "restore"
+              ]
+            },
+            "description": "tenants:write. Logged; owners are told."
+          }
+        },
+        {
+          "name": "Hide an event",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/discover/events/{{eventId}}/hide",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "discover",
+                "events",
+                "{{eventId}}",
+                "hide"
+              ]
+            },
+            "description": "tenants:write. Only this event; the listing stays.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Misuses someone\\u2019s name\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Restore an event",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/platform/discover/events/{{eventId}}/restore",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "discover",
+                "events",
+                "{{eventId}}",
+                "restore"
+              ]
+            },
+            "description": "tenants:write."
+          }
+        }
+      ]
+    },
+    {
       "name": "Member Directory",
       "description": "Opt-in professional/business discoverability — members search each other by name, occupation, business, or skills. Gated on module `member_directory` (tenant admin toggle), Pro plan (`PlanFeature.MEMBER_DIRECTORY`), and JwtAuthGuard for the member-facing routes / AdminGuard (MEMBER_DIRECTORY_READ) for the analytics route.",
       "item": [
