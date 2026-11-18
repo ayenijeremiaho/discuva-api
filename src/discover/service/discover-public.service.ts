@@ -51,6 +51,16 @@ const CARD_COLUMNS = [
   'l.meetingTimes',
 ];
 
+type NetworkSibling = {
+  tenantId: string;
+  address: string;
+  name: string;
+  town: string | null;
+};
+type CachedListing =
+  | (ReturnType<DiscoverPublicService['full']> & { network: NetworkSibling[] })
+  | { missing: true };
+
 export const listingCacheKey = (address: string) =>
   `discover:listing:${address}`;
 
@@ -154,22 +164,65 @@ export class DiscoverPublicService {
   async listing(address: string) {
     const scope = await this.scope();
     const key = listingCacheKey(address.toLowerCase());
-    const cached = await this.cache.getGlobal<
-      ReturnType<DiscoverPublicService['full']> | { missing: true }
-    >(key);
-    let found = cached;
+    const cached = await this.cache.getGlobal<CachedListing>(key);
+    let found: CachedListing | undefined = cached;
     if (!found) {
       const row = await this.base(null)
+        .addSelect('t.network_root_id', 'networkRootId')
         .andWhere('l.address = :address', { address: address.toLowerCase() })
-        .getOne();
-      found = row ? this.full(row) : { missing: true };
+        .getRawAndEntities();
+      const listing = row.entities[0];
+      found = listing
+        ? {
+            ...this.full(listing),
+            network: await this.networkOf(
+              listing.tenantId,
+              row.raw[0]?.networkRootId ?? null,
+            ),
+          }
+        : { missing: true };
       this.cache.setGlobal(key, found, CACHE_SECONDS);
     }
     if ('missing' in found || (scope.ids && !scope.ids.has(found.tenantId))) {
       throw new NotFoundException('This listing is not on Discover.');
     }
     const { tenantId: _t, ...listing } = found;
-    return listing;
+    return {
+      ...listing,
+      network: this.publicNetwork(listing.network, scope.ids),
+    };
+  }
+
+  // Other listed churches in the same network, for "Part of a network".
+  private async networkOf(tenantId: string, rootId: string | null) {
+    if (!rootId) return [];
+    const rows = await this.base(null)
+      .select(['l.tenantId', 'l.address', 'l.name', 'l.town'])
+      .andWhere('t.network_root_id = :rootId', { rootId })
+      .andWhere('l.tenant_id != :tenantId', { tenantId })
+      .orderBy('l.name', 'ASC')
+      .limit(12)
+      .getMany();
+    return rows.map((r) => ({
+      tenantId: r.tenantId,
+      address: r.address,
+      name: r.name,
+      town: r.town,
+    }));
+  }
+
+  private publicNetwork(
+    rows: {
+      tenantId: string;
+      address: string;
+      name: string;
+      town: string | null;
+    }[],
+    ids: Set<string> | null,
+  ) {
+    return rows
+      .filter((r) => !ids || ids.has(r.tenantId))
+      .map(({ tenantId: _t, ...r }) => r);
   }
 
   // Every listed address with its last change, for the website's sitemap.

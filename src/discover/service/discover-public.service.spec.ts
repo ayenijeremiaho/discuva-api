@@ -128,8 +128,42 @@ describe('DiscoverPublicService', () => {
       streetAddress: '12 Allen Avenue',
     });
     expect(one).not.toHaveProperty('tenantId');
-    qb.getOne.mockResolvedValue(null);
+    qb.getRawAndEntities.mockResolvedValue({ entities: [], raw: [] });
     await expect(service.listing('nobody')).rejects.toThrow(NotFoundException);
+  });
+
+  it('lists the other listed churches in its network, without their ids', async () => {
+    qb.getRawAndEntities.mockResolvedValue({
+      entities: [listing],
+      raw: [{ networkRootId: 'root' }],
+    });
+    qb.getMany.mockResolvedValue([
+      {
+        tenantId: 't2',
+        address: 'grace-lekki',
+        name: 'Grace Chapel · Lekki',
+        town: 'Lekki',
+      },
+      {
+        tenantId: 't3',
+        address: 'grace-yaba',
+        name: 'Grace Chapel · Yaba',
+        town: 'Yaba',
+      },
+    ]);
+    const one = await service.listing('grace');
+    expect(qb.andWhere).toHaveBeenCalledWith('t.network_root_id = :rootId', {
+      rootId: 'root',
+    });
+    expect(one.network).toEqual([
+      { address: 'grace-lekki', name: 'Grace Chapel · Lekki', town: 'Lekki' },
+      { address: 'grace-yaba', name: 'Grace Chapel · Yaba', town: 'Yaba' },
+    ]);
+    settings.getNumber.mockResolvedValue(1);
+    accounts.testTenantIds.mockResolvedValue(new Set(['t1', 't3']));
+    expect(
+      (await service.listing('grace')).network.map((n) => n.address),
+    ).toEqual(['grace-yaba']);
   });
 
   it('hides a cached listing from Test mode when the church is not on the test list', async () => {
