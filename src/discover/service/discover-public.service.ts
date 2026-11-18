@@ -506,16 +506,39 @@ export class DiscoverPublicService {
       .map(({ tenantId: _t, ...r }) => r);
   }
 
-  // Every listed address with its last change, for the website's sitemap.
+  // Every listed address and upcoming public event with its last change, for the website's sitemap.
   async sitemap() {
     const scope = await this.scope();
     return this.cached('sitemap', { scope: scope.key }, async () => {
-      const rows = await this.base(scope.ids)
-        .select(['l.address', 'l.updatedAt'])
-        .orderBy('l.address', 'ASC')
-        .limit(50_000)
-        .getMany();
-      return rows.map((l) => ({ address: l.address, updatedAt: l.updatedAt }));
+      const [rows, events] = await Promise.all([
+        this.base(scope.ids)
+          .select(['l.address', 'l.updatedAt'])
+          .orderBy('l.address', 'ASC')
+          .limit(50_000)
+          .getMany(),
+        this.eventRepo
+          .createQueryBuilder('e')
+          .innerJoin(
+            'discover_listings',
+            'l',
+            'l.tenant_id = e.tenant_id AND l.hidden_at IS NULL',
+          )
+          .select(['e.eventId', 'e.updatedAt', 'e.tenantId'])
+          .where('e.hidden_at IS NULL')
+          .andWhere('e.ends_at >= now()')
+          .orderBy('e.startsAt', 'ASC')
+          .limit(10_000)
+          .getMany(),
+      ]);
+      return {
+        listings: rows.map((l) => ({
+          address: l.address,
+          updatedAt: l.updatedAt,
+        })),
+        events: events
+          .filter((e) => !scope.ids || scope.ids.has(e.tenantId))
+          .map((e) => ({ eventId: e.eventId, updatedAt: e.updatedAt })),
+      };
     });
   }
 

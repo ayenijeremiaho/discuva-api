@@ -2855,7 +2855,7 @@ Discover is the public directory of verified churches and groups on the website.
 - `GET /discover?q=&type=church|group&lat=&lng=&page=`: 20 cards a page (`page` 1–50). `q` matches name or town (`ILIKE`, wildcards escaped). With `lat` and `lng` (both or neither), only listings within 100 km, nearest first, each with `distanceKm`; the box is applied first so the `(latitude, longitude)` index narrows the rows. Without them, by name. Cards carry the first 2 meeting times. Returns `{ data, page, total, totalPages }`.
 - `GET /discover/map?south=&west=&north=&east=&type=`: up to 200 pins in the visible area (`address`, `name`, `orgType`, `latitude`, `longitude`, `approximate`).
 - `GET /discover/:address`: one listing with all its meeting times, street address (null for groups), support email, page slug and `network` (up to 12 other listed churches in the same network: `address`, `name`, `town`, found through `tenants.network_root_id`). 404 when it isn't listed.
-- `GET /discover/sitemap`: every listed address with its `updatedAt`, for the website's sitemap.
+- `GET /discover/sitemap`: `{ listings: [{ address, updatedAt }], events: [{ eventId, updatedAt }] }` (upcoming public events), for the website's sitemap.
 - `GET /discover/available`: `{ on }`, true only when `discover_mode` is 2 (everyone). The website shows Discover in its menu only then; at Test, testers open `/discover` directly. The listing response also carries the church's `timezone` (from `tenants`) so times can be labelled.
 - **Measured** on 5,000 listings: every query under 7 ms; map and near-me use `idx_discover_listings_lat_lng`, one listing uses `uq_discover_listings_address`.
 
@@ -17405,7 +17405,7 @@ Discover is the public directory of verified churches and groups on the website.
 - `GET /discover?q=&type=church|group&lat=&lng=&page=`: 20 cards a page (`page` 1–50). `q` matches name or town (`ILIKE`, wildcards escaped). With `lat` and `lng` (both or neither), only listings within 100 km, nearest first, each with `distanceKm`; the box is applied first so the `(latitude, longitude)` index narrows the rows. Without them, by name. Cards carry the first 2 meeting times. Returns `{ data, page, total, totalPages }`.
 - `GET /discover/map?south=&west=&north=&east=&type=`: up to 200 pins in the visible area (`address`, `name`, `orgType`, `latitude`, `longitude`, `approximate`).
 - `GET /discover/:address`: one listing with all its meeting times, street address (null for groups), support email, page slug and `network` (up to 12 other listed churches in the same network: `address`, `name`, `town`, found through `tenants.network_root_id`). 404 when it isn't listed.
-- `GET /discover/sitemap`: every listed address with its `updatedAt`, for the website's sitemap.
+- `GET /discover/sitemap`: `{ listings: [{ address, updatedAt }], events: [{ eventId, updatedAt }] }` (upcoming public events), for the website's sitemap.
 - `GET /discover/available`: `{ on }`, true only when `discover_mode` is 2 (everyone). The website shows Discover in its menu only then; at Test, testers open `/discover` directly. The listing response also carries the church's `timezone` (from `tenants`) so times can be labelled.
 - **Measured** on 5,000 listings: every query under 7 ms; map and near-me use `idx_discover_listings_lat_lng`, one listing uses `uq_discover_listings_address`.
 
