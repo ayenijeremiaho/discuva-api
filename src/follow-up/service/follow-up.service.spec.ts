@@ -154,6 +154,7 @@ const mockDataSource = {
 // The request's transaction. Report/pipeline reads now run on it too, so they fall through to
 // mockDataSource unless a test stubs the manager directly.
 const mockManager = {
+  update: jest.fn(),
   query: jest.fn((...args: unknown[]) => mockDataSource.query(...args)),
   createQueryBuilder: jest.fn((...args: unknown[]) =>
     mockDataSource.createQueryBuilder(...args),
@@ -228,6 +229,7 @@ describe('FollowUpService', () => {
       undefined,
     );
     mockManager.query.mockReset();
+    mockManager.query.mockResolvedValue([[], 0]);
     mockManager.findOne.mockReset();
     mockManager.create
       .mockReset()
@@ -1833,6 +1835,61 @@ describe('FollowUpService', () => {
       );
 
       expect(result.visitCount).toBe(1);
+    });
+  });
+
+  describe('someone who planned a visit on Discover', () => {
+    const arrange = (matched: { id: string }[]) => {
+      mockManager.query
+        .mockResolvedValueOnce([]) // advisory lock
+        .mockResolvedValueOnce([]) // pick → no workers
+        .mockResolvedValueOnce([matched, matched.length]); // planned visit match: [rows, count]
+      const saved = {
+        id: 'ft-9',
+        firstname: 'Tolu',
+        lastname: 'Ade',
+        email: 'tolu@x.dev',
+        phone: '+2348030000000',
+        visitedOn: '2026-11-22',
+        source: 'WALK_IN',
+      };
+      mockManager.create.mockImplementation((entity: any) =>
+        entity === FollowUpTask ? { id: 't' } : saved,
+      );
+      mockManager.save
+        .mockResolvedValueOnce(saved)
+        .mockResolvedValueOnce({ id: 't' });
+    };
+
+    it('turns a matching expected visit into Came and gives the first-timer the Discuva listing source', async () => {
+      arrange([{ id: 'visit-1' }]);
+      const ft = await service.createFirstTimerByWorker(
+        {
+          firstname: 'Tolu',
+          lastname: 'Ade',
+          phone: '08030000000',
+          email: 'TOLU@x.dev',
+        },
+        'member-1',
+      );
+      const [sql, params] = mockManager.query.mock.calls[2];
+      expect(sql).toMatch(/UPDATE planned_visits SET status = 'CAME'/);
+      expect(sql).toMatch(/lower\(email\) = lower\(\$2\) OR phone = \$3/);
+      expect(params[0]).toBe('ft-9');
+      expect(mockManager.update).toHaveBeenCalledWith(FirstTimer, 'ft-9', {
+        source: FirstTimerSourceEnum.DISCOVER,
+      });
+      expect(ft.source).toBe(FirstTimerSourceEnum.DISCOVER);
+    });
+
+    it('leaves the source alone when nobody planned a visit', async () => {
+      arrange([]);
+      const ft = await service.createFirstTimerByWorker(
+        { firstname: 'Tolu', lastname: 'Ade', phone: '08030000000' },
+        'member-1',
+      );
+      expect(mockManager.update).not.toHaveBeenCalled();
+      expect(ft.source).toBe('WALK_IN');
     });
   });
 });

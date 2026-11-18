@@ -35,6 +35,7 @@ export const SOURCE_LABELS: Record<FirstTimerSourceEnum, string> = {
   [FirstTimerSourceEnum.REFERRAL]: 'Referral',
   [FirstTimerSourceEnum.SUNDAY_SCHOOL]: 'Sunday school',
   [FirstTimerSourceEnum.APP_SIGNUP]: 'App sign-up',
+  [FirstTimerSourceEnum.DISCOVER]: 'Discuva Public Directory',
 };
 
 export interface Quote {

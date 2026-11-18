@@ -9,6 +9,9 @@ import { Venue } from '../venue/entity/venue.entity';
 import { Page } from '../pages/entity/page.entity';
 import { DiscoverListing } from './entity/discover-listing.entity';
 import { DiscoverSettings } from './entity/discover-settings.entity';
+import { PlannedVisit } from './entity/planned-visit.entity';
+import { Admin } from '../admin/entity/admin.entity';
+import { DiscoverVisitService } from './service/discover-visit.service';
 import { DISCOVER_QUEUE } from './discover.constants';
 import { DiscoverQueueService } from './service/discover-queue.service';
 import { DiscoverListingService } from './service/discover-listing.service';
@@ -30,6 +33,8 @@ import { DiscoverPublicService } from './service/discover-public.service';
       Event,
       Venue,
       Page,
+      PlannedVisit,
+      Admin,
     ]),
     BullModule.registerQueue({ name: DISCOVER_QUEUE }),
   ],
@@ -39,9 +44,10 @@ import { DiscoverPublicService } from './service/discover-public.service';
     DiscoverListingService,
     DiscoverSettingsService,
     DiscoverPublicService,
+    DiscoverVisitService,
     DiscoverProcessor,
     DiscoverSubscriber,
   ],
-  exports: [DiscoverQueueService],
+  exports: [DiscoverQueueService, DiscoverVisitService],
 })
 export class DiscoverModule {}

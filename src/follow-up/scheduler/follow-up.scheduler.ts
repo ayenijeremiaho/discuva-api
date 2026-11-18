@@ -1,4 +1,5 @@
 import { AdminAccessService } from '../../admin/service/admin-access.service';
+import { adminsWithPermission } from '../../admin/utility/admins-with-permission';
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -140,20 +141,11 @@ export class FollowUpScheduler {
         .catch(this.emailQueueService.logFailure);
     }
 
-    const followUpAdmins = await this.adminRepo
-      .createQueryBuilder('a')
-      .innerJoinAndSelect('a.member', 'm')
-      .innerJoinAndSelect('a.adminRole', 'r')
-      .where('a.isActive = true')
-      .andWhere(
-        (await this.adminAccess.isOn())
-          ? '(:perm = ANY(r.permissions) OR :perm = ANY(a.additional_permissions))'
-          : ':perm = ANY(r.permissions)',
-        {
-          perm: AdminPermission.FOLLOW_UP_WRITE,
-        },
-      )
-      .getMany();
+    const followUpAdmins = await adminsWithPermission(
+      this.adminRepo,
+      this.adminAccess,
+      AdminPermission.FOLLOW_UP_WRITE,
+    );
 
     for (const admin of followUpAdmins) {
       if (!admin.member?.email) continue;
@@ -227,20 +219,11 @@ export class FollowUpScheduler {
       `Found ${count} follow-up task(s) inactive for ${staleDays}+ day(s)`,
     );
 
-    const admins = await this.adminRepo
-      .createQueryBuilder('a')
-      .innerJoinAndSelect('a.member', 'm')
-      .innerJoinAndSelect('a.adminRole', 'r')
-      .where('a.isActive = true')
-      .andWhere(
-        (await this.adminAccess.isOn())
-          ? '(:perm = ANY(r.permissions) OR :perm = ANY(a.additional_permissions))'
-          : ':perm = ANY(r.permissions)',
-        {
-          perm: AdminPermission.FOLLOW_UP_WRITE,
-        },
-      )
-      .getMany();
+    const admins = await adminsWithPermission(
+      this.adminRepo,
+      this.adminAccess,
+      AdminPermission.FOLLOW_UP_WRITE,
+    );
 
     for (const admin of admins) {
       if (!admin.member?.email) continue;

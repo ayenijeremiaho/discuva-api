@@ -1,3 +1,9 @@
+import { ExpectedVisitorsService } from '../service/expected-visitors.service';
+import {
+  ExpectedVisitorsQueryDto,
+  JoinDecisionDto,
+  TheyCameDto,
+} from '../dto/expected-visitors.dto';
 import {
   Body,
   Controller,
@@ -63,6 +69,7 @@ export class FollowUpAdminController {
     private readonly cardService: FirstTimerCardService,
     private readonly monthlyReportService: FollowUpMonthlyReportService,
     private readonly pdfService: PdfService,
+    private readonly expectedVisitors: ExpectedVisitorsService,
   ) {}
 
   @RequiresPermission(AdminPermission.FOLLOW_UP_READ)
@@ -180,6 +187,43 @@ export class FollowUpAdminController {
       dateFrom && this.dateService.rangeBound(dateFrom, 'start').toISOString(),
       dateTo && this.dateService.rangeBound(dateTo, 'end').toISOString(),
     );
+  }
+
+  @RequiresPermission(AdminPermission.FOLLOW_UP_READ)
+  @Get('expected-visitors')
+  listExpectedVisitors(@Query() q: ExpectedVisitorsQueryDto) {
+    return this.expectedVisitors.list(q);
+  }
+
+  @RequiresPermission(AdminPermission.FOLLOW_UP_READ)
+  @Get('expected-visitors/summary')
+  expectedVisitorsSummary() {
+    return this.expectedVisitors.summary();
+  }
+
+  @RequiresPermission(AdminPermission.FOLLOW_UP_WRITE)
+  @Post('expected-visitors/:id/came')
+  theyCame(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: TheyCameDto,
+    @CurrentAdmin() admin: Admin,
+  ) {
+    return this.expectedVisitors.came(id, dto, admin.id);
+  }
+
+  @RequiresPermission(AdminPermission.FOLLOW_UP_WRITE)
+  @Post('expected-visitors/:id/decision')
+  decideJoinRequest(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: JoinDecisionDto,
+  ) {
+    return this.expectedVisitors.decide(id, dto.accept);
+  }
+
+  @RequiresPermission(AdminPermission.FOLLOW_UP_WRITE)
+  @Delete('expected-visitors/:id')
+  deleteExpectedVisitor(@Param('id', ParseUUIDPipe) id: string) {
+    return this.expectedVisitors.remove(id);
   }
 
   @RequiresPermission(AdminPermission.FOLLOW_UP_READ)

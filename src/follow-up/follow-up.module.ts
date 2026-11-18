@@ -1,4 +1,6 @@
 import { ChurchSetting } from '../church-settings/entity/church-setting.entity';
+import { PlannedVisit } from '../discover/entity/planned-visit.entity';
+import { ExpectedVisitorsService } from './service/expected-visitors.service';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { TenantTypeOrmModule } from '../tenant/utility/tenant-typeorm.module';
@@ -40,6 +42,7 @@ import { FollowUpMonthlyReportService } from './service/follow-up-monthly-report
     ConfigModule,
     TenantTypeOrmModule.forFeature([
       ChurchSetting,
+      PlannedVisit,
       FirstTimer,
       FirstTimerVisit,
       FirstTimerField,
@@ -91,6 +94,7 @@ import { FollowUpMonthlyReportService } from './service/follow-up-monthly-report
     FollowUpMonthlyReportService,
     PostEventProcessor,
     FollowUpScheduler,
+    ExpectedVisitorsService,
   ],
   exports: [FollowUpService],
 })

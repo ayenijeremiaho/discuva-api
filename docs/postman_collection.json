@@ -25300,6 +25300,140 @@
             "description": "FOLLOW_UP_READ. The same report as a branded PDF download."
           },
           "response": []
+        },
+        {
+          "name": "Expected visitors",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/follow-up/expected-visitors?view=open&page=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "follow-up",
+                "expected-visitors"
+              ],
+              "query": [
+                {
+                  "key": "view",
+                  "value": "open"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                }
+              ]
+            },
+            "description": "FOLLOW_UP_READ. 20 a page. view: open (default), requests, came, expired, cancelled."
+          }
+        },
+        {
+          "name": "Expected visitors summary",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/follow-up/expected-visitors/summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "follow-up",
+                "expected-visitors",
+                "summary"
+              ]
+            },
+            "description": "FOLLOW_UP_READ. This month's planned visits and how many came, plus open visits and group requests."
+          }
+        },
+        {
+          "name": "They came",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/follow-up/expected-visitors/{{visitId}}/came",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "follow-up",
+                "expected-visitors",
+                "{{visitId}}",
+                "came"
+              ]
+            },
+            "description": "FOLLOW_UP_WRITE. Records them as a first-timer from the Discuva listing. phone is needed only if the visitor gave none.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"08030000000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Answer a join request",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/follow-up/expected-visitors/{{visitId}}/decision",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "follow-up",
+                "expected-visitors",
+                "{{visitId}}",
+                "decision"
+              ]
+            },
+            "description": "FOLLOW_UP_WRITE. Groups only, before the date. Yes emails the address; no sends a kind note.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"accept\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Delete an expected visitor",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/follow-up/expected-visitors/{{visitId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "follow-up",
+                "expected-visitors",
+                "{{visitId}}"
+              ]
+            },
+            "description": "FOLLOW_UP_WRITE. For fake visits. Nobody is emailed."
+          }
         }
       ]
     },
@@ -30045,6 +30179,77 @@
               ]
             },
             "description": "No sign-in. { on: true } only when Discover is open to everyone; the website shows it in its menu then."
+          }
+        },
+        {
+          "name": "Plan a visit",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/discover/{{churchAddress}}/visits",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "discover",
+                "{{churchAddress}}",
+                "visits"
+              ]
+            },
+            "description": "No sign-in, 5 an hour per IP. Churches: an expected visit and a confirmation email. Groups: a join request for the leaders. `website` is a hidden bot trap and must be empty.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Tolu Adebayo\",\n  \"email\": \"tolu@example.com\",\n  \"phone\": \"08030000000\",\n  \"date\": \"2026-11-22\",\n  \"seriesId\": \"{{seriesId}}\",\n  \"time\": \"08:00\",\n  \"website\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "View a planned visit",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/discover/visits/{{visitToken}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "discover",
+                "visits",
+                "{{visitToken}}"
+              ]
+            },
+            "description": "No sign-in. The visitor's own link from their emails."
+          }
+        },
+        {
+          "name": "Cancel a planned visit",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/discover/visits/{{visitToken}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "discover",
+                "visits",
+                "{{visitToken}}"
+              ]
+            },
+            "description": "No sign-in. Cancels an open visit and its booked emails."
           }
         }
       ]

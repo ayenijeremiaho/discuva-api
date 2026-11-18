@@ -3,12 +3,16 @@ import { OnQueueFailed, Process, Processor } from '@nestjs/bull';
 import { Job } from 'bull';
 import { DISCOVER_QUEUE, DiscoverJob } from '../discover.constants';
 import { DiscoverListingService } from '../service/discover-listing.service';
+import { DiscoverVisitService } from '../service/discover-visit.service';
 
 @Processor(DISCOVER_QUEUE)
 export class DiscoverProcessor {
   private readonly logger = new Logger(DiscoverProcessor.name);
 
-  constructor(private readonly listings: DiscoverListingService) {}
+  constructor(
+    private readonly listings: DiscoverListingService,
+    private readonly visits: DiscoverVisitService,
+  ) {}
 
   @Process()
   async handle(job: Job<DiscoverJob>): Promise<void> {

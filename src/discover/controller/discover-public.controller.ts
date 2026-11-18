@@ -1,15 +1,30 @@
-import { Controller, Get, Param, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { Public } from '../../auth/decorator/public.decorator';
 import { DiscoverMapDto, DiscoverSearchDto } from '../dto/discover-query.dto';
 import { DiscoverPublicService } from '../service/discover-public.service';
+import { DiscoverVisitService } from '../service/discover-visit.service';
+import { PlanVisitDto } from '../dto/plan-visit.dto';
 
 // Served to discuva-web with no sign-in; every answer is cached for five minutes.
 @Public()
 @Throttle({ default: { limit: 120, ttl: 60_000 } })
 @Controller('discover')
 export class DiscoverPublicController {
-  constructor(private readonly discover: DiscoverPublicService) {}
+  constructor(
+    private readonly discover: DiscoverPublicService,
+    private readonly visits: DiscoverVisitService,
+  ) {}
 
   @Get()
   search(@Query() q: DiscoverSearchDto) {
@@ -33,6 +48,25 @@ export class DiscoverPublicController {
   @Get('sitemap')
   sitemap() {
     return this.discover.sitemap();
+  }
+
+  // The visitor's own link from their emails: see the visit, or cancel it.
+  @Get('visits/:token')
+  visit(@Param('token') token: string) {
+    return this.visits.view(token.slice(0, 200));
+  }
+
+  @Throttle({ default: { limit: 10, ttl: 3_600_000 } })
+  @HttpCode(HttpStatus.OK)
+  @Delete('visits/:token')
+  cancel(@Param('token') token: string) {
+    return this.visits.cancel(token.slice(0, 200));
+  }
+
+  @Throttle({ default: { limit: 5, ttl: 3_600_000 } })
+  @Post(':address/visits')
+  plan(@Param('address') address: string, @Body() dto: PlanVisitDto) {
+    return this.visits.plan(address.slice(0, 80), dto);
   }
 
   @Get(':address')
