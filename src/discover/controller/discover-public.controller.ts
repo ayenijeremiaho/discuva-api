@@ -6,12 +6,17 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  ParseUUIDPipe,
   Post,
   Query,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { Public } from '../../auth/decorator/public.decorator';
-import { DiscoverMapDto, DiscoverSearchDto } from '../dto/discover-query.dto';
+import {
+  DiscoverEventsDto,
+  DiscoverMapDto,
+  DiscoverSearchDto,
+} from '../dto/discover-query.dto';
 import { DiscoverPublicService } from '../service/discover-public.service';
 import { DiscoverVisitService } from '../service/discover-visit.service';
 import { PlanVisitDto } from '../dto/plan-visit.dto';
@@ -38,6 +43,20 @@ export class DiscoverPublicController {
   @Get('available')
   available() {
     return this.discover.available();
+  }
+
+  @Get('events')
+  events(@Query() q: DiscoverEventsDto) {
+    if ((q.lat === undefined) !== (q.lng === undefined)) {
+      q.lat = undefined;
+      q.lng = undefined;
+    }
+    return this.discover.events(q);
+  }
+
+  @Get('events/:eventId')
+  event(@Param('eventId', ParseUUIDPipe) eventId: string) {
+    return this.discover.event(eventId);
   }
 
   @Get('map')

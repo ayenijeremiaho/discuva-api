@@ -22,6 +22,39 @@ const listing = {
   updatedAt: new Date('2026-11-18'),
 };
 
+const nightOfWorship = {
+  tenantId: 't1',
+  eventId: 'e1',
+  title: 'Night of Worship',
+  description: 'All welcome',
+  startsAt: new Date('2026-11-20T18:00:00Z'),
+  endsAt: new Date('2026-11-20T21:00:00Z'),
+  posterUrl: null,
+  ministers: [
+    {
+      name: 'Minister Ada Eze',
+      role: 'MUSIC_MINISTER',
+      photoUrl: null,
+      link: null,
+    },
+    {
+      name: 'The Psalmists',
+      role: 'MUSIC_MINISTER',
+      photoUrl: null,
+      link: null,
+    },
+    { name: 'Pastor Kunle', role: 'SPEAKER', photoUrl: null, link: null },
+    { name: 'Bimpe Ade', role: 'HOST', photoUrl: null, link: null },
+  ],
+  latitude: 6.6,
+  longitude: 3.35,
+  approximate: false,
+  venueName: 'Main auditorium',
+  streetAddress: '12 Allen Avenue',
+  town: 'Ikeja',
+  updatedAt: new Date('2026-11-18'),
+};
+
 function queryBuilder(rows: object[], raw: object[] = []) {
   const qb: any = {};
   for (const m of [
@@ -54,6 +87,7 @@ describe('DiscoverPublicService', () => {
   const settings = { getNumber: jest.fn() };
   const accounts = { testTenantIds: jest.fn() };
   let qb: any;
+  let eqb: any;
   let service: DiscoverPublicService;
 
   beforeEach(() => {
@@ -62,8 +96,21 @@ describe('DiscoverPublicService', () => {
     settings.getNumber.mockResolvedValue(2);
     accounts.testTenantIds.mockResolvedValue(new Set(['t1']));
     qb = queryBuilder([listing], [{ distance: '10.94' }]);
+    eqb = queryBuilder(
+      [nightOfWorship],
+      [
+        {
+          e_event_id: 'e1',
+          churchAddress: 'grace',
+          churchName: 'Grace Chapel',
+          timezone: 'Africa/Lagos',
+          distance: '1.24',
+        },
+      ],
+    );
     service = new DiscoverPublicService(
       { createQueryBuilder: () => qb } as any,
+      { createQueryBuilder: () => eqb } as any,
       cache as any,
       settings as any,
       accounts as any,
@@ -185,5 +232,96 @@ describe('DiscoverPublicService', () => {
     settings.getNumber.mockResolvedValue(1);
     accounts.testTenantIds.mockResolvedValue(new Set(['other']));
     await expect(service.listing('grace')).rejects.toThrow(NotFoundException);
+  });
+
+  describe('events near me', () => {
+    beforeEach(() =>
+      jest.useFakeTimers().setSystemTime(new Date('2026-11-18T10:00:00Z')),
+    );
+    afterEach(() => jest.useRealTimers());
+
+    it('lists upcoming public events in the window, with up to three ministers and the church', async () => {
+      const res = await service.events({ q: 'Ada', lat: 6.6, lng: 3.35 });
+      expect(eqb.andWhere).toHaveBeenCalledWith(
+        'e.starts_at < :to AND e.ends_at >= :from',
+        {
+          from: new Date('2026-11-18T10:00:00Z'),
+          to: new Date('2026-12-18T10:00:00Z'),
+        },
+      );
+      expect(eqb.andWhere).toHaveBeenCalledWith('e.search_text ILIKE :p', {
+        p: '%ada%',
+      });
+      expect(eqb.orderBy).toHaveBeenCalledWith('e.startsAt', 'ASC');
+      expect(res.data[0]).toMatchObject({
+        eventId: 'e1',
+        church: { address: 'grace', name: 'Grace Chapel' },
+        timezone: 'Africa/Lagos',
+        distanceKm: 1.2,
+      });
+      expect(res.data[0].ministers).toHaveLength(3);
+      expect(res.services).toEqual([]);
+    });
+
+    it('never searches more than about two months at once', async () => {
+      await service.events({
+        from: new Date('2026-11-20T00:00:00Z'),
+        to: new Date('2027-06-01T00:00:00Z'),
+      });
+      expect(eqb.andWhere).toHaveBeenCalledWith(
+        'e.starts_at < :to AND e.ends_at >= :from',
+        {
+          from: new Date('2026-11-20T00:00:00Z'),
+          to: new Date('2027-01-21T00:00:00Z'),
+        },
+      );
+    });
+
+    it("adds each church's next regular service in the window on the first page", async () => {
+      qb.getRawAndEntities.mockResolvedValue({
+        entities: [
+          {
+            ...listing,
+            meetingTimes: [
+              {
+                seriesId: 's',
+                name: 'Sunday service',
+                pattern: 'weekly',
+                interval: 1,
+                note: null,
+                slots: [{ name: null, time: '08:00', venue: null }],
+                dates: ['2026-11-15', '2026-11-22'],
+                skipped: [],
+              },
+            ],
+          },
+        ],
+        raw: [{}],
+      });
+      const res = await service.events({ includeServices: true });
+      expect(res.services).toEqual([
+        {
+          address: 'grace',
+          name: 'Grace Chapel',
+          town: 'Ikeja',
+          date: '2026-11-22',
+          when: 'Sundays · 8:00 am',
+          distanceKm: null,
+        },
+      ]);
+    });
+
+    it('gives one event with all its ministers, or not found', async () => {
+      const one = await service.event('e1');
+      expect(one).toMatchObject({
+        title: 'Night of Worship',
+        streetAddress: '12 Allen Avenue',
+        church: { address: 'grace' },
+      });
+      expect(one.ministers).toHaveLength(4);
+      expect(one).not.toHaveProperty('tenantId');
+      eqb.getRawAndEntities.mockResolvedValue({ entities: [], raw: [] });
+      await expect(service.event('e2')).rejects.toThrow(NotFoundException);
+    });
   });
 });

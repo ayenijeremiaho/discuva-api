@@ -10,6 +10,10 @@ import { Page } from '../pages/entity/page.entity';
 import { DiscoverListing } from './entity/discover-listing.entity';
 import { DiscoverSettings } from './entity/discover-settings.entity';
 import { PlannedVisit } from './entity/planned-visit.entity';
+import { DiscoverEvent } from './entity/discover-event.entity';
+import { EventMinister } from '../event/entity/event-minister.entity';
+import { EventDiscoverService } from './service/event-discover.service';
+import { EventDiscoverController } from './controller/event-discover.controller';
 import { Admin } from '../admin/entity/admin.entity';
 import { DiscoverVisitService } from './service/discover-visit.service';
 import { DISCOVER_QUEUE } from './discover.constants';
@@ -26,7 +30,7 @@ import { DiscoverPublicService } from './service/discover-public.service';
 @Global()
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Tenant, DiscoverListing]),
+    TypeOrmModule.forFeature([Tenant, DiscoverListing, DiscoverEvent]),
     TenantTypeOrmModule.forFeature([
       DiscoverSettings,
       EventSeries,
@@ -35,16 +39,22 @@ import { DiscoverPublicService } from './service/discover-public.service';
       Page,
       PlannedVisit,
       Admin,
+      EventMinister,
     ]),
     BullModule.registerQueue({ name: DISCOVER_QUEUE }),
   ],
-  controllers: [DiscoverSettingsController, DiscoverPublicController],
+  controllers: [
+    DiscoverSettingsController,
+    DiscoverPublicController,
+    EventDiscoverController,
+  ],
   providers: [
     DiscoverQueueService,
     DiscoverListingService,
     DiscoverSettingsService,
     DiscoverPublicService,
     DiscoverVisitService,
+    EventDiscoverService,
     DiscoverProcessor,
     DiscoverSubscriber,
   ],

@@ -77,6 +77,12 @@ describe('DiscoverListingService', () => {
   const eventRepo = { find: jest.fn() };
   const venueRepo = { findOne: jest.fn() };
   const pageRepo = { findOne: jest.fn() };
+  const ministerRepo = { find: jest.fn() };
+  const eventCopyRepo = {
+    find: jest.fn(),
+    delete: jest.fn(),
+    insert: jest.fn(),
+  };
   const queue = { isOnFor: jest.fn(), off: jest.fn() };
   const cls = { get: jest.fn().mockReturnValue('t1') };
 
@@ -97,6 +103,8 @@ describe('DiscoverListingService', () => {
     ]);
     venueRepo.findOne.mockResolvedValue(null);
     pageRepo.findOne.mockResolvedValue(null);
+    ministerRepo.find.mockResolvedValue([]);
+    eventCopyRepo.find.mockResolvedValue([]);
     service = new DiscoverListingService(
       tenantRepo as any,
       listingRepo as any,
@@ -105,6 +113,8 @@ describe('DiscoverListingService', () => {
       eventRepo as any,
       venueRepo as any,
       pageRepo as any,
+      ministerRepo as any,
+      eventCopyRepo as any,
       queue as any,
       { delGlobal: jest.fn() } as any,
       cls as any,
@@ -313,6 +323,82 @@ describe('DiscoverListingService', () => {
       tenantRepo.findOne.mockResolvedValue(null);
       expect(await service.rebuild('t1')).toBe(false);
       expect(listingRepo.delete).toHaveBeenCalledWith({ tenantId: 't1' });
+    });
+
+    it("replaces the church's public events, keeping what staff hid, with ministers and searchable text", async () => {
+      const qb: any = {
+        insert: () => qb,
+        into: () => qb,
+        values: () => qb,
+        orUpdate: () => qb,
+        execute: jest.fn(),
+      };
+      listingRepo.createQueryBuilder.mockReturnValue(qb);
+      tenantRepo.findOne.mockResolvedValue(church());
+      jest
+        .spyOn(tenantContext, 'runInTenantContext')
+        .mockImplementation((_c: any, _t: any, _e: any, fn: any) => fn());
+      eventRepo.find
+        .mockResolvedValueOnce([occurrence('2026-11-22')])
+        .mockResolvedValueOnce([
+          {
+            id: 'e1',
+            name: 'Night of Worship',
+            description: 'All welcome',
+            startTime: new Date('2026-11-20T18:00:00Z'),
+            endTime: new Date('2026-11-20T21:00:00Z'),
+            posterUrl: 'https://res.cloudinary.com/p.jpg',
+            serviceSlots: [],
+          },
+        ]);
+      ministerRepo.find.mockResolvedValue([
+        {
+          name: 'Minister Ada Eze',
+          role: 'MUSIC_MINISTER',
+          photoUrl: null,
+          link: null,
+          event: { id: 'e1' },
+        },
+      ]);
+      eventCopyRepo.find.mockResolvedValue([
+        {
+          eventId: 'e1',
+          hiddenAt: new Date('2026-11-18'),
+          hiddenReason: 'Spam',
+        },
+      ]);
+      await service.rebuild('t1');
+      expect(eventCopyRepo.delete).toHaveBeenCalledWith({ tenantId: 't1' });
+      const [rows] = eventCopyRepo.insert.mock.calls[0];
+      expect(rows[0]).toMatchObject({
+        tenantId: 't1',
+        eventId: 'e1',
+        title: 'Night of Worship',
+        venueName: 'Main auditorium',
+        latitude: 6.601234,
+        ministers: [
+          {
+            name: 'Minister Ada Eze',
+            role: 'MUSIC_MINISTER',
+            photoUrl: null,
+            link: null,
+          },
+        ],
+        hiddenReason: 'Spam',
+      });
+      expect(rows[0].searchText).toBe(
+        'night of worship grace chapel ikeja minister ada eze',
+      );
+    });
+
+    it('removes all events when the church is no longer listed', async () => {
+      tenantRepo.findOne.mockResolvedValue(church({ verifiedAt: null }));
+      jest
+        .spyOn(tenantContext, 'runInTenantContext')
+        .mockImplementation((_c: any, _t: any, _e: any, fn: any) => fn());
+      await service.rebuild('t1');
+      expect(eventCopyRepo.delete).toHaveBeenCalledWith({ tenantId: 't1' });
+      expect(eventCopyRepo.insert).not.toHaveBeenCalled();
     });
 
     it('never overwrites what staff hid', async () => {

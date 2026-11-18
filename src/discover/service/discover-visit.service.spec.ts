@@ -61,7 +61,7 @@ describe('DiscoverVisitService', () => {
     }),
     getJob: jest.fn(async (id: string) => jobs.get(id) ?? null),
   };
-  const listings = { listing: jest.fn() };
+  const listings = { listing: jest.fn(), event: jest.fn() };
   const adminAccess = { isOn: jest.fn().mockResolvedValue(false) };
   const email = {
     queueEmailWithTemplate: jest.fn().mockResolvedValue('id'),
@@ -159,6 +159,34 @@ describe('DiscoverVisitService', () => {
         schemaName: 'tenant_grace',
         token: res.token,
       });
+    });
+
+    it('plans to attend an event on its own date, labelled with the event', async () => {
+      listings.event.mockResolvedValue({
+        eventId: 'e1',
+        title: 'Night of Worship',
+        startsAt: '2026-11-20T18:00:00Z',
+        church: { address: 'grace' },
+      });
+      await service.plan('grace', dto({ eventId: 'e1', date: undefined }));
+      expect(visitRepo.save.mock.calls[0][0]).toMatchObject({
+        visitDate: '2026-11-20',
+        serviceLabel: 'Night of Worship · 7:00 pm',
+        event: { id: 'e1' },
+        series: null,
+      });
+    });
+
+    it("refuses another church's event", async () => {
+      listings.event.mockResolvedValue({
+        eventId: 'e1',
+        title: 'X',
+        startsAt: '2026-11-20T18:00:00Z',
+        church: { address: 'other' },
+      });
+      await expect(
+        service.plan('grace', dto({ eventId: 'e1' })),
+      ).rejects.toThrow(/another church/);
     });
 
     it('skips the reminder when the visit is less than a day away', async () => {

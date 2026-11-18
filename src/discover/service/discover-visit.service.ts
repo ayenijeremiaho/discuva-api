@@ -13,7 +13,7 @@ import { TransactionHost } from '@nestjs-cls/transactional';
 import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 import { MoreThanOrEqual, Repository } from 'typeorm';
 import { createHash, randomBytes } from 'crypto';
-import { fromZonedTime } from 'date-fns-tz';
+import { formatInTimeZone, fromZonedTime } from 'date-fns-tz';
 import { Tenant } from '../../tenant/entity/tenant.entity';
 import { OrganisationTypeEnum } from '../../tenant/enum/organisation-type.enum';
 import { AppClsStore } from '../../tenant/interface/tenant-cls-store.interface';
@@ -103,8 +103,17 @@ export class DiscoverVisitService {
     const listing = await this.listings.listing(address);
     if (dto.website) return { token: null, ok: true };
     const church = await this.church(listing.address);
-    const today = localDate(new Date(), church.timezone || 'UTC');
-    if (dto.date < today || dto.date > addDays(today, PLAN_AHEAD_DAYS)) {
+    const tz = church.timezone || 'UTC';
+    const today = localDate(new Date(), tz);
+    const event = dto.eventId ? await this.listings.event(dto.eventId) : null;
+    if (event && event.church.address !== listing.address) {
+      throw new BadRequestException('That event belongs to another church.');
+    }
+    if (event) dto.date = localDate(new Date(event.startsAt), tz);
+    if (
+      !event &&
+      (dto.date < today || dto.date > addDays(today, PLAN_AHEAD_DAYS))
+    ) {
       throw new BadRequestException('Pick a date in the next two months.');
     }
     const perDay = await this.cache.incrGlobal(
@@ -131,7 +140,9 @@ export class DiscoverVisitService {
           "You've already planned visits here. Check your email for the details.",
         );
       }
-      const serviceLabel = await this.serviceLabel(dto);
+      const serviceLabel = event
+        ? `${event.title} · ${clock(formatInTimeZone(new Date(event.startsAt), tz, 'HH:mm'))}`
+        : await this.serviceLabel(dto);
       return this.visitRepo.save(
         this.visitRepo.create({
           kind: isGroup
@@ -146,9 +157,10 @@ export class DiscoverVisitService {
           phone: dto.phone ?? null,
           visitDate: dto.date,
           series:
-            dto.seriesId && serviceLabel
+            !event && dto.seriesId && serviceLabel
               ? ({ id: dto.seriesId } as EventSeries)
               : null,
+          event: event ? ({ id: event.eventId } as Event) : null,
           serviceLabel,
           note: isGroup ? (dto.note ?? null) : null,
           cancelTokenHash: hash(token),

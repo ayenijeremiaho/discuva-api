@@ -3,7 +3,14 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { ClsService } from 'nestjs-cls';
 import { TransactionHost } from '@nestjs-cls/transactional';
 import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
-import { In, MoreThanOrEqual, Repository } from 'typeorm';
+import {
+  In,
+  IsNull,
+  LessThanOrEqual,
+  MoreThanOrEqual,
+  Not,
+  Repository,
+} from 'typeorm';
 import { formatInTimeZone } from 'date-fns-tz';
 import { Tenant } from '../../tenant/entity/tenant.entity';
 import { OrganisationTypeEnum } from '../../tenant/enum/organisation-type.enum';
@@ -16,6 +23,8 @@ import { localDate } from '../../event/types/slot-blueprint';
 import { seriesOccurrenceDates } from '../../event/utility/series-occurrences';
 import { Venue } from '../../venue/entity/venue.entity';
 import { Page } from '../../pages/entity/page.entity';
+import { EventMinister } from '../../event/entity/event-minister.entity';
+import { DiscoverEvent } from '../entity/discover-event.entity';
 import {
   DiscoverListing,
   MeetingTime,
@@ -31,6 +40,8 @@ import {
 import { DiscoverQueueService, LISTABLE_TYPES } from './discover-queue.service';
 import { CacheService } from '../../utility/service/cache.service';
 import { listingCacheKey } from './discover-public.service';
+
+type EventRow = Omit<DiscoverEvent, 'hiddenAt' | 'hiddenReason' | 'updatedAt'>;
 
 type ListingRow = Omit<
   DiscoverListing,
@@ -72,6 +83,8 @@ type ChurchRow = Pick<
 
 // Rough area for groups: two decimal places is about a kilometre, so a home is never pinpointed.
 const roughly = (n: number) => Math.round(n * 100) / 100;
+const EVENTS_AHEAD_DAYS = 120;
+const EVENTS_PER_CHURCH = 50;
 
 // Builds a church's Discover row from its own data; the rest of Discover reads only that row.
 @Injectable()
@@ -91,6 +104,10 @@ export class DiscoverListingService {
     private readonly venueRepo: Repository<Venue>,
     @InjectRepository(Page)
     private readonly pageRepo: Repository<Page>,
+    @InjectRepository(EventMinister)
+    private readonly ministerRepo: Repository<EventMinister>,
+    @InjectRepository(DiscoverEvent)
+    private readonly eventCopyRepo: Repository<DiscoverEvent>,
     private readonly queue: DiscoverQueueService,
     private readonly cache: CacheService,
     private readonly cls: ClsService<AppClsStore>,
@@ -104,14 +121,22 @@ export class DiscoverListingService {
     const church = await this.church(tenantId);
     if (!church) {
       await this.listingRepo.delete({ tenantId });
+      await this.eventCopyRepo.delete({ tenantId });
       return false;
     }
-    const { row } = await runInTenantContext(
+    const { row, events } = await runInTenantContext(
       this.cls,
       this.txHost,
       { tenantId: church.id, schemaName: church.schemaName },
-      () => this.build(church),
+      async () => {
+        const built = await this.build(church);
+        return {
+          ...built,
+          events: built.row ? await this.buildEvents(church, built.row) : [],
+        };
+      },
     );
+    await this.replaceEvents(tenantId, events);
     if (!row) {
       await this.listingRepo.delete({ tenantId });
       this.cache.delGlobal(listingCacheKey(church.subdomain));
@@ -133,6 +158,143 @@ export class DiscoverListingService {
       .execute();
     this.cache.delGlobal(listingCacheKey(church.subdomain));
     return true;
+  }
+
+  // The church's public, upcoming events (switched on, open to everyone), with their ministers.
+  private async buildEvents(
+    church: ChurchRow,
+    row: ListingRow,
+  ): Promise<EventRow[]> {
+    const now = new Date();
+    const events = await this.eventRepo.find({
+      where: {
+        showOnDiscover: true,
+        audience: EventAudienceEnum.EVERYONE,
+        endTime: MoreThanOrEqual(now),
+        startTime: LessThanOrEqual(
+          new Date(now.getTime() + EVENTS_AHEAD_DAYS * 86_400_000),
+        ),
+      },
+      relations: {
+        serviceSlots: { venueOverride: true, config: { defaultVenue: true } },
+      },
+      select: {
+        id: true,
+        name: true,
+        description: true,
+        startTime: true,
+        endTime: true,
+        posterUrl: true,
+        serviceSlots: {
+          id: true,
+          startTime: true,
+          venueOverride: {
+            id: true,
+            name: true,
+            address: true,
+            latitude: true,
+            longitude: true,
+          },
+          config: {
+            id: true,
+            defaultVenue: {
+              id: true,
+              name: true,
+              address: true,
+              latitude: true,
+              longitude: true,
+            },
+          },
+        },
+      },
+      order: { startTime: 'ASC' },
+      take: EVENTS_PER_CHURCH,
+    });
+    if (!events.length) return [];
+    const ministers = await this.ministerRepo.find({
+      where: { event: { id: In(events.map((e) => e.id)) } },
+      relations: { event: true },
+      select: {
+        id: true,
+        name: true,
+        role: true,
+        photoUrl: true,
+        link: true,
+        sortOrder: true,
+        event: { id: true },
+      },
+      order: { sortOrder: 'ASC' },
+    });
+    const isGroup = row.approximate;
+    return events.map((e) => {
+      const venue =
+        (e.serviceSlots ?? [])
+          .sort((a, b) => +new Date(a.startTime) - +new Date(b.startTime))
+          .map((sl) => sl.venueOverride ?? sl.config?.defaultVenue ?? null)
+          .find(Boolean) ?? null;
+      const mine = ministers
+        .filter((m) => m.event.id === e.id)
+        .map((m) => ({
+          name: m.name,
+          role: m.role,
+          photoUrl: m.photoUrl,
+          link: m.link,
+        }));
+      const lat = venue ? venue.latitude : row.latitude;
+      const lng = venue ? venue.longitude : row.longitude;
+      return {
+        tenantId: church.id,
+        eventId: e.id,
+        title: e.name,
+        description: e.description?.slice(0, 2000) || null,
+        startsAt: e.startTime,
+        endsAt: e.endTime,
+        latitude:
+          lat === null || lat === undefined
+            ? null
+            : isGroup
+              ? roughly(lat)
+              : lat,
+        longitude:
+          lng === null || lng === undefined
+            ? null
+            : isGroup
+              ? roughly(lng)
+              : lng,
+        approximate: isGroup,
+        venueName: isGroup ? null : (venue?.name ?? row.venueName),
+        streetAddress: isGroup ? null : (venue?.address ?? row.streetAddress),
+        town: row.town,
+        posterUrl: e.posterUrl,
+        ministers: mine,
+        searchText: [e.name, row.name, row.town, ...mine.map((m) => m.name)]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase()
+          .slice(0, 1000),
+      };
+    });
+  }
+
+  // A church's rows are replaced as a set; a staff hide on an event survives.
+  private async replaceEvents(
+    tenantId: string,
+    events: EventRow[],
+  ): Promise<void> {
+    const hidden = await this.eventCopyRepo.find({
+      where: { tenantId, hiddenAt: Not(IsNull()) },
+      select: { eventId: true, hiddenAt: true, hiddenReason: true },
+    });
+    const hide = new Map(hidden.map((h) => [h.eventId, h]));
+    await this.eventCopyRepo.delete({ tenantId });
+    if (!events.length) return;
+    await this.eventCopyRepo.insert(
+      events.map((e) => ({
+        ...e,
+        hiddenAt: hide.get(e.eventId)?.hiddenAt ?? null,
+        hiddenReason: hide.get(e.eventId)?.hiddenReason ?? null,
+      })),
+    );
   }
 
   // The admin's preview, in the church's own context: the same row a rebuild would write.

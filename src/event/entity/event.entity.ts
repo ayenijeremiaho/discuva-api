@@ -87,6 +87,16 @@ export class Event extends BaseEntity {
   @JoinColumn({ name: 'audience_group_id' })
   audienceGroup?: Group | null;
 
+  // Shown on Discover's events, with an optional poster; off by default.
+  @Column({ name: 'show_on_discover', default: false })
+  showOnDiscover: boolean;
+
+  @Column({ type: 'varchar', name: 'poster_url', nullable: true })
+  posterUrl: string | null;
+
+  @Column({ type: 'varchar', name: 'poster_public_id', nullable: true })
+  posterPublicId: string | null;
+
   @OneToMany(() => ServiceSlot, (slot) => slot.event, { cascade: true })
   serviceSlots: ServiceSlot[];
 

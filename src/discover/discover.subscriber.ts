@@ -14,6 +14,7 @@ import { EventConfig } from '../event/entity/event-config.entity';
 import { Venue } from '../venue/entity/venue.entity';
 import { Page } from '../pages/entity/page.entity';
 import { DiscoverSettings } from './entity/discover-settings.entity';
+import { EventMinister } from '../event/entity/event-minister.entity';
 import { DiscoverQueueService } from './service/discover-queue.service';
 
 // What a listing is built from: a write to any of these marks the church for one rebuild.
@@ -25,6 +26,7 @@ const LISTING_SOURCES = new Set<unknown>([
   Venue,
   Page,
   DiscoverSettings,
+  EventMinister,
 ]);
 
 @Injectable()

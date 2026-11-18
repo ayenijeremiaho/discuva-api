@@ -8,6 +8,7 @@ import {
   Matches,
   MaxLength,
   MinLength,
+  ValidateIf,
 } from 'class-validator';
 import { NormalizePhone } from '../../utility/decorators/normalize-phone.decorator';
 
@@ -33,6 +34,7 @@ export class PlanVisitDto {
   @MaxLength(32)
   phone?: string;
 
+  @ValidateIf((o: PlanVisitDto) => !o.eventId)
   @IsISO8601({ strict: true })
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
   date: string;
@@ -45,6 +47,11 @@ export class PlanVisitDto {
   @IsOptional()
   @Matches(/^\d{2}:\d{2}$/)
   time?: string;
+
+  // Plan to attend an event shown on Discover; the date comes from the event.
+  @IsOptional()
+  @IsUUID()
+  eventId?: string;
 
   // Groups only: a short note to the leaders.
   @IsOptional()

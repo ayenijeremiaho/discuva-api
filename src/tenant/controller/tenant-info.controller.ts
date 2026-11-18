@@ -1,3 +1,4 @@
+import { imageOnlyFilter } from '../../utility/upload/image-only.filter';
 import {
   BadRequestException,
   Body,
@@ -38,17 +39,6 @@ import { OrganisationTypeEnum } from '../enum/organisation-type.enum';
 import { Throttle } from '@nestjs/throttler';
 import { CurrentAdmin } from '../../admin/decorator/current-admin.decorator';
 import { Admin } from '../../admin/entity/admin.entity';
-
-function imageOnlyFilter(
-  _req: Express.Request,
-  file: Express.Multer.File,
-  cb: (error: Error | null, acceptFile: boolean) => void,
-) {
-  if (!file.mimetype.startsWith('image/')) {
-    return cb(new BadRequestException('Only image files are allowed'), false);
-  }
-  cb(null, true);
-}
 
 // Bypasses JWT auth but still goes through TenantMiddleware — the frontend
 // calls this on mount to get branding for the current subdomain before a

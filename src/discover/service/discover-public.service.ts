@@ -10,7 +10,12 @@ import {
   DiscuvaAccountService,
 } from '../../discuva-account/service/discuva-account.service';
 import { OrganisationTypeEnum } from '../../tenant/enum/organisation-type.enum';
-import { DiscoverListing } from '../entity/discover-listing.entity';
+import {
+  DiscoverListing,
+  MeetingTime,
+} from '../entity/discover-listing.entity';
+import { DiscoverEvent } from '../entity/discover-event.entity';
+import { describeMeeting } from '../meeting-text';
 
 export const DISCOVER_PAGE_SIZE = 20;
 export const DISCOVER_MAP_PINS = 200;
@@ -27,6 +32,20 @@ export interface DiscoverSearch {
   lng?: number;
   page?: number;
 }
+
+export interface DiscoverEventSearch {
+  q?: string;
+  lat?: number;
+  lng?: number;
+  from?: Date;
+  to?: Date;
+  includeServices?: boolean;
+  page?: number;
+}
+
+const DAY_MS = 86_400_000;
+const MAX_WINDOW_DAYS = 62;
+const SERVICES_SHOWN = 10;
 
 export interface DiscoverBox {
   south: number;
@@ -73,6 +92,8 @@ export class DiscoverPublicService {
   constructor(
     @InjectRepository(DiscoverListing)
     private readonly listingRepo: Repository<DiscoverListing>,
+    @InjectRepository(DiscoverEvent)
+    private readonly eventRepo: Repository<DiscoverEvent>,
     private readonly cache: CacheService,
     private readonly settings: PlatformSettingsService,
     private readonly accounts: DiscuvaAccountService,
@@ -134,6 +155,252 @@ export class DiscoverPublicService {
         };
       },
     );
+  }
+
+  // Events near me: public, upcoming events from listed churches, soonest first; regular services optional.
+  async events(s: DiscoverEventSearch) {
+    const scope = await this.scope();
+    const page = Math.max(1, Math.min(50, Math.floor(s.page ?? 1)));
+    const near = s.lat !== undefined && s.lng !== undefined;
+    const q = s.q?.trim().slice(0, 80) || '';
+    const now = new Date();
+    const from = s.from && s.from > now ? s.from : now;
+    const latest = new Date(from.getTime() + MAX_WINDOW_DAYS * DAY_MS);
+    const to =
+      s.to && s.to > from
+        ? s.to < latest
+          ? s.to
+          : latest
+        : new Date(from.getTime() + 30 * DAY_MS);
+    const hour = (d: Date) => Math.floor(d.getTime() / 3_600_000);
+    return this.cached(
+      'events',
+      {
+        q,
+        lat: s.lat,
+        lng: s.lng,
+        from: hour(from),
+        to: hour(to),
+        services: !!s.includeServices,
+        page,
+        scope: scope.key,
+      },
+      async () => {
+        const qb = this.eventRepo
+          .createQueryBuilder('e')
+          .innerJoin(
+            'discover_listings',
+            'l',
+            'l.tenant_id = e.tenant_id AND l.hidden_at IS NULL',
+          )
+          .innerJoin(
+            'tenants',
+            't',
+            't.id = e.tenant_id AND t.is_active = true AND t.archived_at IS NULL AND t.closed_at IS NULL AND t.verified_at IS NOT NULL',
+          )
+          .select([
+            'e.eventId',
+            'e.title',
+            'e.startsAt',
+            'e.endsAt',
+            'e.posterUrl',
+            'e.ministers',
+            'e.latitude',
+            'e.longitude',
+            'e.approximate',
+            'e.venueName',
+            'e.town',
+          ])
+          .addSelect('l.address', 'churchAddress')
+          .addSelect('l.name', 'churchName')
+          .addSelect('t.timezone', 'timezone')
+          .where('e.hidden_at IS NULL')
+          .andWhere('e.starts_at < :to AND e.ends_at >= :from', { from, to });
+        if (scope.ids)
+          qb.andWhere('e.tenant_id IN (:...ids)', {
+            ids: scope.ids.size
+              ? [...scope.ids]
+              : ['00000000-0000-0000-0000-000000000000'],
+          });
+        if (q)
+          qb.andWhere('e.search_text ILIKE :p', {
+            p: `%${q.toLowerCase().replace(/[\\%_]/g, (c) => `\\${c}`)}%`,
+          });
+        if (near) {
+          this.withinBox(qb, 'e', s.lat!, s.lng!, NEAR_KM);
+          qb.addSelect(this.distanceSql('e'), 'distance').setParameters({
+            lat: s.lat,
+            lng: s.lng,
+            cos: Math.cos((s.lat! * Math.PI) / 180),
+          });
+        }
+        qb.orderBy('e.startsAt', 'ASC')
+          .addOrderBy('e.eventId', 'ASC')
+          .offset((page - 1) * DISCOVER_PAGE_SIZE)
+          .limit(DISCOVER_PAGE_SIZE);
+        const [{ entities, raw }, total] = await Promise.all([
+          qb.getRawAndEntities(),
+          qb.clone().offset(undefined).limit(undefined).orderBy().getCount(),
+        ]);
+        const byId = new Map(raw.map((r) => [r.e_event_id, r]));
+        return {
+          data: entities.map((e) => {
+            const r = byId.get(e.eventId) ?? {};
+            return {
+              eventId: e.eventId,
+              title: e.title,
+              startsAt: e.startsAt,
+              endsAt: e.endsAt,
+              posterUrl: e.posterUrl,
+              ministers: (e.ministers ?? [])
+                .slice(0, 3)
+                .map((m) => ({ name: m.name, role: m.role })),
+              latitude: e.latitude,
+              longitude: e.longitude,
+              approximate: e.approximate,
+              venueName: e.venueName,
+              town: e.town,
+              church: { address: r.churchAddress, name: r.churchName },
+              timezone: r.timezone || 'UTC',
+              distanceKm:
+                near && r.distance != null
+                  ? Math.round(Number(r.distance) * 10) / 10
+                  : null,
+            };
+          }),
+          services:
+            s.includeServices && page === 1
+              ? await this.servicesIn(scope.ids, q, s, from, to)
+              : [],
+          page,
+          total,
+          totalPages: Math.ceil(total / DISCOVER_PAGE_SIZE),
+        };
+      },
+    );
+  }
+
+  async event(eventId: string) {
+    const scope = await this.scope();
+    const row = await this.eventRepo
+      .createQueryBuilder('e')
+      .innerJoin(
+        'discover_listings',
+        'l',
+        'l.tenant_id = e.tenant_id AND l.hidden_at IS NULL',
+      )
+      .innerJoin(
+        'tenants',
+        't',
+        't.id = e.tenant_id AND t.is_active = true AND t.archived_at IS NULL AND t.closed_at IS NULL AND t.verified_at IS NOT NULL',
+      )
+      .addSelect('l.address', 'churchAddress')
+      .addSelect('l.name', 'churchName')
+      .addSelect('l.logo_url', 'churchLogo')
+      .addSelect('l.org_type', 'orgType')
+      .addSelect('t.timezone', 'timezone')
+      .where('e.event_id = :eventId', { eventId })
+      .andWhere('e.hidden_at IS NULL')
+      .andWhere('e.ends_at >= now()')
+      .getRawAndEntities();
+    const e = row.entities[0];
+    const r = row.raw[0];
+    if (!e || (scope.ids && !scope.ids.has(e.tenantId)))
+      throw new NotFoundException('This event is not on Discover.');
+    return {
+      eventId: e.eventId,
+      title: e.title,
+      description: e.description,
+      startsAt: e.startsAt,
+      endsAt: e.endsAt,
+      posterUrl: e.posterUrl,
+      ministers: e.ministers ?? [],
+      latitude: e.latitude,
+      longitude: e.longitude,
+      approximate: e.approximate,
+      venueName: e.venueName,
+      streetAddress: e.streetAddress,
+      town: e.town,
+      timezone: r.timezone || 'UTC',
+      church: {
+        address: r.churchAddress,
+        name: r.churchName,
+        logoUrl: r.churchLogo,
+        orgType: r.orgType,
+      },
+      updatedAt: e.updatedAt,
+    };
+  }
+
+  // "Include regular services": each nearby church's next service inside the window, from its listing's dates.
+  private async servicesIn(
+    ids: Set<string> | null,
+    q: string,
+    s: DiscoverEventSearch,
+    from: Date,
+    to: Date,
+  ) {
+    const qb = this.base(ids, 'church').select([
+      'l.address',
+      'l.name',
+      'l.town',
+      'l.latitude',
+      'l.longitude',
+      'l.meetingTimes',
+      'l.tenantId',
+    ]);
+    if (q)
+      qb.andWhere('(l.name ILIKE :p OR l.town ILIKE :p)', {
+        p: `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`,
+      });
+    const near = s.lat !== undefined && s.lng !== undefined;
+    if (near) {
+      this.within(qb, s.lat!, s.lng!, NEAR_KM);
+      qb.addSelect(this.distanceSql(), 'distance')
+        .setParameters({
+          lat: s.lat,
+          lng: s.lng,
+          cos: Math.cos((s.lat! * Math.PI) / 180),
+        })
+        .orderBy('distance', 'ASC');
+    } else {
+      qb.orderBy('l.name', 'ASC');
+    }
+    const { entities, raw } = await qb
+      .limit(SERVICES_SHOWN * 3)
+      .getRawAndEntities();
+    const fromYmd = from.toISOString().slice(0, 10);
+    const toYmd = to.toISOString().slice(0, 10);
+    const out: {
+      address: string;
+      name: string;
+      town: string | null;
+      date: string;
+      when: string;
+      distanceKm: number | null;
+    }[] = [];
+    entities.forEach((l, i) => {
+      const next = (l.meetingTimes ?? [])
+        .map((m: MeetingTime) => ({
+          m,
+          date: m.dates.find((d) => d >= fromYmd && d <= toYmd),
+        }))
+        .filter((x) => x.date)
+        .sort((a, b) => a.date!.localeCompare(b.date!))[0];
+      if (!next || out.length >= SERVICES_SHOWN) return;
+      out.push({
+        address: l.address,
+        name: l.name,
+        town: l.town,
+        date: next.date!,
+        when: describeMeeting(next.m),
+        distanceKm:
+          near && raw[i]?.distance != null
+            ? Math.round(Number(raw[i].distance) * 10) / 10
+            : null,
+      });
+    });
+    return out;
   }
 
   async map(box: DiscoverBox) {
@@ -298,21 +565,31 @@ export class DiscoverPublicService {
     lng: number,
     km: number,
   ) {
+    this.withinBox(qb, 'l', lat, lng, km);
+  }
+
+  private withinBox(
+    qb: SelectQueryBuilder<any>,
+    alias: string,
+    lat: number,
+    lng: number,
+    km: number,
+  ) {
     const dLat = km / KM_PER_DEG;
     const dLng =
       km / (KM_PER_DEG * Math.max(0.01, Math.cos((lat * Math.PI) / 180)));
-    qb.andWhere('l.latitude BETWEEN :minLat AND :maxLat', {
+    qb.andWhere(`${alias}.latitude BETWEEN :minLat AND :maxLat`, {
       minLat: lat - dLat,
       maxLat: lat + dLat,
-    }).andWhere('l.longitude BETWEEN :minLng AND :maxLng', {
+    }).andWhere(`${alias}.longitude BETWEEN :minLng AND :maxLng`, {
       minLng: lng - dLng,
       maxLng: lng + dLng,
     });
   }
 
   // Equirectangular distance in km: accurate enough within the 100 km search circle.
-  private distanceSql(): string {
-    return `${KM_PER_DEG} * sqrt(power(l.latitude - :lat, 2) + power((l.longitude - :lng) * :cos, 2))`;
+  private distanceSql(alias = 'l'): string {
+    return `${KM_PER_DEG} * sqrt(power(${alias}.latitude - :lat, 2) + power((${alias}.longitude - :lng) * :cos, 2))`;
   }
 
   private card(l: DiscoverListing) {

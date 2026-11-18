@@ -30047,6 +30047,138 @@
               }
             }
           }
+        },
+        {
+          "name": "Event Discover settings",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}/discover",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events",
+                "{{eventId}}",
+                "discover"
+              ]
+            },
+            "description": "EVENTS_WRITE. Show on Discover, poster and guest ministers for one event."
+          }
+        },
+        {
+          "name": "Save event Discover settings",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}/discover",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events",
+                "{{eventId}}",
+                "discover"
+              ]
+            },
+            "description": "EVENTS_WRITE. Replaces the ministers list in order (max 12). Refused for events not open to everyone.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"showOnDiscover\": true,\n  \"ministers\": [\n    {\n      \"name\": \"Minister Ada Eze\",\n      \"role\": \"MUSIC_MINISTER\",\n      \"link\": \"https://youtube.com/@adaeze\"\n    },\n    {\n      \"name\": \"Pastor Kunle Adeyemi\",\n      \"role\": \"SPEAKER\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Upload event poster",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "poster",
+                  "type": "file",
+                  "src": ""
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}/discover/poster",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events",
+                "{{eventId}}",
+                "discover",
+                "poster"
+              ]
+            },
+            "description": "EVENTS_WRITE. Image only. Replaces and deletes the previous poster."
+          }
+        },
+        {
+          "name": "Remove event poster",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}/discover/poster",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events",
+                "{{eventId}}",
+                "discover",
+                "poster"
+              ]
+            },
+            "description": "EVENTS_WRITE."
+          }
+        },
+        {
+          "name": "Upload minister photo",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "photo",
+                  "type": "file",
+                  "src": ""
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}/discover/minister-photo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events",
+                "{{eventId}}",
+                "discover",
+                "minister-photo"
+              ]
+            },
+            "description": "EVENTS_WRITE. Returns photoUrl and photoPublicId to include in the next save."
+          }
         }
       ]
     },
@@ -30207,7 +30339,7 @@
                 "visits"
               ]
             },
-            "description": "No sign-in, 5 an hour per IP. Churches: an expected visit and a confirmation email. Groups: a join request for the leaders. `website` is a hidden bot trap and must be empty.",
+            "description": "No sign-in, 5 an hour per IP. Churches: an expected visit and a confirmation email. Groups: a join request for the leaders. `website` is a hidden bot trap and must be empty. For Plan to attend, send eventId instead of date.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"Tolu Adebayo\",\n  \"email\": \"tolu@example.com\",\n  \"phone\": \"08030000000\",\n  \"date\": \"2026-11-22\",\n  \"seriesId\": \"{{seriesId}}\",\n  \"time\": \"08:00\",\n  \"website\": \"\"\n}",
@@ -30255,6 +30387,69 @@
               ]
             },
             "description": "No sign-in. Cancels an open visit and its booked emails."
+          }
+        },
+        {
+          "name": "Events near me",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/discover/events?q=worship&lat=6.6&lng=3.35&from=2026-11-20T00:00:00Z&to=2026-11-23T00:00:00Z&includeServices=true",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "discover",
+                "events"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "worship"
+                },
+                {
+                  "key": "lat",
+                  "value": "6.6"
+                },
+                {
+                  "key": "lng",
+                  "value": "3.35"
+                },
+                {
+                  "key": "from",
+                  "value": "2026-11-20T00:00:00Z"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-11-23T00:00:00Z"
+                },
+                {
+                  "key": "includeServices",
+                  "value": "true"
+                }
+              ]
+            },
+            "description": "No sign-in. Public upcoming events, soonest first. from/to are the visitor's window (max 62 days). includeServices adds nearby churches' next regular service on page 1."
+          }
+        },
+        {
+          "name": "Discover event",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/discover/events/{{eventId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "discover",
+                "events",
+                "{{eventId}}"
+              ]
+            },
+            "description": "No sign-in. One public event with all its ministers."
           }
         }
       ]
