@@ -36,7 +36,8 @@ import {
   TicketAudienceDto,
 } from '../dto/ticket-admin.dto';
 import { TICKETS_QUEUE, TicketJob } from '../tickets.constants';
-import { TicketSaleService, eventWhen } from './ticket-sale.service';
+import { eventWhen } from './ticket-sale.service';
+import { TicketLinkService } from './ticket-link.service';
 
 interface Recipient {
   orderId: string;
@@ -70,7 +71,7 @@ export class TicketMessageService {
     private readonly tenantRepo: Repository<Tenant>,
     @InjectQueue(TICKETS_QUEUE)
     private readonly queue: Queue<TicketJob>,
-    private readonly sales: TicketSaleService,
+    private readonly links: TicketLinkService,
     private readonly email: EmailQueueService,
     private readonly emailConfig: EmailCredentialResolverService,
     private readonly smsConfig: SmsCredentialResolverService,
@@ -251,7 +252,7 @@ export class TicketMessageService {
     to: Recipient,
   ) {
     const ticketUrl = to.orderId
-      ? this.sales.ticketPageUrl(church.subdomain, to.orderId)
+      ? this.links.pageUrl(church.subdomain, to.orderId)
       : '';
     this.email
       .queueEmailWithTemplate(

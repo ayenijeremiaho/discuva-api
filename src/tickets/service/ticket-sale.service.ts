@@ -42,6 +42,8 @@ import { TicketOrderItem } from '../entity/ticket-order-item.entity';
 import { BuyTicketsDto } from '../dto/buy-tickets.dto';
 import { SelfCheckInDto } from '../dto/checkin.dto';
 import { TicketCheckinService } from './ticket-checkin.service';
+import { TicketLinkService } from './ticket-link.service';
+import { TicketNoticeService } from './ticket-notice.service';
 import {
   HELD_EMAIL_HOURS,
   HOLD_MINUTES,
@@ -50,12 +52,7 @@ import {
   TicketJob,
   TicketOrderStatus,
 } from '../tickets.constants';
-import {
-  formatMoney,
-  hashToken,
-  ticketLinkToken,
-  ticketReference,
-} from '../util/ticket-code';
+import { formatMoney, hashToken, ticketReference } from '../util/ticket-code';
 
 type Church = Pick<
   Tenant,
@@ -97,6 +94,8 @@ export class TicketSaleService implements OnModuleInit {
     private readonly utility: UtilityService,
     private readonly adminAccess: AdminAccessService,
     private readonly checkin: TicketCheckinService,
+    private readonly links: TicketLinkService,
+    private readonly notices: TicketNoticeService,
     private readonly config: ConfigService,
     private readonly cls: ClsService<AppClsStore>,
     private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
@@ -161,7 +160,7 @@ export class TicketSaleService implements OnModuleInit {
     const event = await this.discover.event(eventId);
     const church = await this.church(event.church.address);
     const orderId = randomUUID();
-    const token = this.linkFor(church, orderId);
+    const token = this.links.token(church.subdomain, orderId);
 
     const created = await this.inChurch(church, async () => {
       const settings = await this.settingsRepo.findOneBy({ eventId });
@@ -236,8 +235,8 @@ export class TicketSaleService implements OnModuleInit {
           payerEmail: order.email,
           payerName: order.buyerName,
           reference: order.reference,
-          successUrl: this.ticketUrl(token),
-          cancelUrl: this.ticketUrl(token),
+          successUrl: this.links.urlFor(token),
+          cancelUrl: this.links.urlFor(token),
           credentials: account.credentials,
           label: label.slice(0, 200),
         });
@@ -490,6 +489,11 @@ export class TicketSaleService implements OnModuleInit {
       });
       if (!order) return;
       await this.sendConfirmation(church, order, token);
+      await this.notices
+        .ensureReminder(order.eventId)
+        .catch((err: Error) =>
+          this.logger.warn(`Ticket reminder not booked: ${err.message}`),
+        );
       await this.checkRunningLow(
         church,
         order.items.map((i) => i.ticketTypeId),
@@ -507,7 +511,7 @@ export class TicketSaleService implements OnModuleInit {
     const settings = await this.settingsRepo.findOneBy({
       eventId: order.eventId,
     });
-    const link = token ?? this.linkFor(church, order.id);
+    const link = token ?? this.links.token(church.subdomain, order.id);
     const firstName = order.buyerName.split(' ')[0];
     await this.email
       .queueEmailWithTemplate(
@@ -529,7 +533,7 @@ export class TicketSaleService implements OnModuleInit {
             Number(order.amountMinor) > 0
               ? formatMoney(order.amountMinor, order.currency)
               : '',
-          ticketUrl: this.ticketUrl(link),
+          ticketUrl: this.links.urlFor(link),
           refundPolicy: settings?.refundPolicy ?? '',
         },
         undefined,
@@ -718,19 +722,6 @@ export class TicketSaleService implements OnModuleInit {
     });
   }
 
-  // The buyer's ticket page for an order, for emails sent from elsewhere (messages, reminders).
-  ticketPageUrl(subdomain: string, orderId: string): string {
-    return this.ticketUrl(this.linkFor({ subdomain } as Church, orderId));
-  }
-
-  private linkFor(church: Church, orderId: string): string {
-    return ticketLinkToken(
-      church.subdomain,
-      orderId,
-      this.config.getOrThrow<string>('JWT_SECRET'),
-    );
-  }
-
   private async byToken(
     token: string,
   ): Promise<{ church: Church; order: TicketOrder }> {
@@ -777,13 +768,6 @@ export class TicketSaleService implements OnModuleInit {
 
   private currency(): string {
     return this.config.get<string>('CURRENCY_CODE', 'NGN');
-  }
-
-  private ticketUrl(token: string): string {
-    const base = (
-      this.config.get<string>('WEB_APP_URL') ?? 'https://discuva.org'
-    ).replace(/\/$/, '');
-    return `${base}/tickets/${token}`;
   }
 }
 

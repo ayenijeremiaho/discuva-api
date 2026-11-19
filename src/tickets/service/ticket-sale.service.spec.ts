@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { TicketSaleService } from './ticket-sale.service';
+import { TicketLinkService } from './ticket-link.service';
 import { TicketOrderStatus } from '../tickets.constants';
 import { ConnectionKind } from '../../connection-health/connection-health.constants';
 import { mockConnectionHealth } from '../../connection-health/connection-health.testing';
@@ -143,6 +144,12 @@ describe('TicketSaleService', () => {
       utility,
       { isOn: jest.fn().mockResolvedValue(false) } as any,
       {} as any,
+      new TicketLinkService({
+        get: (k: string, d?: string) =>
+          ({ WEB_APP_URL: 'https://discuva.org' })[k] ?? d,
+        getOrThrow: () => 'secret-for-tests-secret-for-tests',
+      } as any),
+      { ensureReminder: jest.fn().mockResolvedValue(undefined) } as any,
       {
         get: (k: string, d?: string) =>
           ({ WEB_APP_URL: 'https://discuva.org' })[k] ?? d,

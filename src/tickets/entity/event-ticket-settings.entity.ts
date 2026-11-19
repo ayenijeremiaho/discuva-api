@@ -35,4 +35,8 @@ export class EventTicketSettings extends BaseEntity {
 
   @Column({ name: 'venue_code', type: 'varchar', length: 6, nullable: true })
   venueCode: string | null;
+
+  // The start time buyers were last told about; a different one sends a change notice.
+  @Column({ name: 'notified_start_time', type: 'timestamptz', nullable: true })
+  notifiedStartTime: Date | null;
 }

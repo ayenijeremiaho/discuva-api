@@ -85,7 +85,7 @@ describe('TicketMessageService', () => {
       repos.tenant,
       { add: jest.fn() } as any,
       {
-        ticketPageUrl: (s: string, id: string) =>
+        pageUrl: (s: string, id: string) =>
           `https://discuva.org/tickets/${s}.${id}`,
       } as any,
       email,

@@ -18,6 +18,9 @@ import { Member } from '../member/entity/member.entity';
 import { SmsModule } from '../sms/sms.module';
 import { DepartmentModule } from '../department/department.module';
 import { TicketCheckinService } from './service/ticket-checkin.service';
+import { TicketLinkService } from './service/ticket-link.service';
+import { TicketNoticeService } from './service/ticket-notice.service';
+import { TicketsSubscriber } from './tickets.subscriber';
 import {
   TicketDoorAdminController,
   TicketDoorsAdminController,
@@ -66,6 +69,9 @@ import {
     TicketAdminService,
     TicketMessageService,
     TicketCheckinService,
+    TicketLinkService,
+    TicketNoticeService,
+    TicketsSubscriber,
     TicketsProcessor,
   ],
   exports: [TicketSaleService],

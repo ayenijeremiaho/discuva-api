@@ -4,6 +4,7 @@ import { Job } from 'bull';
 import { TICKETS_QUEUE, TicketJob } from '../tickets.constants';
 import { TicketSaleService } from '../service/ticket-sale.service';
 import { TicketMessageService } from '../service/ticket-message.service';
+import { TicketNoticeService } from '../service/ticket-notice.service';
 
 @Processor(TICKETS_QUEUE)
 export class TicketsProcessor {
@@ -12,6 +13,7 @@ export class TicketsProcessor {
   constructor(
     private readonly sales: TicketSaleService,
     private readonly messages: TicketMessageService,
+    private readonly notices: TicketNoticeService,
   ) {}
 
   @Process()
@@ -22,6 +24,9 @@ export class TicketsProcessor {
         job.data.schemaName,
         job.data.orderId,
       );
+    if (job.data.kind === 'reminder') await this.notices.sendReminder(job.data);
+    if (job.data.kind === 'event-changed')
+      await this.notices.sendChange(job.data);
     if (job.data.kind === 'message')
       await this.messages.deliver(
         job.data.tenantId,
