@@ -38,6 +38,10 @@ export class KoraGivingProvider implements IGivingProvider {
         reference: params.reference,
         redirect_url: params.successUrl,
         customer: { email: params.payerEmail, name: params.payerName },
+        ...(params.label && {
+          narration: params.label.slice(0, 100),
+          metadata: { purpose: params.label.slice(0, 100) },
+        }),
       }),
     });
     const json: any = await response.json().catch(() => ({}));

@@ -41,7 +41,13 @@ export class FlutterwaveGivingProvider implements IGivingProvider {
         currency: params.currency,
         redirect_url: params.successUrl,
         customer: { email: params.payerEmail, name: params.payerName },
-        meta: { cancel_url: params.cancelUrl },
+        meta: {
+          cancel_url: params.cancelUrl,
+          ...(params.label && { purpose: params.label }),
+        },
+        ...(params.label && {
+          customizations: { title: params.label.slice(0, 100) },
+        }),
       }),
     });
     const json: any = await response.json().catch(() => ({}));

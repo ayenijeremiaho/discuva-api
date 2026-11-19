@@ -39,7 +39,9 @@ export class StripeGivingProvider implements IGivingProvider {
       'line_items[0][quantity]': '1',
       'line_items[0][price_data][currency]': params.currency,
       'line_items[0][price_data][unit_amount]': String(params.amountCents),
-      'line_items[0][price_data][product_data][name]': `Giving — ${params.payerName}`,
+      'line_items[0][price_data][product_data][name]':
+        params.label ?? `Giving — ${params.payerName}`,
+      ...(params.label && { 'metadata[purpose]': params.label }),
     });
 
     const response = await fetch(`${this.baseUrl}/checkout/sessions`, {

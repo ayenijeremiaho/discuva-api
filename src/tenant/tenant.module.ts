@@ -199,6 +199,8 @@ export class TenantModule implements NestModule {
         { path: 'v1/integrations/youtube/callback', method: RequestMethod.ALL },
         { path: 'v1/webhooks/billing', method: RequestMethod.ALL },
         { path: 'v1/webhooks/giving/{*path}', method: RequestMethod.ALL },
+        // Ticket payments, same reasoning as giving: only :tenantId says which church.
+        { path: 'v1/webhooks/tickets/{*path}', method: RequestMethod.ALL },
         {
           path: 'v1/integrations/social/:platform/oauth/callback',
           method: RequestMethod.GET,

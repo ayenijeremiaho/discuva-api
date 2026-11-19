@@ -116,12 +116,16 @@ describe('ConnectionHealthService', () => {
 
   it('recovers on the next success and restarts what paused', async () => {
     cache.getGlobal.mockResolvedValue(ConnectionStatus.FAILING);
-    repo.query.mockResolvedValue([[{ status: 'working' }], 1]);
+    repo.query.mockResolvedValue([[{ since: '2026-11-19T18:00:00Z' }], 1]);
     const hook = jest.fn();
     service.onRecovered(ConnectionKind.EMAIL, hook);
     service.succeeded(ConnectionKind.EMAIL);
     await flush();
-    expect(hook).toHaveBeenCalledWith('t1', '');
+    expect(hook).toHaveBeenCalledWith(
+      't1',
+      '',
+      new Date('2026-11-19T18:00:00Z'),
+    );
     expect(cache.setGlobal).toHaveBeenCalledWith(
       'conn-status:t1:email:',
       ConnectionStatus.WORKING,

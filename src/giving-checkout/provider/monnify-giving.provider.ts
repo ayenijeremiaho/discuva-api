@@ -44,7 +44,7 @@ export class MonnifyGivingProvider implements IGivingProvider {
         reference: params.reference,
         customerName: params.payerName,
         customerEmail: params.payerEmail,
-        description: 'Giving',
+        description: params.label?.slice(0, 100) ?? 'Giving',
         redirectUrl: params.successUrl,
       },
     );

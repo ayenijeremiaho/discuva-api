@@ -23041,6 +23041,26 @@
             }
           },
           "response": []
+        },
+        {
+          "name": "Ticket payment webhook",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/webhooks/tickets/{{tenantId}}/paystack",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "webhooks",
+                "tickets",
+                "{{tenantId}}",
+                "paystack"
+              ]
+            },
+            "description": "Called by the church's own gateway (Paystack, Flutterwave, Korapay, Stripe, Monnify) for ticket payments. Verified against the tickets account, then the giving account. Only TKT- references are handled."
+          }
         }
       ]
     },
@@ -30760,6 +30780,94 @@
               ]
             },
             "description": "No sign-in. One public event with all its ministers."
+          }
+        },
+        {
+          "name": "Event tickets",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/discover/events/{{eventId}}/tickets",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "discover",
+                "events",
+                "{{eventId}}",
+                "tickets"
+              ]
+            },
+            "description": "Public. Ticket types, places left, running-low label, and whether sales are open (block: NOT_SELLING, EMAIL_NOT_READY, NOT_ON_PLAN, PAYMENTS_NOT_READY)."
+          }
+        },
+        {
+          "name": "Buy tickets",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/discover/events/{{eventId}}/tickets",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "discover",
+                "events",
+                "{{eventId}}",
+                "tickets"
+              ]
+            },
+            "description": "Public, 10 per hour. Holds the places and returns the church's checkout URL (null for free registrations), the TKT- reference and the ticket link token.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Ada Okafor\",\n  \"email\": \"ada@example.com\",\n  \"phone\": \"08030000001\",\n  \"items\": [\n    {\n      \"ticketTypeId\": \"{{ticketTypeId}}\",\n      \"quantity\": 2\n    }\n  ],\n  \"keepInTouch\": true\n}"
+            }
+          }
+        },
+        {
+          "name": "View my ticket",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/discover/tickets/{{ticketToken}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "discover",
+                "tickets",
+                "{{ticketToken}}"
+              ]
+            },
+            "description": "Public. The buyer's ticket from the link in their email."
+          }
+        },
+        {
+          "name": "Stop promotions",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/discover/tickets/{{ticketToken}}/stop-promotions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "discover",
+                "tickets",
+                "{{ticketToken}}",
+                "stop-promotions"
+              ]
+            },
+            "description": "Public. Unsubscribes this email from the church's promotions; event updates still arrive."
           }
         }
       ]

@@ -46,6 +46,16 @@ export class PaystackGivingProvider implements IGivingProvider {
         metadata: {
           cancel_action: params.cancelUrl,
           payerName: params.payerName,
+          ...(params.label && {
+            purpose: params.label,
+            custom_fields: [
+              {
+                display_name: 'For',
+                variable_name: 'purpose',
+                value: params.label,
+              },
+            ],
+          }),
         },
       }),
     });

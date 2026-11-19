@@ -178,6 +178,35 @@ export class GivingCheckoutService {
       .then((cached) => cached ?? undefined);
   }
 
+  // A ticket webhook may come from the tickets account or the giving account on the same gateway: both are tried, tickets first.
+  async ticketWebhookCredentials(
+    tenantId: string,
+    providerId: string,
+  ): Promise<
+    { purpose: PaymentPurpose; credentials: Record<string, string> }[]
+  > {
+    const configs = await this.configRepo
+      .createQueryBuilder('config')
+      .addSelect('config.credentialsEncrypted')
+      .where('config.tenantId = :tenantId', { tenantId })
+      .andWhere('config.providerId = :providerId', { providerId })
+      .getMany();
+    return configs
+      .sort((a, b) =>
+        a.purpose === b.purpose
+          ? 0
+          : a.purpose === PaymentPurpose.TICKETS
+            ? -1
+            : 1,
+      )
+      .map((c) => ({
+        purpose: c.purpose,
+        credentials: this.encryptionService.decryptFields(
+          c.credentialsEncrypted as Record<string, string>,
+        ),
+      }));
+  }
+
   // Where ticket money goes: the separate tickets account if one is on, otherwise the giving account.
   async resolveTicketsAccount(
     tenantId: string,

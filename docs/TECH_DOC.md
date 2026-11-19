@@ -2844,6 +2844,29 @@ Tracks every service a church connects (BYOK): giving payments, ticket payments 
   - `GET /platform/connections/summary` (console): `working`, `failing`, `warnings` counts and `outages` (provider, churches, since).
   - `POST /platform/connections/:id/remind` (console, `tenants:write`): tells the church's owners and admins again now (warning or reminder wording); `{ sent: false }` if it's working.
 
+### Event tickets (`src/tickets/`, Phase 5.2)
+
+A church sells tickets (or takes free registrations) for an event shown on Discover. Money goes straight to the church's own payment account (`GivingCheckoutService.resolveTicketsAccount`: the tickets account if one is on, else the giving account); Discuva takes no cut. Every ticket email goes from the **church's own email account only** (email job `route: 'tenant'`; no Discuva fallback).
+
+- **Tables (tenant, migration `tenant/1806912000000-AddEventTickets`):**
+  - `event_ticket_settings` (PK `event_id`): `selling`, `event_limit` (places across all types), `refund_policy`, `self_checkin` (`off` default | `free` | `all`), `fund_id` (Finance fund for ticket income), `venue_code`.
+  - `event_ticket_types`: `name`, `note`, `price_minor` (0 = free registration), `quantity`, `sold` (paid, free and held; `CHECK sold <= quantity`), `max_per_order`, `sales_close_at`, `low_at`, `low_notify`, `low_show_buyers`, `low_notified_at`, `position`, `is_active`. Index `(event_id, position)`.
+  - `ticket_orders`: `reference` (`TKT-XX-XXXX`, unique: ticket code, gateway reference and QR), `access_hash` (sha256 of the ticket link, unique), buyer `name`/`email`/`phone`, `member_id`, `keep_in_touch`, `promo_opt_out_at`, `status` (`pending` | `paid` | `free` | `failed` | `refunded`), `amount_minor`, `fee_minor`, `currency`, `provider`, `payment_purpose` (which account took the money), `payment_channel`, `provider_transaction_id`, `paid_at`, `refunded_at`, `hold_expires_at`, check-in fields, `confirmation_sent_at`. Indexes `(event_id, created_at DESC)`, `(event_id, status)`, partial `(member_id)`, partial `(created_at) WHERE confirmation_sent_at IS NULL AND status IN ('paid','free')`.
+  - `ticket_order_items`: `order_id`, `ticket_type_id`, `quantity`, `unit_price_minor`, `checked_in` (`CHECK checked_in <= quantity`).
+- **Plan:** paid tickets need plan feature `event_tickets` (Pro, root migration `1808073600000-AddEventTicketsToProPlan`); free registrations need no plan.
+- **Selling pauses** (`block`) when there are no ticket types (`NOT_SELLING`), the church has no working email account of its own (`EMAIL_NOT_READY`), paid types without the plan (`NOT_ON_PLAN`), or no working payment account (`PAYMENTS_NOT_READY`, via connection health).
+- **Buying:** the event's settings row is locked (`FOR UPDATE`), the whole-event limit is checked, then each type takes its places with `UPDATE … SET sold = sold + n WHERE sold + n <= quantity`. Paid orders are `pending`, with places held for 30 minutes (a delayed `tickets` Bull job `expire-hold` releases them if unpaid); free orders are issued at once. The gateway checkout carries the label "Event ticket · <event> · 2 × Regular" (Paystack custom field, Flutterwave meta, Korapay narration, Stripe line item, Monnify description).
+- **Webhook:** `POST /webhooks/tickets/:tenantId/:provider` (excluded from TenantMiddleware). Tried against the tickets account then the giving account on that gateway. Only `TKT-` references are handled; the amount and currency must match the order. A payment after the hold ran out takes the places back. Gateway fees are stored.
+- **Ticket link:** `{subdomain}.{HMAC(JWT_SECRET, order id)}`, so a resent email carries the same link.
+- **Held emails:** if the church's email isn't ready, `confirmation_sent_at` stays empty. When email recovers (`ConnectionHealthService.onRecovered(EMAIL)`), confirmations from the last 72 hours (and any queued since it broke) are sent.
+- **Running low:** when a type's places left reach `low_at`, admins with `events:write` are emailed once (Discuva system mail). `low_show_buyers` shows "Only N left" on the event page.
+- **Public endpoints (no sign-in):**
+  - `GET /discover/events/:eventId/tickets`: `{ selling, open, block, churchName, currency, refundPolicy, types[] { id, name, note, priceMinor, maxPerOrder, left, soldOut, salesClosed, lowLabel } }`.
+  - `POST /discover/events/:eventId/tickets` (10 per hour per IP): `{ name, email, phone, items[] { ticketTypeId, quantity }, keepInTouch? }` → `{ reference, token, checkoutUrl }` (`checkoutUrl` null for free registrations). Errors: 400 not on sale, per-order limit, started; 409 not enough left or event full.
+  - `GET /discover/tickets/:token`: the buyer's ticket (status, event, lines with check-in counts, total).
+  - `POST /discover/tickets/:token/stop-promotions`: unsubscribes that email from promotions (event updates still arrive).
+- **Emails (catalogue, group "Event tickets"):** `ticket-confirmed`, `ticket-reminder`, `ticket-buyer-message`.
+
 ### Discover (`src/discover/`, Phase 5)
 
 Discover is the public directory of verified churches and groups on the website. Slice A (this part) builds the shared table and the church's listing settings; the public pages, plan a visit and events near me come next.
@@ -17424,6 +17447,29 @@ Tracks every service a church connects (BYOK): giving payments, ticket payments 
   - `GET /platform/connections?kind=&search=&page=&limit=` (console, `tenants:read`): problems across churches with church name, newest first, paginated (max 100).
   - `GET /platform/connections/summary` (console): `working`, `failing`, `warnings` counts and `outages` (provider, churches, since).
   - `POST /platform/connections/:id/remind` (console, `tenants:write`): tells the church's owners and admins again now (warning or reminder wording); `{ sent: false }` if it's working.
+
+### Event tickets (`src/tickets/`, Phase 5.2)
+
+A church sells tickets (or takes free registrations) for an event shown on Discover. Money goes straight to the church's own payment account (`GivingCheckoutService.resolveTicketsAccount`: the tickets account if one is on, else the giving account); Discuva takes no cut. Every ticket email goes from the **church's own email account only** (email job `route: 'tenant'`; no Discuva fallback).
+
+- **Tables (tenant, migration `tenant/1806912000000-AddEventTickets`):**
+  - `event_ticket_settings` (PK `event_id`): `selling`, `event_limit` (places across all types), `refund_policy`, `self_checkin` (`off` default | `free` | `all`), `fund_id` (Finance fund for ticket income), `venue_code`.
+  - `event_ticket_types`: `name`, `note`, `price_minor` (0 = free registration), `quantity`, `sold` (paid, free and held; `CHECK sold <= quantity`), `max_per_order`, `sales_close_at`, `low_at`, `low_notify`, `low_show_buyers`, `low_notified_at`, `position`, `is_active`. Index `(event_id, position)`.
+  - `ticket_orders`: `reference` (`TKT-XX-XXXX`, unique: ticket code, gateway reference and QR), `access_hash` (sha256 of the ticket link, unique), buyer `name`/`email`/`phone`, `member_id`, `keep_in_touch`, `promo_opt_out_at`, `status` (`pending` | `paid` | `free` | `failed` | `refunded`), `amount_minor`, `fee_minor`, `currency`, `provider`, `payment_purpose` (which account took the money), `payment_channel`, `provider_transaction_id`, `paid_at`, `refunded_at`, `hold_expires_at`, check-in fields, `confirmation_sent_at`. Indexes `(event_id, created_at DESC)`, `(event_id, status)`, partial `(member_id)`, partial `(created_at) WHERE confirmation_sent_at IS NULL AND status IN ('paid','free')`.
+  - `ticket_order_items`: `order_id`, `ticket_type_id`, `quantity`, `unit_price_minor`, `checked_in` (`CHECK checked_in <= quantity`).
+- **Plan:** paid tickets need plan feature `event_tickets` (Pro, root migration `1808073600000-AddEventTicketsToProPlan`); free registrations need no plan.
+- **Selling pauses** (`block`) when there are no ticket types (`NOT_SELLING`), the church has no working email account of its own (`EMAIL_NOT_READY`), paid types without the plan (`NOT_ON_PLAN`), or no working payment account (`PAYMENTS_NOT_READY`, via connection health).
+- **Buying:** the event's settings row is locked (`FOR UPDATE`), the whole-event limit is checked, then each type takes its places with `UPDATE … SET sold = sold + n WHERE sold + n <= quantity`. Paid orders are `pending`, with places held for 30 minutes (a delayed `tickets` Bull job `expire-hold` releases them if unpaid); free orders are issued at once. The gateway checkout carries the label "Event ticket · <event> · 2 × Regular" (Paystack custom field, Flutterwave meta, Korapay narration, Stripe line item, Monnify description).
+- **Webhook:** `POST /webhooks/tickets/:tenantId/:provider` (excluded from TenantMiddleware). Tried against the tickets account then the giving account on that gateway. Only `TKT-` references are handled; the amount and currency must match the order. A payment after the hold ran out takes the places back. Gateway fees are stored.
+- **Ticket link:** `{subdomain}.{HMAC(JWT_SECRET, order id)}`, so a resent email carries the same link.
+- **Held emails:** if the church's email isn't ready, `confirmation_sent_at` stays empty. When email recovers (`ConnectionHealthService.onRecovered(EMAIL)`), confirmations from the last 72 hours (and any queued since it broke) are sent.
+- **Running low:** when a type's places left reach `low_at`, admins with `events:write` are emailed once (Discuva system mail). `low_show_buyers` shows "Only N left" on the event page.
+- **Public endpoints (no sign-in):**
+  - `GET /discover/events/:eventId/tickets`: `{ selling, open, block, churchName, currency, refundPolicy, types[] { id, name, note, priceMinor, maxPerOrder, left, soldOut, salesClosed, lowLabel } }`.
+  - `POST /discover/events/:eventId/tickets` (10 per hour per IP): `{ name, email, phone, items[] { ticketTypeId, quantity }, keepInTouch? }` → `{ reference, token, checkoutUrl }` (`checkoutUrl` null for free registrations). Errors: 400 not on sale, per-order limit, started; 409 not enough left or event full.
+  - `GET /discover/tickets/:token`: the buyer's ticket (status, event, lines with check-in counts, total).
+  - `POST /discover/tickets/:token/stop-promotions`: unsubscribes that email from promotions (event updates still arrive).
+- **Emails (catalogue, group "Event tickets"):** `ticket-confirmed`, `ticket-reminder`, `ticket-buyer-message`.
 
 ### Discover (`src/discover/`, Phase 5)
 

@@ -68,6 +68,6 @@ import { DiscoverPublicService } from './service/discover-public.service';
     DiscoverProcessor,
     DiscoverSubscriber,
   ],
-  exports: [DiscoverQueueService, DiscoverVisitService],
+  exports: [DiscoverQueueService, DiscoverVisitService, DiscoverPublicService],
 })
 export class DiscoverModule {}

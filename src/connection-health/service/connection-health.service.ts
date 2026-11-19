@@ -34,7 +34,12 @@ export interface ConnectionTarget {
   configOnly?: boolean;
 }
 
-type Recovered = (tenantId: string, ref: string) => Promise<void> | void;
+// since: when it broke, so held work from then on can be redone.
+type Recovered = (
+  tenantId: string,
+  ref: string,
+  since: Date | null,
+) => Promise<void> | void;
 
 const STATUS_TTL = 7 * 24 * 3600;
 // Cached only: failing because the provider is down, so features stay on and recover on their own.
@@ -335,11 +340,14 @@ export class ConnectionHealthService {
     target: ConnectionTarget,
   ): Promise<void> {
     const result = await this.repo.query(
-      `UPDATE connection_health SET status = 'working', problem = NULL, failing_since = NULL,
+      `WITH prev AS (
+         SELECT failing_since FROM connection_health WHERE tenant_id = $1 AND kind = $2 AND ref = $3
+       )
+       UPDATE connection_health SET status = 'working', problem = NULL, failing_since = NULL,
          provider_down = false, reminders_sent = 0, last_success_at = now(),
          provider = COALESCE($4, provider), label = COALESCE($5, label), updated_at = now()
        WHERE tenant_id = $1 AND kind = $2 AND ref = $3 AND status <> 'working'
-       RETURNING status`,
+       RETURNING (SELECT failing_since FROM prev) AS since`,
       [tenantId, kind, ref, target.provider ?? null, target.label ?? null],
     );
     this.cache.setGlobal(
@@ -347,12 +355,13 @@ export class ConnectionHealthService {
       ConnectionStatus.WORKING,
       STATUS_TTL,
     );
-    const changed = Array.isArray(result?.[0])
-      ? result[0].length
-      : result?.length;
-    if (!changed) return;
+    const rows: { since: Date | null }[] = Array.isArray(result?.[0])
+      ? result[0]
+      : (result ?? []);
+    if (!rows.length) return;
+    const since = rows[0].since ? new Date(rows[0].since) : null;
     for (const hook of this.recoveredHooks.get(kind) ?? []) {
-      await Promise.resolve(hook(tenantId, ref)).catch((err: Error) =>
+      await Promise.resolve(hook(tenantId, ref, since)).catch((err: Error) =>
         this.logger.warn(`Recovery step for ${kind} failed: ${err.message}`),
       );
     }

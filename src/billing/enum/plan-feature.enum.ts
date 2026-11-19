@@ -21,4 +21,6 @@ export enum PlanFeature {
   CHURCH_CALENDAR = 'church_calendar',
   DEPARTMENT_GOALS = 'department_goals',
   NOTIFICATION_CUSTOMIZATION = 'notification_customization',
+  // Paid event tickets on Discover; free registrations need no plan.
+  EVENT_TICKETS = 'event_tickets',
 }

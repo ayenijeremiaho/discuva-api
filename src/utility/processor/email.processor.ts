@@ -34,7 +34,8 @@ export interface EmailAttachment {
 }
 
 // platform: always Discuva's own mail service (alerts about the church's own email).
-export type EmailRoute = 'platform';
+// tenant: only the church's own email account, never Discuva's (tickets and messages to buyers).
+export type EmailRoute = 'platform' | 'tenant';
 
 export interface EmailJobData extends TenantJobEnvelope {
   to: string | string[];
@@ -112,6 +113,10 @@ export class EmailProcessor {
         job.data.route === 'platform'
           ? undefined
           : await this.emailCredentialResolverService.resolveConfig();
+      if (!config && job.data.route === 'tenant')
+        throw new Error(
+          "No email account connected: this email only goes from the church's own account.",
+        );
 
       const provider = config
         ? this.resolveProvider(config.providerId)

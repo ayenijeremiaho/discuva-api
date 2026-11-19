@@ -18,6 +18,8 @@ export interface GivingCheckoutParams {
   successUrl: string;
   cancelUrl: string;
   credentials: GivingProviderCredentials;
+  // What the payment shows as in the gateway's dashboard, e.g. "Event ticket · Night of Worship · 2 × Regular".
+  label?: string;
 }
 
 export interface GivingCheckoutResult {

@@ -1,0 +1,21 @@
+{{#if heading}}<h1>{{ heading }}</h1>{{/if}}
+{{{ message_html }}}
+<table class="attributes" width="100%" cellpadding="0" cellspacing="0" role="presentation">
+                      <tr>
+                        <td class="attributes_content">
+                          <table width="100%" cellpadding="0" cellspacing="0" role="presentation">
+                            <tr><td class="attributes_item"><strong>When:</strong> {{ eventDate }}</td></tr>
+                            {{#if venue}}<tr><td class="attributes_item"><strong>Where:</strong> {{ venue }}</td></tr>{{/if}}
+                            <tr><td class="attributes_item"><strong>Ticket code:</strong> {{ reference }}</td></tr>
+                          </table>
+                        </td>
+                      </tr>
+                    </table>
+{{#if ticketUrl}}<table class="body-action" align="center" width="100%" cellpadding="0" cellspacing="0" role="presentation">
+                      <tr>
+                        <td align="center">
+                          <a href="{{ticketUrl}}" class="button" target="_blank">View ticket</a>
+                        </td>
+                      </tr>
+                    </table>{{/if}}
+{{{ closing_html }}}
