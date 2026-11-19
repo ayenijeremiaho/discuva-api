@@ -17,6 +17,7 @@ export interface TenantGivingProviderSummary {
   providerId: string;
   providerName: string;
   isActive: boolean;
+  purpose: 'giving' | 'tickets';
 }
 
 // Platform-admin-only. Was originally just a support lookup (mirrors
@@ -73,7 +74,9 @@ export class PlatformGivingProviderService {
     });
 
     for (const config of affectedConfigs) {
-      this.cacheService.del(givingProviderCacheKey(config.tenantId));
+      this.cacheService.del(
+        givingProviderCacheKey(config.tenantId, config.purpose),
+      );
     }
 
     if (affectedConfigs.length > 0) {
@@ -113,6 +116,7 @@ export class PlatformGivingProviderService {
         providerName:
           providerById.get(config.providerId)?.name ?? config.providerId,
         isActive: config.isActive,
+        purpose: config.purpose,
       })),
     };
   }

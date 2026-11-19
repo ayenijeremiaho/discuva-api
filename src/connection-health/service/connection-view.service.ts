@@ -126,7 +126,8 @@ export class ConnectionViewService {
 
     const email = comms.find((c) => channelOf(c.providerId) === 'email');
     const sms = comms.find((c) => channelOf(c.providerId) === 'sms');
-    const givingConfig = giving[0];
+    const givingConfig = giving.find((g) => g.purpose === 'giving');
+    const ticketsConfig = giving.find((g) => g.purpose === 'tickets');
     return [
       email
         ? view(
@@ -144,6 +145,16 @@ export class ConnectionViewService {
             null,
           )
         : missing(ConnectionKind.PAYMENT_GIVING),
+      ...(ticketsConfig
+        ? [
+            view(
+              ConnectionKind.PAYMENT_TICKETS,
+              '',
+              nameOf(ticketsConfig.providerId),
+              null,
+            ),
+          ]
+        : []),
       sms
         ? view(
             ConnectionKind.SMS,

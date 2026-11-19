@@ -15,7 +15,10 @@ import { TransactionHost } from '@nestjs-cls/transactional';
 import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 import { randomUUID } from 'node:crypto';
 import { GivingProvider } from '../entity/giving-provider.entity';
-import { TenantGivingProviderConfig } from '../entity/tenant-giving-provider-config.entity';
+import {
+  PaymentPurpose,
+  TenantGivingProviderConfig,
+} from '../entity/tenant-giving-provider-config.entity';
 import {
   GivingCheckoutSession,
   GivingCheckoutStatus,
@@ -40,6 +43,13 @@ import { ConnectionKind } from '../../connection-health/connection-health.consta
 export interface ActiveGivingProvider {
   providerId: string;
   providerName: string;
+}
+
+export interface ResolvedTicketsAccount {
+  providerId: string;
+  credentials: Record<string, string>;
+  purpose: PaymentPurpose;
+  healthKind: ConnectionKind;
 }
 
 interface ResolvedGivingConfig {
@@ -114,10 +124,6 @@ export class GivingCheckoutService {
     return tenantId;
   }
 
-  private cacheKey(tenantId: string): string {
-    return givingProviderCacheKey(tenantId);
-  }
-
   // Cached 300s per tenant, invalidated immediately on write by
   // TenantGivingProviderService (or, for a platform-wide deactivate,
   // PlatformGivingProviderService — see its own comment) — same pattern as
@@ -139,10 +145,11 @@ export class GivingCheckoutService {
   // charged transaction finish.
   private async resolveActiveConfig(
     tenantId: string,
+    purpose = PaymentPurpose.GIVING,
   ): Promise<ResolvedGivingConfig | undefined> {
     return this.cacheService
       .getOrSet(
-        this.cacheKey(tenantId),
+        givingProviderCacheKey(tenantId, purpose),
         async () => {
           const config = await this.configRepo
             .createQueryBuilder('config')
@@ -153,6 +160,7 @@ export class GivingCheckoutService {
             )
             .addSelect('config.credentialsEncrypted')
             .where('config.tenantId = :tenantId', { tenantId })
+            .andWhere('config.purpose = :purpose', { purpose })
             .andWhere('config.isActive = true')
             .andWhere('provider.isActive = true')
             .getOne();
@@ -168,6 +176,29 @@ export class GivingCheckoutService {
         300,
       )
       .then((cached) => cached ?? undefined);
+  }
+
+  // Where ticket money goes: the separate tickets account if one is on, otherwise the giving account.
+  async resolveTicketsAccount(
+    tenantId: string,
+  ): Promise<ResolvedTicketsAccount | null> {
+    const separate = await this.resolveActiveConfig(
+      tenantId,
+      PaymentPurpose.TICKETS,
+    );
+    if (separate)
+      return {
+        ...separate,
+        purpose: PaymentPurpose.TICKETS,
+        healthKind: ConnectionKind.PAYMENT_TICKETS,
+      };
+    const giving = await this.resolveActiveConfig(tenantId);
+    if (!giving) return null;
+    return {
+      ...giving,
+      purpose: PaymentPurpose.GIVING,
+      healthKind: ConnectionKind.PAYMENT_GIVING,
+    };
   }
 
   // Member-app-facing — whether to show a "Give via Checkout" option at
@@ -340,6 +371,9 @@ export class GivingCheckoutService {
       .addSelect('config.credentialsEncrypted')
       .where('config.tenantId = :tenantId', { tenantId })
       .andWhere('config.providerId = :providerId', { providerId })
+      .andWhere('config.purpose = :purpose', {
+        purpose: PaymentPurpose.GIVING,
+      })
       .andWhere('config.isActive = true')
       .getOne();
 

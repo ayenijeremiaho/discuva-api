@@ -41339,7 +41339,7 @@
                 "giving-providers"
               ]
             },
-            "description": "TITHE_READ. Returns { tenantId, catalog, ownConfigs } — catalog is the platform-wide vendor list (paystack, flutterwave, kora, stripe), ownConfigs is this tenant's own BYOK config summary for each configured one (never includes credentials). tenantId lets the frontend build this tenant's own webhook URL ({apiHost}/v1/webhooks/giving/:tenantId/:provider, no subdomain) to hand to the payment provider's dashboard."
+            "description": "TITHE_READ. Returns { tenantId, catalog, ownConfigs } — catalog is the platform-wide vendor list (paystack, flutterwave, kora, stripe), ownConfigs is this tenant's own BYOK config summary for each configured one (never includes credentials). tenantId lets the frontend build this tenant's own webhook URL ({apiHost}/v1/webhooks/giving/:tenantId/:provider, no subdomain) to hand to the payment provider's dashboard. Each config includes purpose (giving | tickets); ticketsAccount says whether tickets use the giving account or a separate one."
           },
           "response": [
             {
@@ -41349,6 +41349,26 @@
               "body": "{\n  \"tenantId\": \"3f9e2b41-7a2c-4e11-9c3d-8a1f6b2e0d55\",\n  \"catalog\": [\n    { \"id\": \"paystack\", \"name\": \"Paystack\", \"isActive\": true },\n    { \"id\": \"flutterwave\", \"name\": \"Flutterwave\", \"isActive\": true },\n    { \"id\": \"kora\", \"name\": \"Korapay\", \"isActive\": true },\n    { \"id\": \"stripe\", \"name\": \"Stripe\", \"isActive\": true }\n  ],\n  \"ownConfigs\": [\n    { \"providerId\": \"paystack\", \"providerName\": \"Paystack\", \"isActive\": true }\n  ]\n}"
             }
           ]
+        },
+        {
+          "name": "Use Giving Account for Tickets",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/finance/giving-providers/tickets/use-giving",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "finance",
+                "giving-providers",
+                "tickets",
+                "use-giving"
+              ]
+            },
+            "description": "Phase 5.2, tithe:write. Switches off any separate tickets account so ticket sales go through the giving account. Saved ticket keys are kept."
+          }
         },
         {
           "name": "Set Giving Provider Credentials",
@@ -41392,6 +41412,53 @@
           ]
         },
         {
+          "name": "Set Tickets Account Credentials",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/finance/giving-providers/paystack?purpose=tickets",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "finance",
+                "giving-providers",
+                "paystack"
+              ],
+              "query": [
+                {
+                  "key": "purpose",
+                  "value": "tickets"
+                }
+              ]
+            },
+            "description": "Phase 5.2. Same as the giving version but for a separate event-tickets account (purpose=tickets). One tickets account can be active; with none active, tickets use the giving account.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"credentials\": {\n    \"secretKey\": \"sk_live_xxxxxxxxxxxx\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"providerId\": \"paystack\",\n  \"providerName\": \"Paystack\",\n  \"isActive\": true\n}"
+            }
+          ]
+        },
+        {
           "name": "Set Giving Provider Active",
           "request": {
             "method": "PATCH",
@@ -41413,6 +41480,46 @@
               ]
             },
             "description": "TITHE_WRITE. Enable/disable an already-configured provider without touching its stored credentials. Enabling deactivates any other provider already active for this tenant.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isActive\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Set Tickets Account Active",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/finance/giving-providers/paystack?purpose=tickets",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "finance",
+                "giving-providers",
+                "paystack"
+              ],
+              "query": [
+                {
+                  "key": "purpose",
+                  "value": "tickets"
+                }
+              ]
+            },
+            "description": "Phase 5.2. Same as the giving version but for a separate event-tickets account (purpose=tickets). One tickets account can be active; with none active, tickets use the giving account.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"isActive\": true\n}",

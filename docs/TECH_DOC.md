@@ -5565,6 +5565,12 @@ A member pays the church directly via a hosted checkout page — Paystack, Flutt
 platform default exists, so the "Give via Checkout" option is simply absent from the member app until a tenant
 configures and activates one provider.
 
+**Payment account purpose (Phase 5.2, migration `1807987200000-AddPaymentAccountPurpose`):** `tenant_giving_provider_configs.purpose` is `giving` (default) or `tickets`; uniqueness is now `(tenant_id, purpose, provider_id)` (index `uq_tenant_giving_configs_tenant_purpose_provider`), and one account is active **per purpose**. A church can sell tickets through its giving account (no tickets row active) or a separate account (a different business on the same gateway, or another gateway).
+- `GET /finance/giving-providers` also returns each config's `purpose` and `ticketsAccount: 'giving' | 'separate'`.
+- `PUT /finance/giving-providers/:providerId?purpose=tickets` and `PATCH /finance/giving-providers/:providerId?purpose=tickets` save or switch the tickets account (`purpose` defaults to `giving`). Saving a tickets account needs a verified church.
+- `POST /finance/giving-providers/tickets/use-giving` (`tithe:write`): switches off any tickets account, so tickets use the giving account; saved keys are kept.
+- `GivingCheckoutService.resolveTicketsAccount(tenantId)` returns the tickets account, else the giving account (with `purpose` and the connection-health kind to watch), else `null`. Giving checkout and its webhook only ever use `purpose = 'giving'`. Cache keys: `giving-provider-config:{tenant}` and `ticket-provider-config:{tenant}`. Connections lists a "Ticket payments" row when a separate account is on.
+
 **Provider abstraction (`src/giving-checkout/interface/giving-provider.interface.ts`):**
 
 ```ts
@@ -20115,6 +20121,12 @@ A member pays the church directly via a hosted checkout page — Paystack, Flutt
 *church's own* merchant credentials, never a platform account. Pure BYOK, same shape as Communication Providers: no
 platform default exists, so the "Give via Checkout" option is simply absent from the member app until a tenant
 configures and activates one provider.
+
+**Payment account purpose (Phase 5.2, migration `1807987200000-AddPaymentAccountPurpose`):** `tenant_giving_provider_configs.purpose` is `giving` (default) or `tickets`; uniqueness is now `(tenant_id, purpose, provider_id)` (index `uq_tenant_giving_configs_tenant_purpose_provider`), and one account is active **per purpose**. A church can sell tickets through its giving account (no tickets row active) or a separate account (a different business on the same gateway, or another gateway).
+- `GET /finance/giving-providers` also returns each config's `purpose` and `ticketsAccount: 'giving' | 'separate'`.
+- `PUT /finance/giving-providers/:providerId?purpose=tickets` and `PATCH /finance/giving-providers/:providerId?purpose=tickets` save or switch the tickets account (`purpose` defaults to `giving`). Saving a tickets account needs a verified church.
+- `POST /finance/giving-providers/tickets/use-giving` (`tithe:write`): switches off any tickets account, so tickets use the giving account; saved keys are kept.
+- `GivingCheckoutService.resolveTicketsAccount(tenantId)` returns the tickets account, else the giving account (with `purpose` and the connection-health kind to watch), else `null`. Giving checkout and its webhook only ever use `purpose = 'giving'`. Cache keys: `giving-provider-config:{tenant}` and `ticket-provider-config:{tenant}`. Connections lists a "Ticket payments" row when a separate account is on.
 
 **Provider abstraction (`src/giving-checkout/interface/giving-provider.interface.ts`):**
 

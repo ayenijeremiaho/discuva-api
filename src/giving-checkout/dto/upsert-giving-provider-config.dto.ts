@@ -1,4 +1,11 @@
-import { IsIn, IsNotEmpty, IsObject } from 'class-validator';
+import {
+  IsEnum,
+  IsIn,
+  IsNotEmpty,
+  IsObject,
+  IsOptional,
+} from 'class-validator';
+import { PaymentPurpose } from '../entity/tenant-giving-provider-config.entity';
 
 export class UpsertGivingProviderConfigDto {
   // Flat string map — provider-specific shape, deliberately not typed
@@ -13,4 +20,10 @@ export class UpsertGivingProviderConfigDto {
 export class SetGivingProviderActiveDto {
   @IsIn([true, false])
   isActive: boolean;
+}
+
+export class PaymentPurposeQueryDto {
+  @IsOptional()
+  @IsEnum(PaymentPurpose)
+  purpose?: PaymentPurpose;
 }

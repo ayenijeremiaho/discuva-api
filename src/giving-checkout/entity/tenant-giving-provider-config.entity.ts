@@ -1,6 +1,11 @@
 import { Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 import { BaseEntity } from '../../utility/entity/base.entity';
 
+export enum PaymentPurpose {
+  GIVING = 'giving',
+  TICKETS = 'tickets',
+}
+
 // Control-plane table — lives in `public`, never a `search_path` target.
 // One row per (tenant, provider) — a tenant's own Paystack/Flutterwave/
 // Kora/Stripe credentials for receiving tithes/offerings directly, same
@@ -22,6 +27,10 @@ export class TenantGivingProviderConfig extends BaseEntity {
 
   @Column({ type: 'jsonb', select: false })
   credentialsEncrypted: Record<string, unknown>;
+
+  // giving: online giving. tickets: a separate account for event tickets (falls back to giving when none is active).
+  @Column({ type: 'varchar', default: PaymentPurpose.GIVING })
+  purpose: PaymentPurpose;
 
   @Column({ default: true })
   isActive: boolean;

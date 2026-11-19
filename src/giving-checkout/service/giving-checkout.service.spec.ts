@@ -160,6 +160,56 @@ describe('GivingCheckoutService', () => {
     });
   });
 
+  describe('resolveTicketsAccount', () => {
+    it('uses the separate tickets account when one is on', async () => {
+      const qb = mockConfigQB({
+        providerId: 'paystack',
+        credentialsEncrypted: { secretKey: 'sk_events' },
+      });
+      const account = await service.resolveTicketsAccount('tenant-1');
+      expect(qb.andWhere).toHaveBeenCalledWith('config.purpose = :purpose', {
+        purpose: 'tickets',
+      });
+      expect(account).toEqual(
+        expect.objectContaining({
+          providerId: 'paystack',
+          purpose: 'tickets',
+          healthKind: 'payment_tickets',
+        }),
+      );
+    });
+
+    it('falls back to the giving account', async () => {
+      const qb = {
+        innerJoin: jest.fn().mockReturnThis(),
+        addSelect: jest.fn().mockReturnThis(),
+        where: jest.fn().mockReturnThis(),
+        andWhere: jest.fn().mockReturnThis(),
+        getOne: jest
+          .fn()
+          .mockResolvedValueOnce(null)
+          .mockResolvedValueOnce({
+            providerId: 'flutterwave',
+            credentialsEncrypted: { secretKey: 'x' },
+          }),
+      };
+      mockConfigRepo.createQueryBuilder.mockReturnValue(qb);
+      const account = await service.resolveTicketsAccount('tenant-1');
+      expect(account).toEqual(
+        expect.objectContaining({
+          providerId: 'flutterwave',
+          purpose: 'giving',
+          healthKind: 'payment_giving',
+        }),
+      );
+    });
+
+    it('is null when the church has no payment account', async () => {
+      mockConfigQB(null);
+      expect(await service.resolveTicketsAccount('tenant-1')).toBeNull();
+    });
+  });
+
   describe('initiateCheckout', () => {
     it('throws ForbiddenException with GIVING_PROVIDER_NOT_CONFIGURED when nothing is active', async () => {
       mockConfigQB(null);

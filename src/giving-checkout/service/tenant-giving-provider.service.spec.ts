@@ -5,7 +5,10 @@ import { NotFoundException } from '@nestjs/common';
 import { ClsService } from 'nestjs-cls';
 import { TenantGivingProviderService } from './tenant-giving-provider.service';
 import { GivingProvider } from '../entity/giving-provider.entity';
-import { TenantGivingProviderConfig } from '../entity/tenant-giving-provider-config.entity';
+import {
+  PaymentPurpose,
+  TenantGivingProviderConfig,
+} from '../entity/tenant-giving-provider-config.entity';
 import { EncryptionService } from '../../utility/service/encryption.service';
 import { CacheService } from '../../utility/service/cache.service';
 import { connectionHealthTestProvider } from '../../connection-health/connection-health.testing';
@@ -21,6 +24,7 @@ const mockConfigRepo = {
   findOneBy: jest.fn(),
   create: jest.fn((v) => v),
   find: jest.fn(),
+  update: jest.fn(),
 };
 
 const mockQueryBuilder = {
@@ -106,7 +110,51 @@ describe('TenantGivingProviderService', () => {
         providerId: 'stripe',
         providerName: 'Stripe',
         isActive: true,
+        purpose: 'giving',
       });
+    });
+
+    it('keeps a separate tickets account beside the giving one', async () => {
+      mockProviderRepo.findOneBy.mockResolvedValue({
+        id: 'paystack',
+        name: 'Paystack',
+      });
+      mockConfigRepo.findOneBy.mockResolvedValue(null);
+
+      const result = await service.upsertConfig(
+        'paystack',
+        { credentials: { secretKey: 'sk_events' } },
+        PaymentPurpose.TICKETS,
+      );
+
+      expect(mockConfigRepo.findOneBy).toHaveBeenCalledWith({
+        tenantId: 'tenant-1',
+        providerId: 'paystack',
+        purpose: 'tickets',
+      });
+      expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith(
+        'purpose = :purpose',
+        { purpose: 'tickets' },
+      );
+      expect(mockCacheService.del).toHaveBeenCalledWith(
+        'ticket-provider-config:tenant-1',
+      );
+      expect(result.purpose).toBe('tickets');
+    });
+  });
+
+  describe('useGivingAccountForTickets', () => {
+    it('switches off the tickets account so tickets use the giving one', async () => {
+      expect(await service.useGivingAccountForTickets()).toEqual({
+        ticketsAccount: 'giving',
+      });
+      expect(mockConfigRepo.update).toHaveBeenCalledWith(
+        { tenantId: 'tenant-1', purpose: 'tickets', isActive: true },
+        { isActive: false },
+      );
+      expect(mockCacheService.del).toHaveBeenCalledWith(
+        'ticket-provider-config:tenant-1',
+      );
     });
   });
 
