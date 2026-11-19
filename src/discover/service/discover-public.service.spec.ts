@@ -72,6 +72,7 @@ function queryBuilder(rows: object[], raw: object[] = []) {
     qb[m] = jest.fn(() => qb);
   qb.clone = () => qb;
   qb.getCount = jest.fn().mockResolvedValue(rows.length);
+  qb.getRawOne = jest.fn().mockResolvedValue({ n: String(rows.length) });
   qb.getRawAndEntities = jest.fn().mockResolvedValue({ entities: rows, raw });
   qb.getMany = jest.fn().mockResolvedValue(rows);
   qb.getOne = jest.fn().mockResolvedValue(rows[0] ?? null);

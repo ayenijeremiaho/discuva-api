@@ -7,6 +7,7 @@ import { In, IsNull, Not, Repository } from 'typeorm';
 import { Tenant } from '../../tenant/entity/tenant.entity';
 import { OrganisationTypeEnum } from '../../tenant/enum/organisation-type.enum';
 import { AppClsStore } from '../../tenant/interface/tenant-cls-store.interface';
+import { afterCommit } from '../../tenant/utility/after-commit';
 import { CacheService } from '../../utility/service/cache.service';
 import { PlatformSettingsService } from '../../platform-admin/service/platform-settings.service';
 import { PlatformSettingKey } from '../../platform-admin/enum/platform-setting-key.enum';
@@ -68,9 +69,10 @@ export class DiscoverQueueService {
     await this.add(tenantId, DISCOVER_REBUILD_DELAY_MS);
   }
 
+  // Waits for the current request's commit, so the rebuild reads what was just saved.
   async rebuildNow(tenantId: string): Promise<void> {
     if (await this.off()) return;
-    await this.add(tenantId, 0);
+    afterCommit(this.cls, () => this.add(tenantId, 0));
   }
 
   // Switching Discover on (or widening it) builds every church that could be listed, once.
@@ -96,10 +98,19 @@ export class DiscoverQueueService {
   }
 
   private async add(tenantId: string, delay: number): Promise<void> {
+    const jobId = `listing:${tenantId}`;
+    // The same id is already booked for later (a burst of edits): an immediate rebuild moves it up instead.
+    if (delay === 0) {
+      const booked = await this.queue.getJob(jobId);
+      if (booked && (await booked.isDelayed())) {
+        await booked.promote();
+        return;
+      }
+    }
     await this.queue.add(
       { kind: 'listing', tenantId },
       {
-        jobId: `listing:${tenantId}`,
+        jobId,
         delay,
         attempts: 3,
         backoff: { type: 'exponential', delay: 30_000 },

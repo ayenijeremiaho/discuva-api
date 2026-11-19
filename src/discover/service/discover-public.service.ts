@@ -140,7 +140,7 @@ export class DiscoverPublicService {
           .limit(DISCOVER_PAGE_SIZE);
         const [{ entities, raw }, total] = await Promise.all([
           qb.getRawAndEntities(),
-          qb.clone().offset(undefined).limit(undefined).orderBy().getCount(),
+          this.countOf(qb),
         ]);
         return {
           data: entities.map((l, i) => ({
@@ -240,7 +240,7 @@ export class DiscoverPublicService {
           .limit(DISCOVER_PAGE_SIZE);
         const [{ entities, raw }, total] = await Promise.all([
           qb.getRawAndEntities(),
-          qb.clone().offset(undefined).limit(undefined).orderBy().getCount(),
+          this.countOf(qb),
         ]);
         const byId = new Map(raw.map((r) => [r.e_event_id, r]));
         return {
@@ -540,6 +540,18 @@ export class DiscoverPublicService {
           .map((e) => ({ eventId: e.eventId, updatedAt: e.updatedAt })),
       };
     });
+  }
+
+  // Every join here is one-to-one on a primary key, so a plain count is exact and skips TypeORM's DISTINCT.
+  private async countOf(qb: SelectQueryBuilder<any>): Promise<number> {
+    const row = await qb
+      .clone()
+      .select('COUNT(*)', 'n')
+      .orderBy()
+      .offset(undefined)
+      .limit(undefined)
+      .getRawOne<{ n: string }>();
+    return Number(row?.n ?? 0);
   }
 
   // Listings stay in the table at Off; this decides who is shown.

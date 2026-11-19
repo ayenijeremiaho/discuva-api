@@ -15,8 +15,11 @@ import { PlatformAdminPermission } from '../../platform-admin/enum/platform-admi
 import { CurrentPlatformAdmin } from '../../platform-admin/decorator/current-platform-admin.decorator';
 import { PlatformAdminAuth } from '../../platform-admin/interface/platform-admin-auth.interface';
 import { HideDto } from '../dto/discover-moderation.dto';
+import { Public } from '../../auth/decorator/public.decorator';
 import { DiscoverModerationService } from '../service/discover-moderation.service';
 
+// @Public() skips the member sign-in check only; PlatformAdminGuard does the staff check, like every /platform/* controller.
+@Public()
 @UseGuards(PlatformAdminGuard)
 @Controller('platform/discover')
 export class DiscoverModerationController {
