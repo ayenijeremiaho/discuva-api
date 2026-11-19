@@ -30725,6 +30725,24 @@
               "raw": "{\n  \"count\": 3\n}"
             }
           }
+        },
+        {
+          "name": "Open doors",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/tickets/doors",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tickets",
+                "doors"
+              ]
+            },
+            "description": "tickets:check_in. Ticketed events whose door is open now, with counts."
+          }
         }
       ]
     },

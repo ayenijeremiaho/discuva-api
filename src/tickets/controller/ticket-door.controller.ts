@@ -62,6 +62,19 @@ export class TicketDoorAdminController {
   }
 }
 
+// Admin portal: ticketed events whose door is open now, for ushers who only have "Check in tickets".
+@UseGuards(AdminGuard)
+@Controller('tickets/doors')
+export class TicketDoorsAdminController {
+  constructor(private readonly checkin: TicketCheckinService) {}
+
+  @RequiresPermission(AdminPermission.TICKETS_CHECK_IN)
+  @Get()
+  openDoors() {
+    return this.checkin.openDoors();
+  }
+}
+
 // Member app door check-in: workers in a department with "Event door check-in".
 @UseGuards(JwtAuthGuard)
 @Controller('door')

@@ -20,6 +20,7 @@ import { DepartmentModule } from '../department/department.module';
 import { TicketCheckinService } from './service/ticket-checkin.service';
 import {
   TicketDoorAdminController,
+  TicketDoorsAdminController,
   TicketDoorMemberController,
 } from './controller/ticket-door.controller';
 import { TicketAdminService } from './service/ticket-admin.service';
@@ -57,6 +58,7 @@ import {
     TicketWebhookController,
     TicketAdminController,
     TicketDoorAdminController,
+    TicketDoorsAdminController,
     TicketDoorMemberController,
   ],
   providers: [
