@@ -8,6 +8,7 @@ import { GivingProvider } from '../entity/giving-provider.entity';
 import { TenantGivingProviderConfig } from '../entity/tenant-giving-provider-config.entity';
 import { EncryptionService } from '../../utility/service/encryption.service';
 import { CacheService } from '../../utility/service/cache.service';
+import { connectionHealthTestProvider } from '../../connection-health/connection-health.testing';
 
 const mockCls = { get: jest.fn().mockReturnValue('tenant-1') };
 const mockEncryptionService = {
@@ -45,6 +46,7 @@ describe('TenantGivingProviderService', () => {
     mockCls.get.mockReturnValue('tenant-1');
     const module: TestingModule = await Test.createTestingModule({
       providers: [
+        connectionHealthTestProvider(),
         {
           provide: TenantVerificationService,
           useValue: { assertVerified: jest.fn().mockResolvedValue(undefined) },

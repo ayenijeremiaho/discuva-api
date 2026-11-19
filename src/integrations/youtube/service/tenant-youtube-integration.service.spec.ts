@@ -13,6 +13,7 @@ import { EncryptionService } from '../../../utility/service/encryption.service';
 import { YoutubeSubscriptionService } from './youtube-subscription.service';
 
 import { YoutubeChannelCheckService } from './youtube-channel-check.service';
+import { connectionHealthTestProvider } from '../../../connection-health/connection-health.testing';
 
 const mockIntegrationRepo = {
   findOne: jest.fn(),
@@ -54,6 +55,7 @@ describe('TenantYoutubeIntegrationService', () => {
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
+        connectionHealthTestProvider(),
         TenantYoutubeIntegrationService,
         { provide: ClsService, useValue: mockCls },
         { provide: EncryptionService, useValue: mockEncryptionService },

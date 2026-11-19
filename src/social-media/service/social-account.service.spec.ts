@@ -4,6 +4,7 @@ import { NotFoundException } from '@nestjs/common';
 import { SocialAccountService } from './social-account.service';
 import { SocialAccount } from '../entity/social-account.entity';
 import { SocialPlatform } from '../enum/social-media.enum';
+import { connectionHealthTestProvider } from '../../connection-health/connection-health.testing';
 
 const mockAccountRepo = {
   find: jest.fn(),
@@ -20,6 +21,7 @@ describe('SocialAccountService', () => {
     jest.clearAllMocks();
     const module: TestingModule = await Test.createTestingModule({
       providers: [
+        connectionHealthTestProvider(),
         SocialAccountService,
         {
           provide: getRepositoryToken(SocialAccount),

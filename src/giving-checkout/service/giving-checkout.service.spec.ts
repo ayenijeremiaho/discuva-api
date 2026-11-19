@@ -26,6 +26,7 @@ import { PledgeStatus, TitheSource } from '../../finance/enum/finance.enum';
 import { PledgeService } from '../../finance/service/pledge.service';
 import { EncryptionService } from '../../utility/service/encryption.service';
 import { CacheService } from '../../utility/service/cache.service';
+import { connectionHealthTestProvider } from '../../connection-health/connection-health.testing';
 
 jest.mock('../../tenant/utility/run-in-tenant-context', () => ({
   runInTenantContext: jest.fn((_cls, _txHost, _envelope, fn) => fn()),
@@ -98,6 +99,7 @@ describe('GivingCheckoutService', () => {
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
+        connectionHealthTestProvider(),
         {
           provide: TenantVerificationService,
           useValue: { assertVerified: jest.fn().mockResolvedValue(undefined) },

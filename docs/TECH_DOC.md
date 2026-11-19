@@ -2825,6 +2825,25 @@ A network is a **tree of churches** under one top church. Each church is still i
 
 **Removed in Phase 4:** branch invites, link requests, leaving a parent, unlinking a branch, and the data-sharing switch. Migration `1806604800000-AddChurchNetworkTree` drops `tenant_branch_invites` and `tenant_branch_link_requests` only if they're empty.
 
+### Connection health (`src/connection-health/`, Phase 5.2)
+
+Tracks every service a church connects (BYOK): giving payments, ticket payments (5.2 tickets), email, SMS, social accounts and YouTube. Status is recorded when the connection is **really used**, so no scheduler scans the database.
+
+- **Table:** root `connection_health` (migration `1807900800000-AddConnectionHealth`): `tenant_id`, `kind` (`payment_giving` | `payment_tickets` | `email` | `sms` | `social` | `youtube`), `ref` (social account id, else `''`), `provider`, `label`, `status` (`working` | `warning` | `failing`), `problem` (plain reason, keys masked), `last_success_at`, `last_failure_at`, `failing_since`, `expires_at`, `provider_down`, `reminders_sent`. Indexes: unique `(tenant_id, kind, ref)`; partial `(status, last_failure_at DESC) WHERE status <> 'working'` for the console list.
+- **Recording (`ConnectionHealthService`, global):** `succeeded()` / `failed()` / `warn()` / `fixed()` / `removed()` / `expiresAt()` never throw. Hooks: `EmailProcessor` (church's own provider only: success per send, failure after the last retry), `SmsService.send` (per batch), `GivingCheckoutService` (checkout start and webhook success), `SocialPostService.publish` (key/login problems only, `configOnly`), `YoutubeLiveDetectionService` (Data API calls). Saving new keys (giving, email, SMS, YouTube, social reconnect) calls `fixed()`; switching off or deleting calls `removed()`.
+- **Errors are sorted** by `classifyConnectionError`: `config` (keys, password, domain, balance, expired login) and `provider` (service failing or unreachable) mark the connection failing; `ignore` (one bad recipient, the SMS sending window) does not.
+- **Database cost:** successes are written at most once per 10 minutes per connection (Redis `SET NX`, `SUCCESS_WRITE_SECONDS`); status changes are always written; current status is cached in Redis (`conn-status:{tenant}:{kind}:{ref}`, 7 days) so gates cost one Redis read. SMS balance is read from the provider at most every 30 minutes after a send; under NGN 1,000 (or 5 in other currencies) it becomes a warning.
+- **On failure:** the first failure tells owners and admins whose role has `communication_providers:write`, by Discuva's own mail (`UtilityService.sendSystemEmailWithTemplate`, email job `route: 'platform'`, template `admin-security-notice`) and push, then books a delayed `connection-health` Bull job for 8:00 next morning in the church's timezone; each reminder books the next until fixed. Already-failing connections don't alert again.
+- **What pauses:** `isUsable(kind)` is false while failing. Giving: `GET /finance/giving/checkout/provider` returns `null`, so the member app shows the bank details. Ticket sales and buyer messages use the same gate (tickets slice). Recovery (next success, or `fixed()`) runs hooks registered with `onRecovered(kind, fn)`.
+- **Provider outages:** if 5 churches fail on the same provider inside 30 minutes, new failures are stored with `provider_down`: churches are told it's the provider, features stay on, and the next success clears it.
+- **Expiring logins:** a social login without a refresh token stores `expires_at` and books a warning job 7 days before; a reconnect moves the date and the old job does nothing.
+- **Endpoints:**
+  - `GET /connections` (admin, `communication_providers:read`): every connection the church has set up (email, giving payments, SMS, connected social accounts, YouTube; missing ones as `not_connected`) with `state` (`working` | `warning` | `failing` | `provider_down` | `not_connected`), `problem`, `effect`, `lastSuccessAt`, `lastFailureAt`, `failingSince`, `expiresAt`.
+  - `GET /connections/problems` (admin, same permission): only non-working rows, for the admin portal banner.
+  - `GET /platform/connections?kind=&search=&page=&limit=` (console, `tenants:read`): problems across churches with church name, newest first, paginated (max 100).
+  - `GET /platform/connections/summary` (console): `working`, `failing`, `warnings` counts and `outages` (provider, churches, since).
+  - `POST /platform/connections/:id/remind` (console, `tenants:write`): tells the church's owners and admins again now (warning or reminder wording); `{ sent: false }` if it's working.
+
 ### Discover (`src/discover/`, Phase 5)
 
 Discover is the public directory of verified churches and groups on the website. Slice A (this part) builds the shared table and the church's listing settings; the public pages, plan a visit and events near me come next.
@@ -17380,6 +17399,25 @@ A network is a **tree of churches** under one top church. Each church is still i
 **Console:** `GET /platform/networks` (TENANTS_READ) lists every network `{ rootId, name, subdomain, churches, levels }`. `GET /platform/networks/:rootId` returns the whole tree with each church's `memberCount` from `tenant_rollups`, the level names, the last 20 moves, closings and overseers' names. Structure and figures only, never members' details.
 
 **Removed in Phase 4:** branch invites, link requests, leaving a parent, unlinking a branch, and the data-sharing switch. Migration `1806604800000-AddChurchNetworkTree` drops `tenant_branch_invites` and `tenant_branch_link_requests` only if they're empty.
+
+### Connection health (`src/connection-health/`, Phase 5.2)
+
+Tracks every service a church connects (BYOK): giving payments, ticket payments (5.2 tickets), email, SMS, social accounts and YouTube. Status is recorded when the connection is **really used**, so no scheduler scans the database.
+
+- **Table:** root `connection_health` (migration `1807900800000-AddConnectionHealth`): `tenant_id`, `kind` (`payment_giving` | `payment_tickets` | `email` | `sms` | `social` | `youtube`), `ref` (social account id, else `''`), `provider`, `label`, `status` (`working` | `warning` | `failing`), `problem` (plain reason, keys masked), `last_success_at`, `last_failure_at`, `failing_since`, `expires_at`, `provider_down`, `reminders_sent`. Indexes: unique `(tenant_id, kind, ref)`; partial `(status, last_failure_at DESC) WHERE status <> 'working'` for the console list.
+- **Recording (`ConnectionHealthService`, global):** `succeeded()` / `failed()` / `warn()` / `fixed()` / `removed()` / `expiresAt()` never throw. Hooks: `EmailProcessor` (church's own provider only: success per send, failure after the last retry), `SmsService.send` (per batch), `GivingCheckoutService` (checkout start and webhook success), `SocialPostService.publish` (key/login problems only, `configOnly`), `YoutubeLiveDetectionService` (Data API calls). Saving new keys (giving, email, SMS, YouTube, social reconnect) calls `fixed()`; switching off or deleting calls `removed()`.
+- **Errors are sorted** by `classifyConnectionError`: `config` (keys, password, domain, balance, expired login) and `provider` (service failing or unreachable) mark the connection failing; `ignore` (one bad recipient, the SMS sending window) does not.
+- **Database cost:** successes are written at most once per 10 minutes per connection (Redis `SET NX`, `SUCCESS_WRITE_SECONDS`); status changes are always written; current status is cached in Redis (`conn-status:{tenant}:{kind}:{ref}`, 7 days) so gates cost one Redis read. SMS balance is read from the provider at most every 30 minutes after a send; under NGN 1,000 (or 5 in other currencies) it becomes a warning.
+- **On failure:** the first failure tells owners and admins whose role has `communication_providers:write`, by Discuva's own mail (`UtilityService.sendSystemEmailWithTemplate`, email job `route: 'platform'`, template `admin-security-notice`) and push, then books a delayed `connection-health` Bull job for 8:00 next morning in the church's timezone; each reminder books the next until fixed. Already-failing connections don't alert again.
+- **What pauses:** `isUsable(kind)` is false while failing. Giving: `GET /finance/giving/checkout/provider` returns `null`, so the member app shows the bank details. Ticket sales and buyer messages use the same gate (tickets slice). Recovery (next success, or `fixed()`) runs hooks registered with `onRecovered(kind, fn)`.
+- **Provider outages:** if 5 churches fail on the same provider inside 30 minutes, new failures are stored with `provider_down`: churches are told it's the provider, features stay on, and the next success clears it.
+- **Expiring logins:** a social login without a refresh token stores `expires_at` and books a warning job 7 days before; a reconnect moves the date and the old job does nothing.
+- **Endpoints:**
+  - `GET /connections` (admin, `communication_providers:read`): every connection the church has set up (email, giving payments, SMS, connected social accounts, YouTube; missing ones as `not_connected`) with `state` (`working` | `warning` | `failing` | `provider_down` | `not_connected`), `problem`, `effect`, `lastSuccessAt`, `lastFailureAt`, `failingSince`, `expiresAt`.
+  - `GET /connections/problems` (admin, same permission): only non-working rows, for the admin portal banner.
+  - `GET /platform/connections?kind=&search=&page=&limit=` (console, `tenants:read`): problems across churches with church name, newest first, paginated (max 100).
+  - `GET /platform/connections/summary` (console): `working`, `failing`, `warnings` counts and `outages` (provider, churches, since).
+  - `POST /platform/connections/:id/remind` (console, `tenants:write`): tells the church's owners and admins again now (warning or reminder wording); `{ sent: false }` if it's working.
 
 ### Discover (`src/discover/`, Phase 5)
 

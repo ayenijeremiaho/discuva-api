@@ -207,6 +207,27 @@ export class CacheService implements OnModuleInit, OnApplicationShutdown {
     await this.setByKey(this.globalKey(rawKey), value, ttl);
   }
 
+  // True only for the first caller inside the TTL; a cheap "at most once per window" gate.
+  async setGlobalIfAbsent(
+    rawKey: string,
+    ttlSeconds: number,
+  ): Promise<boolean> {
+    try {
+      return (
+        (await this.redis.set(
+          this.globalKey(rawKey),
+          '1',
+          'EX',
+          ttlSeconds,
+          'NX',
+        )) === 'OK'
+      );
+    } catch (err) {
+      this.logger.warn(`Cache NX failed: ${rawKey}: ${(err as Error).message}`);
+      return true;
+    }
+  }
+
   async delGlobal(rawKey: string): Promise<number> {
     return this.delByKey(this.globalKey(rawKey));
   }

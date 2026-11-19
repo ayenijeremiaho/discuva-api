@@ -34,6 +34,8 @@ import { Pledge } from '../../finance/entity/pledge.entity';
 import { PledgeService } from '../../finance/service/pledge.service';
 import { runInTenantContext } from '../../tenant/utility/run-in-tenant-context';
 import { InitiateGivingCheckoutDto } from '../dto/initiate-giving-checkout.dto';
+import { ConnectionHealthService } from '../../connection-health/service/connection-health.service';
+import { ConnectionKind } from '../../connection-health/connection-health.constants';
 
 export interface ActiveGivingProvider {
   providerId: string;
@@ -101,6 +103,7 @@ export class GivingCheckoutService {
     @InjectRepository(Pledge)
     private readonly pledgeRepo: Repository<Pledge>,
     private readonly pledgeService: PledgeService,
+    private readonly health: ConnectionHealthService,
   ) {}
 
   private currentTenantId(): string {
@@ -173,6 +176,11 @@ export class GivingCheckoutService {
     const tenantId = this.currentTenantId();
     const config = await this.resolveActiveConfig(tenantId);
     if (!config) return null;
+    // While the church's account is broken, members get the bank details instead.
+    if (
+      !(await this.health.isUsable(ConnectionKind.PAYMENT_GIVING, { tenantId }))
+    )
+      return null;
 
     const provider = await this.providerRepo.findOneBy({
       id: config.providerId,
@@ -279,16 +287,23 @@ export class GivingCheckoutService {
     const provider = this.givingProviderRegistry.get(config.providerId);
     const reference = `giving_${randomUUID()}`;
 
-    const session = await provider.createCheckoutSession({
-      amountCents: dto.amountCents,
-      currency,
-      payerEmail: member.email,
-      payerName: `${member.firstname} ${member.lastname}`.trim(),
-      reference,
-      successUrl: dto.successUrl,
-      cancelUrl: dto.cancelUrl,
-      credentials: config.credentials,
-    });
+    const target = { tenantId, provider: config.providerId };
+    const session = await provider
+      .createCheckoutSession({
+        amountCents: dto.amountCents,
+        currency,
+        payerEmail: member.email,
+        payerName: `${member.firstname} ${member.lastname}`.trim(),
+        reference,
+        successUrl: dto.successUrl,
+        cancelUrl: dto.cancelUrl,
+        credentials: config.credentials,
+      })
+      .catch((err: unknown) => {
+        this.health.failed(ConnectionKind.PAYMENT_GIVING, err, target);
+        throw err;
+      });
+    this.health.succeeded(ConnectionKind.PAYMENT_GIVING, target);
 
     await this.checkoutRepo.save(
       this.checkoutRepo.create({
@@ -399,6 +414,10 @@ export class GivingCheckoutService {
     });
 
     if (!completedSession) return;
+    this.health.succeeded(ConnectionKind.PAYMENT_GIVING, {
+      tenantId,
+      provider: providerId,
+    });
 
     const tenant = await this.tenantRepo.findOneByOrFail({ id: tenantId });
 

@@ -13,6 +13,8 @@ import { AppClsStore } from '../../tenant/interface/tenant-cls-store.interface';
 import { UpsertProviderConfigDto } from '../dto/upsert-provider-config.dto';
 import { CacheService } from '../../utility/service/cache.service';
 import { communicationProviderCacheKey } from '../utility/communication-provider-cache-key';
+import { ConnectionHealthService } from '../../connection-health/service/connection-health.service';
+import { ConnectionKind } from '../../connection-health/connection-health.constants';
 
 export interface TenantProviderConfigSummary {
   providerId: string;
@@ -40,6 +42,7 @@ export class TenantCommunicationProviderService {
     private readonly providerRepo: Repository<CommunicationProvider>,
     @InjectRepository(TenantCommunicationProviderConfig)
     private readonly configRepo: Repository<TenantCommunicationProviderConfig>,
+    private readonly health: ConnectionHealthService,
   ) {}
 
   private currentTenantId(): string {
@@ -182,6 +185,10 @@ export class TenantCommunicationProviderService {
     // a just-saved credential is used on the very next send, not after
     // whatever TTL that cache uses expires.
     this.cacheService.del(this.cacheKey(tenantId, channel));
+    this.health.fixed(
+      channel === 'sms' ? ConnectionKind.SMS : ConnectionKind.EMAIL,
+      { tenantId, provider: dto.providerId },
+    );
 
     return {
       providerId: provider.id,
@@ -226,6 +233,16 @@ export class TenantCommunicationProviderService {
     });
 
     this.cacheService.del(this.cacheKey(tenantId, channel));
+    if (isActive)
+      this.health.fixed(
+        channel === 'sms' ? ConnectionKind.SMS : ConnectionKind.EMAIL,
+        { tenantId, provider: providerId },
+      );
+    else
+      this.health.removed(
+        channel === 'sms' ? ConnectionKind.SMS : ConnectionKind.EMAIL,
+        { tenantId },
+      );
 
     return {
       providerId: provider.id,

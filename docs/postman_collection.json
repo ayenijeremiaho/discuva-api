@@ -4497,6 +4497,96 @@
       ]
     },
     {
+      "name": "Platform Admin - Connections",
+      "item": [
+        {
+          "name": "Connection problems across churches",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/platform/connections?kind=email&search=&page=1&limit=25",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "connections"
+              ],
+              "query": [
+                {
+                  "key": "kind",
+                  "value": "email",
+                  "disabled": true
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "25",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "tenants:read. Failing and warning connections across churches, newest failure first, with church name, what's paused and reminders sent. Paginated (limit max 100)."
+          }
+        },
+        {
+          "name": "Connection summary",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/platform/connections/summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "connections",
+                "summary"
+              ]
+            },
+            "description": "tenants:read. Counts of working, failing and warning connections, plus providers failing for many churches at once (outages)."
+          }
+        },
+        {
+          "name": "Remind church now",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/platform/connections/:id/remind",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "connections",
+                ":id",
+                "remind"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "tenants:write. Emails and pushes the church's owners and admins about this connection now. Returns { sent: false } if it's working."
+          }
+        }
+      ]
+    },
+    {
       "name": "Member Directory",
       "description": "Opt-in professional/business discoverability — members search each other by name, occupation, business, or skills. Gated on module `member_directory` (tenant admin toggle), Pro plan (`PlanFeature.MEMBER_DIRECTORY`), and JwtAuthGuard for the member-facing routes / AdminGuard (MEMBER_DIRECTORY_READ) for the analytics route.",
       "item": [
@@ -30174,6 +30264,46 @@
               "body": "[\n  {\n    \"key\": \"sunday_school\",\n    \"enabled\": true,\n    \"displayName\": \"Sunday School\"\n  },\n  {\n    \"key\": \"evangelism\",\n    \"enabled\": false,\n    \"displayName\": \"Evangelism\"\n  }\n]"
             }
           ]
+        }
+      ]
+    },
+    {
+      "name": "Connections (Admin)",
+      "item": [
+        {
+          "name": "List connections",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/connections",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "connections"
+              ]
+            },
+            "description": "Admin (COMMUNICATION_PROVIDERS_READ). Every connection the church has set up (email, giving payments, SMS, connected social accounts, YouTube; missing ones as not_connected) with state (working, warning, failing, provider_down, not_connected), problem, effect (what's paused), lastSuccessAt, lastFailureAt, failingSince, expiresAt."
+          }
+        },
+        {
+          "name": "Connection problems",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/connections/problems",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "connections",
+                "problems"
+              ]
+            },
+            "description": "Admin (COMMUNICATION_PROVIDERS_READ). Only connections that are failing or need attention soon, for the admin portal banner."
+          }
         }
       ]
     },

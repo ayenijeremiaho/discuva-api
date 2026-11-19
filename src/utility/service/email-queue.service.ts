@@ -19,7 +19,11 @@ import * as fs from 'node:fs';
 import * as Handlebars from 'handlebars';
 import { ConfigService } from '@nestjs/config';
 import { ClsService } from 'nestjs-cls';
-import { EmailAttachment, EmailJobData } from '../processor/email.processor';
+import {
+  EmailAttachment,
+  EmailJobData,
+  EmailRoute,
+} from '../processor/email.processor';
 import { EmailCategory } from '../email-provider/email-category.enum';
 import { EmailCategorySettingsService } from '../../email-category-settings/service/email-category-settings.service';
 import { AppClsStore } from '../../tenant/interface/tenant-cls-store.interface';
@@ -87,6 +91,7 @@ export class EmailQueueService {
     cc?: string | string[],
     attachments?: EmailAttachment[],
     category?: EmailCategory,
+    route?: EmailRoute,
   ): Promise<string> {
     const recipients = Array.isArray(to) ? to.length : 1;
     // Switched off first, so an email nobody will get doesn't use up the daily limit.
@@ -121,6 +126,7 @@ export class EmailQueueService {
         html,
         attachments,
         category,
+        route,
         ...buildJobEnvelope(this.cls),
       },
       {
@@ -143,6 +149,7 @@ export class EmailQueueService {
     templateData: Record<string, any>,
     cc?: string | string[],
     category?: EmailCategory,
+    route?: EmailRoute,
   ): Promise<string> {
     try {
       const rendered = await this.renderTemplate(
@@ -158,6 +165,7 @@ export class EmailQueueService {
         cc,
         undefined,
         category,
+        route,
       );
     } catch (error) {
       this.logger.error(`Failed to read template ${templateName}: ${error}`);

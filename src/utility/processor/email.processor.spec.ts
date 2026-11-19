@@ -13,6 +13,7 @@ import { SmtpProvider } from '../email-provider/smtp.provider';
 import { SendGridProvider } from '../email-provider/sendgrid.provider';
 import { MailgunProvider } from '../email-provider/mailgun.provider';
 import { EmailCredentialResolverService } from '../../communication-provider/service/email-credential-resolver.service';
+import { connectionHealthTestProvider } from '../../connection-health/connection-health.testing';
 
 const mockEmailLogRepo = { create: jest.fn((v) => v), save: jest.fn() };
 
@@ -82,6 +83,7 @@ describe('EmailProcessor', () => {
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
+        connectionHealthTestProvider(),
         EmailProcessor,
         {
           provide: ConfigService,

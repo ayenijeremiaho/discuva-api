@@ -14,6 +14,8 @@ import { CacheService } from '../../utility/service/cache.service';
 import { AppClsStore } from '../../tenant/interface/tenant-cls-store.interface';
 import { UpsertGivingProviderConfigDto } from '../dto/upsert-giving-provider-config.dto';
 import { givingProviderCacheKey } from '../utility/giving-provider-cache-key';
+import { ConnectionHealthService } from '../../connection-health/service/connection-health.service';
+import { ConnectionKind } from '../../connection-health/connection-health.constants';
 
 export interface GivingProviderConfigSummary {
   providerId: string;
@@ -38,6 +40,7 @@ export class TenantGivingProviderService {
     private readonly providerRepo: Repository<GivingProvider>,
     @InjectRepository(TenantGivingProviderConfig)
     private readonly configRepo: Repository<TenantGivingProviderConfig>,
+    private readonly health: ConnectionHealthService,
   ) {}
 
   private currentTenantId(): string {
@@ -141,6 +144,10 @@ export class TenantGivingProviderService {
     });
 
     this.cacheService.del(this.cacheKey(tenantId));
+    this.health.fixed(ConnectionKind.PAYMENT_GIVING, {
+      tenantId,
+      provider: providerId,
+    });
 
     return {
       providerId: provider.id,
@@ -176,6 +183,12 @@ export class TenantGivingProviderService {
     });
 
     this.cacheService.del(this.cacheKey(tenantId));
+    if (isActive)
+      this.health.fixed(ConnectionKind.PAYMENT_GIVING, {
+        tenantId,
+        provider: providerId,
+      });
+    else this.health.removed(ConnectionKind.PAYMENT_GIVING, { tenantId });
 
     return {
       providerId: provider.id,

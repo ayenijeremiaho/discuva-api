@@ -7,6 +7,8 @@ import { SmsService } from './sms.service';
 import { SmsProviderRegistryService } from './sms-provider-registry.service';
 import { SmsCredentialResolverService } from '../../communication-provider/service/sms-credential-resolver.service';
 import { SmsDeliveryLog } from '../entity/sms-delivery-log.entity';
+import { connectionHealthTestProvider } from '../../connection-health/connection-health.testing';
+import { CacheService } from '../../utility/service/cache.service';
 
 describe('SmsService', () => {
   let service: SmsService;
@@ -55,6 +57,11 @@ describe('SmsService', () => {
     mockDeliveryLogRepo.find.mockResolvedValue([]);
     const module: TestingModule = await Test.createTestingModule({
       providers: [
+        connectionHealthTestProvider(),
+        {
+          provide: CacheService,
+          useValue: { acquireLock: jest.fn().mockResolvedValue(false) },
+        },
         SmsService,
         { provide: NotificationUsageService, useValue: { record: jest.fn() } },
         { provide: SmsProviderRegistryService, useValue: mockRegistry },

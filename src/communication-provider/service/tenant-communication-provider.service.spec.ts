@@ -7,6 +7,7 @@ import { CommunicationProvider } from '../../platform-admin/entity/communication
 import { TenantCommunicationProviderConfig } from '../../platform-admin/entity/tenant-communication-provider-config.entity';
 import { EncryptionService } from '../../utility/service/encryption.service';
 import { CacheService } from '../../utility/service/cache.service';
+import { connectionHealthTestProvider } from '../../connection-health/connection-health.testing';
 
 const mockCls = { get: jest.fn().mockReturnValue('tenant-1') };
 const mockEncryptionService = {
@@ -53,6 +54,7 @@ describe('TenantCommunicationProviderService', () => {
     mockConfigReadQb.getMany.mockResolvedValue([]);
     const module: TestingModule = await Test.createTestingModule({
       providers: [
+        connectionHealthTestProvider(),
         TenantCommunicationProviderService,
         { provide: ClsService, useValue: mockCls },
         { provide: EncryptionService, useValue: mockEncryptionService },

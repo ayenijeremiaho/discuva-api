@@ -6,12 +6,15 @@ import {
   CreateSocialAccountDto,
   UpdateSocialAccountDto,
 } from '../dto/social-media.dto';
+import { ConnectionHealthService } from '../../connection-health/service/connection-health.service';
+import { ConnectionKind } from '../../connection-health/connection-health.constants';
 
 @Injectable()
 export class SocialAccountService {
   constructor(
     @InjectRepository(SocialAccount)
     private readonly accountRepo: Repository<SocialAccount>,
+    private readonly health: ConnectionHealthService,
   ) {}
 
   // Registers an account the church intends to post to. isConnected stays
@@ -44,5 +47,6 @@ export class SocialAccountService {
     const account = await this.accountRepo.findOneBy({ id });
     if (!account) throw new NotFoundException('Social account not found');
     await this.accountRepo.remove(account);
+    this.health.removed(ConnectionKind.SOCIAL, { ref: id });
   }
 }
