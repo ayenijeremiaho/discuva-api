@@ -26,4 +26,10 @@ export type TicketJob =
       schemaName: string;
       orderId: string;
     }
-  | { kind: 'reminder'; tenantId: string; schemaName: string; eventId: string };
+  | { kind: 'reminder'; tenantId: string; schemaName: string; eventId: string }
+  | {
+      kind: 'message';
+      tenantId: string;
+      schemaName: string;
+      messageId: string;
+    };

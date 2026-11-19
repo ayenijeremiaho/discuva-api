@@ -30328,6 +30328,329 @@
       ]
     },
     {
+      "name": "Event Tickets (Admin)",
+      "item": [
+        {
+          "name": "Tickets tab",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}/tickets",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events",
+                "{{eventId}}",
+                "tickets"
+              ]
+            },
+            "description": "events:read. Settings, ticket types, sales so far, latest buyers and what selling needs (payment, email, SMS, plan)."
+          }
+        },
+        {
+          "name": "Update ticket settings",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}/tickets/settings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events",
+                "{{eventId}}",
+                "tickets",
+                "settings"
+              ]
+            },
+            "description": "events:write. Turn sales on or off, whole-event limit, refund policy, self check-in (off/free/all), Finance fund.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"selling\": true,\n  \"eventLimit\": 300,\n  \"refundPolicy\": \"Refunds up to 48 hours before the event.\",\n  \"selfCheckin\": \"off\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Add ticket type",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}/tickets/types",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events",
+                "{{eventId}}",
+                "tickets",
+                "types"
+              ]
+            },
+            "description": "events:write. Up to 20 per event; priceMinor 0 is a free registration.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Regular\",\n  \"note\": \"Open seating\",\n  \"priceMinor\": 500000,\n  \"quantity\": 200,\n  \"maxPerOrder\": 10,\n  \"lowAt\": 20,\n  \"lowNotify\": true,\n  \"lowShowBuyers\": true\n}"
+            }
+          }
+        },
+        {
+          "name": "Edit ticket type",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}/tickets/types/{{ticketTypeId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events",
+                "{{eventId}}",
+                "tickets",
+                "types",
+                "{{ticketTypeId}}"
+              ]
+            },
+            "description": "events:write. Price can't change once sold; quantity can't go below sold.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantity\": 250\n}"
+            }
+          }
+        },
+        {
+          "name": "Remove ticket type",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}/tickets/types/{{ticketTypeId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events",
+                "{{eventId}}",
+                "tickets",
+                "types",
+                "{{ticketTypeId}}"
+              ]
+            },
+            "description": "events:write. Deletes an unsold type; a sold one is only taken off sale."
+          }
+        },
+        {
+          "name": "Transactions",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}/tickets/orders?status=paid&search=&page=1&limit=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events",
+                "{{eventId}}",
+                "tickets",
+                "orders"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "paid"
+                },
+                {
+                  "key": "search",
+                  "value": ""
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "events:read. Paginated, newest first."
+          }
+        },
+        {
+          "name": "Transactions CSV",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}/tickets/orders.csv",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events",
+                "{{eventId}}",
+                "tickets",
+                "orders.csv"
+              ]
+            },
+            "description": "events:read. CSV download of every order (up to 5,000)."
+          }
+        },
+        {
+          "name": "Mark refunded",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}/tickets/orders/{{ticketOrderId}}/refunded",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events",
+                "{{eventId}}",
+                "tickets",
+                "orders",
+                "{{ticketOrderId}}",
+                "refunded"
+              ]
+            },
+            "description": "events:write. After refunding in the gateway's dashboard; puts the places back on sale."
+          }
+        },
+        {
+          "name": "Message history",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}/tickets/messages",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events",
+                "{{eventId}}",
+                "tickets",
+                "messages"
+              ]
+            },
+            "description": "events:write. Last 20 messages with counts per channel."
+          }
+        },
+        {
+          "name": "Message audience",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}/tickets/messages/audience?who=all&kind=update",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events",
+                "{{eventId}}",
+                "tickets",
+                "messages",
+                "audience"
+              ],
+              "query": [
+                {
+                  "key": "who",
+                  "value": "all"
+                },
+                {
+                  "key": "kind",
+                  "value": "update"
+                }
+              ]
+            },
+            "description": "events:write. People reached in total and by email, SMS and push."
+          }
+        },
+        {
+          "name": "Message buyers",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}/tickets/messages",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events",
+                "{{eventId}}",
+                "tickets",
+                "messages"
+              ]
+            },
+            "description": "events:write. Sends through the church's own email and SMS, and push for app users. Promotions only to buyers who agreed.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"who\": \"all\",\n  \"kind\": \"change\",\n  \"channels\": [\n    \"email\",\n    \"sms\",\n    \"push\"\n  ],\n  \"subject\": \"change of time\",\n  \"body\": \"Doors now open at 6:00 pm, not 6:30.\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Send me a test",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}/tickets/messages/test",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events",
+                "{{eventId}}",
+                "tickets",
+                "messages",
+                "test"
+              ]
+            },
+            "description": "events:write. The email alone, to you.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"who\": \"all\",\n  \"kind\": \"change\",\n  \"channels\": [\n    \"email\"\n  ],\n  \"subject\": \"change of time\",\n  \"body\": \"Doors now open at 6:00 pm, not 6:30.\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "Discover (Admin)",
       "item": [
         {

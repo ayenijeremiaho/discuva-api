@@ -2866,6 +2866,17 @@ A church sells tickets (or takes free registrations) for an event shown on Disco
   - `GET /discover/tickets/:token`: the buyer's ticket (status, event, lines with check-in counts, total).
   - `POST /discover/tickets/:token/stop-promotions`: unsubscribes that email from promotions (event updates still arrive).
 - **Emails (catalogue, group "Event tickets"):** `ticket-confirmed`, `ticket-reminder`, `ticket-buyer-message`.
+- **Admin endpoints (`events/:eventId/tickets`, AdminGuard):**
+  - `GET /` (`events:read`): settings, active ticket types with `left`, `placesTaken`, `checkedIn`, `summary` (`ticketsSold`, `freeRegistrations`, `paidMinor`, `feesMinor`, `netMinor`, `refunded[]`, `orders`), the latest 4 buyers, and `ready` (`payment`: working | not_working | not_connected with provider and account, `email`, `sms`, `paidTicketsOnPlan`). Two grouped queries on the order indexes.
+  - `PATCH /settings` (`events:write`): `selling`, `eventLimit`, `refundPolicy`, `selfCheckin`, `fundId`; turning self check-in on creates a 4-digit `venueCode`.
+  - `POST /types`, `PATCH /types/:typeId`, `DELETE /types/:typeId` (`events:write`): up to 20 types; the price can't change once any are sold; quantity can't go below sold; the running-low level must be below the quantity, and raising the quantity or changing the level lets the alert go out again. Deleting a sold type only takes it off sale.
+  - `GET /orders?status&typeId&search&page&limit` (`events:read`): paginated transactions, newest first (search on name, email or TKT- reference), with lines, amount, fee, paid via, status, check-in and keep-in-touch.
+  - `GET /orders.csv` (`events:read`): the same as CSV (up to 5,000 rows; cells starting `= + - @` are kept as text).
+  - `POST /orders/:orderId/refunded` (`events:write`): after refunding in the gateway's dashboard, marks a paid order refunded and puts its places back on sale. Gateways don't report refunds to Discuva.
+  - `GET /messages` (`events:write`): the last 20 messages with counts per channel.
+  - `GET /messages/audience?who=all|types|in|not_in&typeIds[]&kind` (`events:write`): people reached, and per channel (`email` only when the church's own email works, `sms` when its SMS provider is connected and the buyer gave a phone, `push` for members on the app matched by email), plus people per ticket type.
+  - `POST /messages` (`events:write`): `{ who, typeIds?, kind (update | reminder | change | cancelled | promotion), channels[], subject, body }`. Stored in tenant `ticket_messages` (migration `tenant/1806998400000-AddTicketMessages`) and sent by a `tickets` Bull job: one message per person (by email), issued tickets only, never refunded. Promotions go only to buyers who ticked keep in touch and haven't opted out, with an unsubscribe link in email and "Reply STOP to opt out." in SMS. Email goes only from the church's own account (`ticket-buyer-message`, route `tenant`); SMS through the church's own provider (the usual sending hours apply).
+  - `POST /messages/test` (`events:write`): the email alone, to the admin writing it.
 
 ### Discover (`src/discover/`, Phase 5)
 
@@ -17470,6 +17481,17 @@ A church sells tickets (or takes free registrations) for an event shown on Disco
   - `GET /discover/tickets/:token`: the buyer's ticket (status, event, lines with check-in counts, total).
   - `POST /discover/tickets/:token/stop-promotions`: unsubscribes that email from promotions (event updates still arrive).
 - **Emails (catalogue, group "Event tickets"):** `ticket-confirmed`, `ticket-reminder`, `ticket-buyer-message`.
+- **Admin endpoints (`events/:eventId/tickets`, AdminGuard):**
+  - `GET /` (`events:read`): settings, active ticket types with `left`, `placesTaken`, `checkedIn`, `summary` (`ticketsSold`, `freeRegistrations`, `paidMinor`, `feesMinor`, `netMinor`, `refunded[]`, `orders`), the latest 4 buyers, and `ready` (`payment`: working | not_working | not_connected with provider and account, `email`, `sms`, `paidTicketsOnPlan`). Two grouped queries on the order indexes.
+  - `PATCH /settings` (`events:write`): `selling`, `eventLimit`, `refundPolicy`, `selfCheckin`, `fundId`; turning self check-in on creates a 4-digit `venueCode`.
+  - `POST /types`, `PATCH /types/:typeId`, `DELETE /types/:typeId` (`events:write`): up to 20 types; the price can't change once any are sold; quantity can't go below sold; the running-low level must be below the quantity, and raising the quantity or changing the level lets the alert go out again. Deleting a sold type only takes it off sale.
+  - `GET /orders?status&typeId&search&page&limit` (`events:read`): paginated transactions, newest first (search on name, email or TKT- reference), with lines, amount, fee, paid via, status, check-in and keep-in-touch.
+  - `GET /orders.csv` (`events:read`): the same as CSV (up to 5,000 rows; cells starting `= + - @` are kept as text).
+  - `POST /orders/:orderId/refunded` (`events:write`): after refunding in the gateway's dashboard, marks a paid order refunded and puts its places back on sale. Gateways don't report refunds to Discuva.
+  - `GET /messages` (`events:write`): the last 20 messages with counts per channel.
+  - `GET /messages/audience?who=all|types|in|not_in&typeIds[]&kind` (`events:write`): people reached, and per channel (`email` only when the church's own email works, `sms` when its SMS provider is connected and the buyer gave a phone, `push` for members on the app matched by email), plus people per ticket type.
+  - `POST /messages` (`events:write`): `{ who, typeIds?, kind (update | reminder | change | cancelled | promotion), channels[], subject, body }`. Stored in tenant `ticket_messages` (migration `tenant/1806998400000-AddTicketMessages`) and sent by a `tickets` Bull job: one message per person (by email), issued tickets only, never refunded. Promotions go only to buyers who ticked keep in touch and haven't opted out, with an unsubscribe link in email and "Reply STOP to opt out." in SMS. Email goes only from the church's own account (`ticket-buyer-message`, route `tenant`); SMS through the church's own provider (the usual sending hours apply).
+  - `POST /messages/test` (`events:write`): the email alone, to the admin writing it.
 
 ### Discover (`src/discover/`, Phase 5)
 

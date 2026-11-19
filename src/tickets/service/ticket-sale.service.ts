@@ -690,6 +690,11 @@ export class TicketSaleService implements OnModuleInit {
     });
   }
 
+  // The buyer's ticket page for an order, for emails sent from elsewhere (messages, reminders).
+  ticketPageUrl(subdomain: string, orderId: string): string {
+    return this.ticketUrl(this.linkFor({ subdomain } as Church, orderId));
+  }
+
   private linkFor(church: Church, orderId: string): string {
     return ticketLinkToken(
       church.subdomain,

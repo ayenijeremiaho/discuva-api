@@ -3,12 +3,16 @@ import { OnQueueFailed, Process, Processor } from '@nestjs/bull';
 import { Job } from 'bull';
 import { TICKETS_QUEUE, TicketJob } from '../tickets.constants';
 import { TicketSaleService } from '../service/ticket-sale.service';
+import { TicketMessageService } from '../service/ticket-message.service';
 
 @Processor(TICKETS_QUEUE)
 export class TicketsProcessor {
   private readonly logger = new Logger(TicketsProcessor.name);
 
-  constructor(private readonly sales: TicketSaleService) {}
+  constructor(
+    private readonly sales: TicketSaleService,
+    private readonly messages: TicketMessageService,
+  ) {}
 
   @Process()
   async handle(job: Job<TicketJob>): Promise<void> {
@@ -17,6 +21,12 @@ export class TicketsProcessor {
         job.data.tenantId,
         job.data.schemaName,
         job.data.orderId,
+      );
+    if (job.data.kind === 'message')
+      await this.messages.deliver(
+        job.data.tenantId,
+        job.data.schemaName,
+        job.data.messageId,
       );
   }
 
