@@ -9,6 +9,7 @@ export const ORPHAN_PLAN_FEATURE_LABELS: Partial<Record<PlanFeature, string>> =
     [PlanFeature.AUDIT]: 'Audit Log',
     [PlanFeature.BULK_EXPORT]: 'Bulk Export',
     [PlanFeature.NOTIFICATION_CUSTOMIZATION]: 'Notification Customization',
+    [PlanFeature.EVENT_TICKETS]: 'Paid Event Tickets',
   };
 
 const LABELS = new Map<string, string>([

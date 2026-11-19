@@ -14,7 +14,14 @@ import { TicketOrderItem } from './entity/ticket-order-item.entity';
 import { TICKETS_QUEUE } from './tickets.constants';
 import { TicketMessage } from './entity/ticket-message.entity';
 import { Event } from '../event/entity/event.entity';
+import { Member } from '../member/entity/member.entity';
 import { SmsModule } from '../sms/sms.module';
+import { DepartmentModule } from '../department/department.module';
+import { TicketCheckinService } from './service/ticket-checkin.service';
+import {
+  TicketDoorAdminController,
+  TicketDoorMemberController,
+} from './controller/ticket-door.controller';
 import { TicketAdminService } from './service/ticket-admin.service';
 import { TicketMessageService } from './service/ticket-message.service';
 import { TicketAdminController } from './controller/ticket-admin.controller';
@@ -36,22 +43,27 @@ import {
       TicketMessage,
       Event,
       Admin,
+      Member,
     ]),
     BullModule.registerQueue({ name: TICKETS_QUEUE }),
     GivingCheckoutModule,
     CommunicationProviderModule,
     BillingModule,
     SmsModule,
+    DepartmentModule,
   ],
   controllers: [
     TicketPublicController,
     TicketWebhookController,
     TicketAdminController,
+    TicketDoorAdminController,
+    TicketDoorMemberController,
   ],
   providers: [
     TicketSaleService,
     TicketAdminService,
     TicketMessageService,
+    TicketCheckinService,
     TicketsProcessor,
   ],
   exports: [TicketSaleService],

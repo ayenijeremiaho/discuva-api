@@ -40,6 +40,8 @@ import { EventTicketType } from '../entity/event-ticket-type.entity';
 import { TicketOrder } from '../entity/ticket-order.entity';
 import { TicketOrderItem } from '../entity/ticket-order-item.entity';
 import { BuyTicketsDto } from '../dto/buy-tickets.dto';
+import { SelfCheckInDto } from '../dto/checkin.dto';
+import { TicketCheckinService } from './ticket-checkin.service';
 import {
   HELD_EMAIL_HOURS,
   HOLD_MINUTES,
@@ -93,6 +95,7 @@ export class TicketSaleService implements OnModuleInit {
     private readonly email: EmailQueueService,
     private readonly utility: UtilityService,
     private readonly adminAccess: AdminAccessService,
+    private readonly checkin: TicketCheckinService,
     private readonly config: ConfigService,
     private readonly cls: ClsService<AppClsStore>,
     private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
@@ -302,6 +305,14 @@ export class TicketSaleService implements OnModuleInit {
       checkedInAt: order.checkedInAt,
       promotions: order.keepInTouch && !order.promoOptOutAt,
     };
+  }
+
+  // "I'm here" on the buyer's own ticket page, when the church allows self check-in.
+  async selfCheckIn(token: string, dto: SelfCheckInDto) {
+    const { church, order } = await this.byToken(token);
+    return this.inChurch(church, () =>
+      this.checkin.selfCheckIn(order, dto, dto.venueCode),
+    );
   }
 
   // The unsubscribe link in promotions: stops promotions only, never updates about their tickets.

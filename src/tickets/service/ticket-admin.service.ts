@@ -282,7 +282,7 @@ export class TicketAdminService {
       );
     }
     const [rows, total] = await qb
-      .orderBy('o.created_at', 'DESC')
+      .orderBy('o.createdAt', 'DESC')
       .skip((page - 1) * limit)
       .take(limit)
       .getManyAndCount();

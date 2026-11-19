@@ -30647,6 +30647,183 @@
               "raw": "{\n  \"who\": \"all\",\n  \"kind\": \"change\",\n  \"channels\": [\n    \"email\"\n  ],\n  \"subject\": \"change of time\",\n  \"body\": \"Doors now open at 6:00 pm, not 6:30.\"\n}"
             }
           }
+        },
+        {
+          "name": "Door: counts",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}/tickets/door",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events",
+                "{{eventId}}",
+                "tickets",
+                "door"
+              ]
+            },
+            "description": "tickets:check_in. The event and how many are in of how many tickets."
+          }
+        },
+        {
+          "name": "Door: look up",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}/tickets/door/lookup?q=TKT-NW-7K4Q",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events",
+                "{{eventId}}",
+                "tickets",
+                "door",
+                "lookup"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "TKT-NW-7K4Q"
+                }
+              ]
+            },
+            "description": "tickets:check_in. Exact TKT- code (scan) or search by name, email or code."
+          }
+        },
+        {
+          "name": "Door: check in",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}/tickets/door/{{ticketOrderId}}/check-in",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events",
+                "{{eventId}}",
+                "tickets",
+                "door",
+                "{{ticketOrderId}}",
+                "check-in"
+              ]
+            },
+            "description": "tickets:check_in. count is optional; default everyone still to come on the ticket.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"count\": 3\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Door Check-in (Member app)",
+      "item": [
+        {
+          "name": "Open doors",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/door/events",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "door",
+                "events"
+              ]
+            },
+            "description": "Workers in a department with Event door check-in. Ticketed events from 3 hours before the start until the end, with counts."
+          }
+        },
+        {
+          "name": "Door: counts",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/door/events/{{eventId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "door",
+                "events",
+                "{{eventId}}"
+              ]
+            },
+            "description": "Event door check-in workers."
+          }
+        },
+        {
+          "name": "Door: look up",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/door/events/{{eventId}}/lookup?q=Ada",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "door",
+                "events",
+                "{{eventId}}",
+                "lookup"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "Ada"
+                }
+              ]
+            },
+            "description": "Event door check-in workers."
+          }
+        },
+        {
+          "name": "Door: check in",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/door/events/{{eventId}}/orders/{{ticketOrderId}}/check-in",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "door",
+                "events",
+                "{{eventId}}",
+                "orders",
+                "{{ticketOrderId}}",
+                "check-in"
+              ]
+            },
+            "description": "Event door check-in workers.",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
         }
       ]
     },
@@ -31191,6 +31368,35 @@
               ]
             },
             "description": "Public. Unsubscribes this email from the church's promotions; event updates still arrive."
+          }
+        },
+        {
+          "name": "Self check-in",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/discover/tickets/{{ticketToken}}/check-in",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "discover",
+                "tickets",
+                "{{ticketToken}}",
+                "check-in"
+              ]
+            },
+            "description": "Public, 20 per hour. Only when the church allows it; at the venue (within 250 m) or with the venue code; from 1 hour before the start until the end.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"latitude\": 6.6018,\n  \"longitude\": 3.3515,\n  \"accuracy\": 25\n}"
+            }
           }
         }
       ]

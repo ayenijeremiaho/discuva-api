@@ -142,6 +142,7 @@ describe('TicketSaleService', () => {
       email,
       utility,
       { isOn: jest.fn().mockResolvedValue(false) } as any,
+      {} as any,
       {
         get: (k: string, d?: string) =>
           ({ WEB_APP_URL: 'https://discuva.org' })[k] ?? d,

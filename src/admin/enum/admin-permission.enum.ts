@@ -3,6 +3,8 @@ export enum AdminPermission {
   MEMBERS_WRITE = 'members:write',
   EVENTS_READ = 'events:read',
   EVENTS_WRITE = 'events:write',
+  // Door check-in for ticketed events, without full event access (ushers).
+  TICKETS_CHECK_IN = 'tickets:check_in',
   VENUES_READ = 'venues:read',
   VENUES_WRITE = 'venues:write',
   DEPARTMENTS_READ = 'departments:read',
@@ -104,6 +106,7 @@ export const AdminPermissionLabels: Record<AdminPermission, string> = {
   [AdminPermission.MEMBERS_WRITE]: 'Manage Members',
   [AdminPermission.EVENTS_READ]: 'View Events',
   [AdminPermission.EVENTS_WRITE]: 'Manage Events',
+  [AdminPermission.TICKETS_CHECK_IN]: 'Check in tickets',
   [AdminPermission.VENUES_READ]: 'View Venues',
   [AdminPermission.VENUES_WRITE]: 'Manage Venues',
   [AdminPermission.DEPARTMENTS_READ]: 'View Departments',
@@ -200,6 +203,8 @@ export const AdminPermissionDescriptions: Record<AdminPermission, string> = {
     'View events, service slots, and event configuration',
   [AdminPermission.EVENTS_WRITE]:
     'Create and manage events, service slots, and schedules',
+  [AdminPermission.TICKETS_CHECK_IN]:
+    'Check ticket holders in at the door of ticketed events',
   [AdminPermission.VENUES_READ]: 'View venue details and capacity information',
   [AdminPermission.VENUES_WRITE]: 'Add and update venue records',
   [AdminPermission.DEPARTMENTS_READ]:

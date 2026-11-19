@@ -15,6 +15,7 @@ import { Throttle } from '@nestjs/throttler';
 import { Request } from 'express';
 import { Public } from '../../auth/decorator/public.decorator';
 import { BuyTicketsDto } from '../dto/buy-tickets.dto';
+import { SelfCheckInDto } from '../dto/checkin.dto';
 import { TicketSaleService } from '../service/ticket-sale.service';
 
 // Discover's public ticket pages: no sign-in, the church comes from the event.
@@ -41,6 +42,13 @@ export class TicketPublicController {
   @Get('tickets/:token')
   view(@Param('token') token: string) {
     return this.sales.view(token.slice(0, 200));
+  }
+
+  @Throttle({ default: { limit: 20, ttl: 3_600_000 } })
+  @HttpCode(HttpStatus.OK)
+  @Post('tickets/:token/check-in')
+  selfCheckIn(@Param('token') token: string, @Body() dto: SelfCheckInDto) {
+    return this.sales.selfCheckIn(token.slice(0, 200), dto);
   }
 
   @HttpCode(HttpStatus.OK)
