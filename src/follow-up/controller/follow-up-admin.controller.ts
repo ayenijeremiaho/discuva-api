@@ -196,6 +196,12 @@ export class FollowUpAdminController {
   }
 
   @RequiresPermission(AdminPermission.FOLLOW_UP_READ)
+  @Get('expected-visitors/events')
+  expectedVisitorEvents() {
+    return this.expectedVisitors.events();
+  }
+
+  @RequiresPermission(AdminPermission.FOLLOW_UP_READ)
   @Get('expected-visitors/summary')
   expectedVisitorsSummary() {
     return this.expectedVisitors.summary();

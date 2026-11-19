@@ -66,6 +66,19 @@ describe('ExpectedVisitorsService', () => {
     expect(qb.orderBy).toHaveBeenCalledWith('v.visitDate', 'ASC');
   });
 
+  it('narrows open visits to the next few days and to one event', async () => {
+    await service.list({
+      days: 14,
+      eventId: '5f0c2c4e-1111-4b8a-9c3d-000000000001',
+    });
+    expect(qb.andWhere).toHaveBeenCalledWith('v.visit_date <= :until', {
+      until: '2026-12-02',
+    });
+    expect(qb.andWhere).toHaveBeenCalledWith('v.event_id = :eventId', {
+      eventId: '5f0c2c4e-1111-4b8a-9c3d-000000000001',
+    });
+  });
+
   it('lists expired visits as open ones past the cutoff', async () => {
     await service.list({ view: 'expired' });
     expect(qb.andWhere).toHaveBeenCalledWith('v.visit_date < :cutoff', {

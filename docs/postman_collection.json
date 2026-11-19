@@ -25463,7 +25463,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/admin/follow-up/expected-visitors?view=open&page=1",
+              "raw": "{{baseUrl}}/admin/follow-up/expected-visitors?view=open&page=1&days=14",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -25480,10 +25480,14 @@
                 {
                   "key": "page",
                   "value": "1"
+                },
+                {
+                  "key": "days",
+                  "value": "14"
                 }
               ]
             },
-            "description": "FOLLOW_UP_READ. 20 a page. view: open (default), requests, came, expired, cancelled."
+            "description": "FOLLOW_UP_READ. 20 a page. view: open (default), requests, came, expired, cancelled. days narrows Expected and Join requests to the next N days; eventId to one event."
           }
         },
         {
@@ -25594,6 +25598,26 @@
               ]
             },
             "description": "FOLLOW_UP_WRITE. For fake visits. Nobody is emailed."
+          }
+        },
+        {
+          "name": "Expected visitors events",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/follow-up/expected-visitors/events",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "follow-up",
+                "expected-visitors",
+                "events"
+              ]
+            },
+            "description": "FOLLOW_UP_READ. Events people planned to attend, for the Event filter."
           }
         }
       ]

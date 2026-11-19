@@ -30,6 +30,14 @@ export class ExpectedVisitorsQueryDto {
   @IsUUID()
   eventId?: string;
 
+  // Only visits within this many days from today (Expected and Join requests).
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(120)
+  days?: number;
+
   @IsOptional()
   @Type(() => Number)
   @IsInt()

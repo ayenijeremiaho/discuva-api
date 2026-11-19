@@ -63,6 +63,9 @@ export class ExpectedVisitorsService {
       ]);
     this.applyView(qb, q.view ?? 'open', today, cutoff);
     if (q.eventId) qb.andWhere('v.event_id = :eventId', { eventId: q.eventId });
+    if (q.days && (!q.view || q.view === 'open' || q.view === 'requests')) {
+      qb.andWhere('v.visit_date <= :until', { until: addDays(today, q.days) });
+    }
     qb.orderBy(
       'v.visitDate',
       q.view === 'came' || q.view === 'expired' || q.view === 'cancelled'
@@ -74,6 +77,25 @@ export class ExpectedVisitorsService {
       .take(limit);
     const [rows, total] = await qb.getManyAndCount();
     return UtilityService.createPaginationResponse(rows, page, limit, total);
+  }
+
+  // Events people have planned to attend, for the list's Event filter.
+  async events() {
+    const today = await this.today();
+    return this.visitRepo
+      .createQueryBuilder('v')
+      .innerJoin('v.event', 'e')
+      .select('e.id', 'id')
+      .addSelect('e.name', 'name')
+      .addSelect('MIN(v.visit_date)', 'date')
+      .addSelect('COUNT(*)::int', 'visits')
+      .where('v.event_id IS NOT NULL')
+      .andWhere('v.visit_date >= :from', { from: addDays(today, -30) })
+      .groupBy('e.id')
+      .addGroupBy('e.name')
+      .orderBy('MIN(v.visit_date)', 'ASC')
+      .limit(50)
+      .getRawMany<{ id: string; name: string; date: string; visits: number }>();
   }
 
   // "Planned visits: N, came: M" for this month, plus what's waiting.
