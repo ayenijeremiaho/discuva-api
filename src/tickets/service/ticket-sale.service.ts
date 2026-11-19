@@ -46,6 +46,7 @@ import {
   HELD_EMAIL_HOURS,
   HOLD_MINUTES,
   TICKETS_QUEUE,
+  SelfCheckin,
   TicketJob,
   TicketOrderStatus,
 } from '../tickets.constants';
@@ -279,6 +280,14 @@ export class TicketSaleService implements OnModuleInit {
   async view(token: string) {
     const { church, order } = await this.byToken(token);
     const event = await this.discover.event(order.eventId).catch(() => null);
+    const settings = await this.inChurch(church, () =>
+      this.settingsRepo.findOneBy({ eventId: order.eventId }),
+    );
+    const mode = settings?.selfCheckin ?? SelfCheckin.OFF;
+    const selfAllowed =
+      mode === SelfCheckin.ALL ||
+      (mode === SelfCheckin.FREE &&
+        order.items.every((i) => Number(i.unitPriceMinor) === 0));
     return {
       reference: order.reference,
       status: order.status,
@@ -304,6 +313,14 @@ export class TicketSaleService implements OnModuleInit {
           : null,
       checkedInAt: order.checkedInAt,
       promotions: order.keepInTouch && !order.promoOptOutAt,
+      // Self check-in opens an hour before the start, at the venue or with the code shown at the entrance.
+      selfCheckIn:
+        selfAllowed && event
+          ? {
+              opensAt: new Date(new Date(event.startsAt).getTime() - 3_600_000),
+              endsAt: event.endsAt,
+            }
+          : null,
     };
   }
 

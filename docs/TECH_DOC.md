@@ -2863,7 +2863,7 @@ A church sells tickets (or takes free registrations) for an event shown on Disco
 - **Public endpoints (no sign-in):**
   - `GET /discover/events/:eventId/tickets`: `{ selling, open, block, churchName, currency, refundPolicy, types[] { id, name, note, priceMinor, maxPerOrder, left, soldOut, salesClosed, lowLabel } }`.
   - `POST /discover/events/:eventId/tickets` (10 per hour per IP): `{ name, email, phone, items[] { ticketTypeId, quantity }, keepInTouch? }` → `{ reference, token, checkoutUrl }` (`checkoutUrl` null for free registrations). Errors: 400 not on sale, per-order limit, started; 409 not enough left or event full.
-  - `GET /discover/tickets/:token`: the buyer's ticket (status, event, lines with check-in counts, total).
+  - `GET /discover/tickets/:token`: the buyer's ticket (status, event, lines with check-in counts, total, and `selfCheckIn: { opensAt, endsAt }` when the church lets this ticket check itself in, else null).
   - `POST /discover/tickets/:token/stop-promotions`: unsubscribes that email from promotions (event updates still arrive).
 - **Emails (catalogue, group "Event tickets"):** `ticket-confirmed`, `ticket-reminder`, `ticket-buyer-message`.
 - **Admin endpoints (`events/:eventId/tickets`, AdminGuard):**
@@ -17483,7 +17483,7 @@ A church sells tickets (or takes free registrations) for an event shown on Disco
 - **Public endpoints (no sign-in):**
   - `GET /discover/events/:eventId/tickets`: `{ selling, open, block, churchName, currency, refundPolicy, types[] { id, name, note, priceMinor, maxPerOrder, left, soldOut, salesClosed, lowLabel } }`.
   - `POST /discover/events/:eventId/tickets` (10 per hour per IP): `{ name, email, phone, items[] { ticketTypeId, quantity }, keepInTouch? }` → `{ reference, token, checkoutUrl }` (`checkoutUrl` null for free registrations). Errors: 400 not on sale, per-order limit, started; 409 not enough left or event full.
-  - `GET /discover/tickets/:token`: the buyer's ticket (status, event, lines with check-in counts, total).
+  - `GET /discover/tickets/:token`: the buyer's ticket (status, event, lines with check-in counts, total, and `selfCheckIn: { opensAt, endsAt }` when the church lets this ticket check itself in, else null).
   - `POST /discover/tickets/:token/stop-promotions`: unsubscribes that email from promotions (event updates still arrive).
 - **Emails (catalogue, group "Event tickets"):** `ticket-confirmed`, `ticket-reminder`, `ticket-buyer-message`.
 - **Admin endpoints (`events/:eventId/tickets`, AdminGuard):**
