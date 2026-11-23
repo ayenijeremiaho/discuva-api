@@ -62,6 +62,10 @@ export class PlannedVisit extends BaseEntity {
   @Column({ type: 'varchar', default: PlannedVisitSource.DISCUVA_LISTING })
   source: PlannedVisitSource;
 
+  // The advert tapped last before planning, when attribution is on (public.adverts; no FK across schemas).
+  @Column({ name: 'advert_id', type: 'uuid', nullable: true })
+  advertId: string | null;
+
   @ManyToOne(() => FirstTimer, { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({ name: 'first_timer_id' })
   firstTimer: FirstTimer | null;

@@ -1,3 +1,4 @@
+import { AdvertPublicService } from '../../adverts/service/advert-public.service';
 import {
   BadRequestException,
   Injectable,
@@ -96,6 +97,7 @@ export class DiscoverVisitService {
     private readonly config: ConfigService,
     private readonly cls: ClsService<AppClsStore>,
     private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
+    private readonly adverts: AdvertPublicService,
   ) {}
 
   async plan(address: string, dto: PlanVisitDto) {
@@ -126,6 +128,7 @@ export class DiscoverVisitService {
       );
     }
     const isGroup = church.orgType === OrganisationTypeEnum.GROUP;
+    const advertId = await this.adverts.creditFor(church.id, dto.advertId);
     const token = `${church.subdomain}.${randomBytes(24).toString('base64url')}`;
 
     const visit = await this.inChurch(church, async () => {
@@ -151,7 +154,10 @@ export class DiscoverVisitService {
           status: isGroup
             ? PlannedVisitStatus.REQUESTED
             : PlannedVisitStatus.EXPECTED,
-          source: PlannedVisitSource.DISCUVA_LISTING,
+          source: advertId
+            ? PlannedVisitSource.ADVERT
+            : PlannedVisitSource.DISCUVA_LISTING,
+          advertId,
           name: dto.name,
           email: dto.email.toLowerCase(),
           phone: dto.phone ?? null,

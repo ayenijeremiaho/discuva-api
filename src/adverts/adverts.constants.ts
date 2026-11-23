@@ -33,8 +33,11 @@ export const RISKY_PHRASES = [
   'vote',
 ];
 
-export type AdvertJob = {
-  kind: 'fix-expired';
-  advertId: string;
-  fixBy: string;
-};
+export type AdvertJob =
+  | { kind: 'fix-expired'; advertId: string; fixBy: string }
+  | { kind: 'flush-counts'; advertId: string };
+
+// Live view and tap counts per advert, until the flush job writes them to the row.
+export const advertCountKey = (advertId: string) =>
+  `adverts:counts:${advertId}`;
+export const ADVERT_COUNT_TTL_SECONDS = 120 * 86_400;

@@ -23,7 +23,13 @@ import { Advert } from '../entity/advert.entity';
 import { AdPlace } from '../entity/ad-place.entity';
 import { AdPackage, PackageItem } from '../entity/ad-package.entity';
 import { DiscoverTerms } from '../entity/discover-terms.entity';
-import { ADVERTS_QUEUE, AdvertJob, AdvertStatus } from '../adverts.constants';
+import {
+  ADVERTS_QUEUE,
+  AdvertJob,
+  AdvertStatus,
+  advertCountKey,
+} from '../adverts.constants';
+import { CacheService } from '../../utility/service/cache.service';
 import { AdvertService } from './advert.service';
 
 // Discuva staff review every advert before it runs; every decision is logged and the church is emailed.
@@ -53,9 +59,9 @@ export class AdvertReviewService {
     private readonly utility: UtilityService,
     private readonly cls: ClsService<AppClsStore>,
     private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
+    private readonly cache: CacheService,
   ) {}
 
-  // Oldest first, with how long is left on the review promise.
   // Waiting for review (oldest first), or live: approved and not yet ended, so staff can stop one.
   async reviewQueue(view: 'waiting' | 'live' = 'waiting') {
     const { reviewHours } = await this.adverts.rules();
@@ -129,6 +135,20 @@ export class AdvertReviewService {
       reviewedAt: new Date(),
       reviewNote: null,
     });
+    await this.queue.add(
+      { kind: 'flush-counts', advertId: a.id },
+      {
+        delay: Math.max(
+          0,
+          new Date(`${a.lastDay}T00:00:00Z`).getTime() +
+            2 * 86_400_000 -
+            Date.now(),
+        ),
+        jobId: `advert-flush:${a.id}`,
+        removeOnComplete: true,
+        removeOnFail: true,
+      },
+    );
     await this.decided(
       a,
       staffId,
@@ -236,7 +256,7 @@ export class AdvertReviewService {
   }
 
   // Bull job at the fix deadline: still not fixed means declined, credits back.
-  async fixExpired(job: AdvertJob) {
+  async fixExpired(job: Extract<AdvertJob, { kind: 'fix-expired' }>) {
     const a = await this.advertRepo.findOne({
       where: { id: job.advertId },
       relations: ['days'],
@@ -260,6 +280,20 @@ export class AdvertReviewService {
       'Your advert was not fixed in time',
       `"${a.headline}" (${a.reference}) wasn't changed in time, so it won't run. All ${returned} credits are back in your balance.`,
     );
+  }
+
+  // Two days after the last day, the advert's Redis counts move onto its row once.
+  async flushCounts(advertId: string): Promise<void> {
+    const key = advertCountKey(advertId);
+    const counts = await this.cache.hashGetAllGlobal(key);
+    const views = Number(counts.views ?? 0);
+    const taps = Number(counts.taps ?? 0);
+    if (views || taps)
+      await this.dataSource.query(
+        `UPDATE adverts SET views = views + $2, taps = taps + $3 WHERE id = $1`,
+        [advertId, views, taps],
+      );
+    await this.cache.delGlobal(key);
   }
 
   places() {

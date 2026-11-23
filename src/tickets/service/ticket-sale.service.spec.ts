@@ -61,6 +61,7 @@ const buyer = {
 };
 
 describe('TicketSaleService', () => {
+  let adverts: any;
   let svc: TicketSaleService;
   let repos: Record<string, any>;
   let queue: any;
@@ -125,6 +126,7 @@ describe('TicketSaleService', () => {
       resolveConfig: jest.fn().mockResolvedValue({ providerId: 'gmail' }),
     };
     plans = { gateReason: jest.fn().mockResolvedValue(null) };
+    adverts = { creditFor: jest.fn().mockResolvedValue(null) };
     utility = { sendSystemEmailWithTemplate: jest.fn() };
     svc = new TicketSaleService(
       repos.tenant,
@@ -157,6 +159,7 @@ describe('TicketSaleService', () => {
       } as any,
       { isActive: () => true, get: () => 't1' } as any,
       {} as any,
+      adverts,
     );
   });
 

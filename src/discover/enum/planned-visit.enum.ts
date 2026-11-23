@@ -15,4 +15,5 @@ export enum PlannedVisitStatus {
 export enum PlannedVisitSource {
   DISCUVA_LISTING = 'DISCUVA_LISTING',
   SHARED_LINK = 'SHARED_LINK',
+  ADVERT = 'ADVERT',
 }

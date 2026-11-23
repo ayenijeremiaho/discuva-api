@@ -60,6 +60,11 @@ export class PlanVisitDto {
   @MaxLength(500)
   note?: string;
 
+  // The advert tapped last on Discover, if the web still remembers it; checked on the server.
+  @IsOptional()
+  @IsUUID()
+  advertId?: string;
+
   // Left empty by people; bots fill it in.
   @IsOptional()
   @IsString()

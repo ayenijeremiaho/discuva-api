@@ -11,6 +11,7 @@ describe('AdvertReviewService', () => {
   let adverts: any;
   let utility: any;
   let manager: any;
+  let cache: any;
   const advert = (over: Record<string, unknown> = {}) => ({
     id: 'ad1',
     reference: 'ADV-ABC123',
@@ -63,6 +64,10 @@ describe('AdvertReviewService', () => {
       view: jest.fn((a) => a),
     };
     utility = { sendSystemEmailWithTemplate: jest.fn() };
+    cache = {
+      hashGetAllGlobal: jest.fn().mockResolvedValue({ views: '40', taps: '6' }),
+      delGlobal: jest.fn(),
+    };
     svc = new AdvertReviewService(
       repos.advert,
       {} as any,
@@ -77,6 +82,7 @@ describe('AdvertReviewService', () => {
       utility,
       {} as any,
       {} as any,
+      cache,
     );
     jest
       .spyOn(tenantContext, 'runInTenantContext')
@@ -127,6 +133,10 @@ describe('AdvertReviewService', () => {
       'Your advert is approved',
       'admin-security-notice',
       expect.anything(),
+    );
+    expect(queue.add).toHaveBeenCalledWith(
+      { kind: 'flush-counts', advertId: 'ad1' },
+      expect.objectContaining({ jobId: 'advert-flush:ad1' }),
     );
   });
 
@@ -206,5 +216,15 @@ describe('AdvertReviewService', () => {
     expect(
       await svc.publishTerms('https://discuva.org/discover/terms-v2', 'staff1'),
     ).toEqual({ version: 2, url: 'https://discuva.org/discover/terms-v2' });
+  });
+
+  it("moves an ended advert's Redis counts onto its row once", async () => {
+    const ds = (svc as any).dataSource;
+    await svc.flushCounts('ad1');
+    expect(ds.query).toHaveBeenCalledWith(
+      'UPDATE adverts SET views = views + $2, taps = taps + $3 WHERE id = $1',
+      ['ad1', 40, 6],
+    );
+    expect(cache.delGlobal).toHaveBeenCalledWith('adverts:counts:ad1');
   });
 });

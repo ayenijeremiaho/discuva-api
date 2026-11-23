@@ -13,6 +13,8 @@ export class AdvertsProcessor {
   @Process()
   async handle(job: Job<AdvertJob>): Promise<void> {
     if (job.data.kind === 'fix-expired') await this.review.fixExpired(job.data);
+    if (job.data.kind === 'flush-counts')
+      await this.review.flushCounts(job.data.advertId);
   }
 
   @OnQueueFailed()

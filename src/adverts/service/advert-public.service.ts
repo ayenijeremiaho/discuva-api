@@ -2,12 +2,20 @@ import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { CacheService } from '../../utility/service/cache.service';
-import { AdvertStatus } from '../adverts.constants';
+import {
+  ADVERT_COUNT_TTL_SECONDS,
+  AdvertStatus,
+  advertCountKey,
+} from '../adverts.constants';
+import { PlatformSettingsService } from '../../platform-admin/service/platform-settings.service';
+import { PlatformSettingKey } from '../../platform-admin/enum/platform-setting-key.enum';
 
 const LIVE_KEY = 'discover:featured:live';
 const CACHE_SECONDS = 300;
 const KM_PER_DEG = 111.32;
 const PER_PLACE = 3;
+const DAY_MS = 86_400_000;
+const MAX_SHOWN = 12;
 
 interface LiveRow {
   advertId: string;
@@ -49,9 +57,72 @@ export class AdvertPublicService {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly cache: CacheService,
+    private readonly settings: PlatformSettingsService,
   ) {}
 
-  async featured(
+  // The places with their cards, and how long the web may remember a tap for credit.
+  async featured(lat?: number, lng?: number, excludeEventId?: string) {
+    const [places, credit] = await Promise.all([
+      this.cards(lat, lng, excludeEventId),
+      this.creditRules(),
+    ]);
+    return { places, credit };
+  }
+
+  async creditRules(): Promise<{ on: boolean; days: number }> {
+    const [on, days] = await Promise.all([
+      this.settings.getNumber(PlatformSettingKey.AD_ATTRIBUTION_ON),
+      this.settings.getNumber(PlatformSettingKey.AD_ATTRIBUTION_DAYS),
+    ]);
+    return { on: on === 1, days };
+  }
+
+  // Views and taps go to Redis only; ids not live right now are ignored.
+  async count(shown: string[], tapped?: string): Promise<void> {
+    if (!shown.length && !tapped) return;
+    const live = new Set((await this.live()).map((r) => r.advertId));
+    const views = [...new Set(shown)]
+      .slice(0, MAX_SHOWN)
+      .filter((id) => live.has(id));
+    await Promise.all([
+      ...views.map((id) =>
+        this.cache.countGlobal(
+          advertCountKey(id),
+          { views: 1 },
+          ADVERT_COUNT_TTL_SECONDS,
+        ),
+      ),
+      tapped && live.has(tapped)
+        ? this.cache.countGlobal(
+            advertCountKey(tapped),
+            { taps: 1 },
+            ADVERT_COUNT_TTL_SECONDS,
+          )
+        : undefined,
+    ]);
+  }
+
+  // The advert that gets the credit for a visit or ticket: this church's, approved or stopped, tapped inside the window.
+  async creditFor(
+    tenantId: string,
+    advertId?: string | null,
+  ): Promise<string | null> {
+    if (!advertId) return null;
+    const { on, days } = await this.creditRules();
+    if (!on) return null;
+    const [row]: { lastDay: string }[] = await this.dataSource.query(
+      `SELECT last_day::text AS "lastDay" FROM adverts
+        WHERE id = $1 AND tenant_id = $2 AND status IN ($3, $4)`,
+      [advertId, tenantId, AdvertStatus.APPROVED, AdvertStatus.STOPPED],
+    );
+    if (!row) return null;
+    const until =
+      new Date(`${row.lastDay}T23:59:59Z`).getTime() +
+      Math.max(days, 1) * DAY_MS;
+    return Date.now() <= until ? advertId : null;
+  }
+
+  private async cards(
     lat?: number,
     lng?: number,
     excludeEventId?: string,

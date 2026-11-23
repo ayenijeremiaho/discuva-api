@@ -54,6 +54,8 @@ export enum PlatformSettingKey {
   AD_CANCEL_HOURS = 'ad_cancel_hours',
   AD_LEAD_HOURS = 'ad_lead_hours',
   AD_FIRST_DISCOUNT_PCT = 'ad_first_discount_pct',
+  AD_ATTRIBUTION_ON = 'ad_attribution_on',
+  AD_ATTRIBUTION_DAYS = 'ad_attribution_days',
   NETWORK_MAX_LEVELS = 'network_max_levels',
   NETWORK_ROLLUP_WAIT_MINUTES = 'network_rollup_wait_minutes',
   PHOTO_REPORT_REMOVALS = 'photo_report_removals',

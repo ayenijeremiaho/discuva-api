@@ -23,4 +23,5 @@ export enum PlanFeature {
   NOTIFICATION_CUSTOMIZATION = 'notification_customization',
   // Paid event tickets on Discover; free registrations need no plan.
   EVENT_TICKETS = 'event_tickets',
+  DISCOVER_INSIGHTS = 'discover_insights',
 }

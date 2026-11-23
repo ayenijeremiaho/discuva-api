@@ -3,6 +3,7 @@ import { createHash } from 'crypto';
 import { DiscoverVisitService } from './discover-visit.service';
 import {
   PlannedVisitKind,
+  PlannedVisitSource,
   PlannedVisitStatus,
 } from '../enum/planned-visit.enum';
 import * as tenantContext from '../../tenant/utility/run-in-tenant-context';
@@ -37,6 +38,7 @@ const dto = (over: object = {}) => ({
 });
 
 describe('DiscoverVisitService', () => {
+  let adverts: { creditFor: jest.Mock };
   let service: DiscoverVisitService;
   const tenantRepo = { findOne: jest.fn() };
   const listingRepo = { findOne: jest.fn() };
@@ -82,6 +84,7 @@ describe('DiscoverVisitService', () => {
       .spyOn(tenantContext, 'runInTenantContext')
       .mockImplementation((_c, _t, _e, fn) => fn());
     tenantRepo.findOne.mockResolvedValue(church);
+    adverts = { creditFor: jest.fn().mockResolvedValue(null) };
     listings.listing.mockResolvedValue(listing);
     listingRepo.findOne.mockResolvedValue(listing);
     count.getCount.mockResolvedValue(0);
@@ -104,6 +107,7 @@ describe('DiscoverVisitService', () => {
       config as any,
       cls as any,
       {} as any,
+      adverts as any,
     );
     jest.spyOn(service as any, 'notifyStaff').mockImplementation(staff);
   });
@@ -158,6 +162,46 @@ describe('DiscoverVisitService', () => {
         tenantId: 't1',
         schemaName: 'tenant_grace',
         token: res.token,
+      });
+    });
+
+    it('marks a visit that came from an advert the server accepts', async () => {
+      adverts.creditFor.mockResolvedValue('ad-1');
+      await service.plan(
+        'grace',
+        dto({
+          seriesId: '5f0c2c4e-1111-4b8a-9c3d-000000000001',
+          time: '08:00',
+          advertId: 'ad-1',
+        }),
+      );
+      expect(adverts.creditFor).toHaveBeenCalledWith(
+        expect.any(String),
+        'ad-1',
+      );
+      expect(visitRepo.save.mock.calls[0][0]).toMatchObject({
+        source: PlannedVisitSource.ADVERT,
+        advertId: 'ad-1',
+      });
+    });
+
+    it('marks a visit from a tapped advert with that advert, checked on the server', async () => {
+      adverts.creditFor.mockResolvedValue('ad1');
+      await service.plan(
+        'grace',
+        dto({
+          seriesId: '5f0c2c4e-1111-4b8a-9c3d-000000000001',
+          time: '08:00',
+          advertId: '9d1c2c4e-1111-4b8a-9c3d-000000000009',
+        }),
+      );
+      expect(adverts.creditFor).toHaveBeenCalledWith(
+        expect.any(String),
+        '9d1c2c4e-1111-4b8a-9c3d-000000000009',
+      );
+      expect(visitRepo.save.mock.calls[0][0]).toMatchObject({
+        source: 'ADVERT',
+        advertId: 'ad1',
       });
     });
 

@@ -41,6 +41,10 @@ export class TicketOrder extends BaseEntity {
   @Column({ name: 'keep_in_touch', default: false })
   keepInTouch: boolean;
 
+  // The advert tapped last before buying, when attribution is on (public.adverts).
+  @Column({ name: 'advert_id', type: 'uuid', nullable: true })
+  advertId: string | null;
+
   @Column({ name: 'promo_opt_out_at', type: 'timestamptz', nullable: true })
   promoOptOutAt: Date | null;
 

@@ -75,6 +75,13 @@ export class Advert extends BaseEntity {
   @Column({ name: 'review_note', type: 'varchar', length: 500, nullable: true })
   reviewNote: string | null;
 
+  // Written once from Redis after the advert ends; live counts are still in Redis.
+  @Column({ type: 'int', default: 0 })
+  views: number;
+
+  @Column({ type: 'int', default: 0 })
+  taps: number;
+
   @Column({ name: 'fix_by', type: 'timestamptz', nullable: true })
   fixBy: Date | null;
 

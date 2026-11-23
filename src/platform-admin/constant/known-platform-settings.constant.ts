@@ -248,6 +248,20 @@ export const KNOWN_PLATFORM_SETTINGS: Record<
     min: 0,
     max: 100,
   },
+  [PlatformSettingKey.AD_ATTRIBUTION_ON]: {
+    label: 'Track Which Advert Led to a Visit or Ticket',
+    unit: '1 = on, 0 = off (nothing is stored in the browser; only views and taps are reported)',
+    defaultValue: 1,
+    min: 0,
+    max: 1,
+  },
+  [PlatformSettingKey.AD_ATTRIBUTION_DAYS]: {
+    label: 'How Long an Advert Tap Counts',
+    unit: 'days (0 = same visit only). Affects new taps only',
+    defaultValue: 7,
+    min: 0,
+    max: 30,
+  },
   [PlatformSettingKey.CREDIT_ADJUST_APPROVAL_ABOVE]: {
     label: 'Credit Adjustment Second Approval',
     unit: 'credits; a staff adjustment bigger than this waits for a second staff member',

@@ -15,6 +15,7 @@ import { Public } from '../../auth/decorator/public.decorator';
 import {
   DiscoverEventsDto,
   DiscoverFeaturedDto,
+  DiscoverSeenDto,
   DiscoverMapDto,
   DiscoverSearchDto,
 } from '../dto/discover-query.dto';
@@ -22,6 +23,7 @@ import { DiscoverPublicService } from '../service/discover-public.service';
 import { DiscoverVisitService } from '../service/discover-visit.service';
 import { PlanVisitDto } from '../dto/plan-visit.dto';
 import { AdvertPublicService } from '../../adverts/service/advert-public.service';
+import { DiscoverInsightsService } from '../service/discover-insights.service';
 
 // Served to discuva-web with no sign-in; every answer is cached for five minutes.
 @Public()
@@ -32,6 +34,7 @@ export class DiscoverPublicController {
     private readonly discover: DiscoverPublicService,
     private readonly visits: DiscoverVisitService,
     private readonly adverts: AdvertPublicService,
+    private readonly insights: DiscoverInsightsService,
   ) {}
 
   @Get()
@@ -71,6 +74,14 @@ export class DiscoverPublicController {
   @Get('featured')
   featured(@Query() q: DiscoverFeaturedDto) {
     return this.adverts.featured(q.lat, q.lng, q.exclude);
+  }
+
+  // Counted in Redis only; nothing about the visitor is stored.
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Post('seen')
+  async seen(@Body() dto: DiscoverSeenDto): Promise<void> {
+    await this.insights.seen(dto);
   }
 
   @Get('sitemap')

@@ -12,6 +12,8 @@ import { DiscoverListing } from './entity/discover-listing.entity';
 import { DiscoverSettings } from './entity/discover-settings.entity';
 import { PlannedVisit } from './entity/planned-visit.entity';
 import { DiscoverEvent } from './entity/discover-event.entity';
+import { DiscoverInsightsMonth } from './entity/discover-insights-month.entity';
+import { DiscoverInsightsService } from './service/discover-insights.service';
 import { DiscoverModerationLog } from './entity/discover-moderation-log.entity';
 import { DiscoverModerationService } from './service/discover-moderation.service';
 import { DiscoverModerationController } from './controller/discover-moderation.controller';
@@ -39,6 +41,7 @@ import { DiscoverPublicService } from './service/discover-public.service';
       DiscoverListing,
       DiscoverEvent,
       DiscoverModerationLog,
+      DiscoverInsightsMonth,
     ]),
     TenantTypeOrmModule.forFeature([
       DiscoverSettings,
@@ -67,9 +70,15 @@ import { DiscoverPublicService } from './service/discover-public.service';
     DiscoverVisitService,
     EventDiscoverService,
     DiscoverModerationService,
+    DiscoverInsightsService,
     DiscoverProcessor,
     DiscoverSubscriber,
   ],
-  exports: [DiscoverQueueService, DiscoverVisitService, DiscoverPublicService],
+  exports: [
+    DiscoverQueueService,
+    DiscoverVisitService,
+    DiscoverPublicService,
+    AdvertsModule,
+  ],
 })
 export class DiscoverModule {}

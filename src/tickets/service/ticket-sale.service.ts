@@ -1,3 +1,4 @@
+import { AdvertPublicService } from '../../adverts/service/advert-public.service';
 import {
   BadRequestException,
   ConflictException,
@@ -99,6 +100,7 @@ export class TicketSaleService implements OnModuleInit {
     private readonly config: ConfigService,
     private readonly cls: ClsService<AppClsStore>,
     private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
+    private readonly adverts: AdvertPublicService,
   ) {}
 
   onModuleInit(): void {
@@ -161,6 +163,7 @@ export class TicketSaleService implements OnModuleInit {
     const church = await this.church(event.church.address);
     const orderId = randomUUID();
     const token = this.links.token(church.subdomain, orderId);
+    const advertId = await this.adverts.creditFor(church.id, dto.advertId);
 
     const created = await this.inChurch(church, async () => {
       const settings = await this.settingsRepo.findOneBy({ eventId });
@@ -191,6 +194,7 @@ export class TicketSaleService implements OnModuleInit {
             email: dto.email.trim().toLowerCase(),
             phone: dto.phone.trim(),
             keepInTouch: !!dto.keepInTouch,
+            advertId,
             status: paid ? TicketOrderStatus.PENDING : TicketOrderStatus.FREE,
             amountMinor: String(
               wanted.reduce(

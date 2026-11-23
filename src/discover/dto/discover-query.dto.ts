@@ -9,6 +9,9 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  IsArray,
+  ArrayMaxSize,
+  Matches,
   Max,
   MaxLength,
   Min,
@@ -120,4 +123,32 @@ export class DiscoverFeaturedDto {
   @IsOptional()
   @IsUUID()
   exclude?: string;
+}
+
+// A page view from the web: a listing or an event, adverts shown on it, and the one tapped.
+export class DiscoverSeenDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  listing?: string;
+
+  @IsOptional()
+  @IsUUID()
+  event?: string;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(12)
+  @IsUUID('4', { each: true })
+  shown?: string[];
+
+  @IsOptional()
+  @IsUUID()
+  tapped?: string;
+}
+
+export class DiscoverInsightsQueryDto {
+  @IsOptional()
+  @Matches(/^\d{4}-(0[1-9]|1[0-2])$/)
+  month?: string;
 }

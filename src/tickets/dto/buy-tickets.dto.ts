@@ -46,6 +46,11 @@ export class BuyTicketsDto {
   @IsBoolean()
   keepInTouch?: boolean;
 
+  // The advert tapped last on Discover, if the web still remembers it; checked on the server.
+  @IsOptional()
+  @IsUUID()
+  advertId?: string;
+
   // Honeypot: real people never fill this in.
   @IsOptional()
   @IsString()

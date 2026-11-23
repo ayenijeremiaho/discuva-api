@@ -281,6 +281,40 @@ export class CacheService implements OnModuleInit, OnApplicationShutdown {
     );
   }
 
+  // Several counters in one round trip, recording the hash in an index set so a job can collect it later.
+  async countGlobal(
+    rawKey: string,
+    fields: Record<string, number>,
+    ttlSeconds: number,
+    index?: { key: string; member: string },
+  ): Promise<void> {
+    const entries = Object.entries(fields).filter(([, by]) => by > 0);
+    if (!entries.length) return;
+    await this.redis.eval(
+      `for i = 1, #ARGV - 3, 2 do redis.call('HINCRBY', KEYS[1], ARGV[i], ARGV[i + 1]) end
+       redis.call('EXPIRE', KEYS[1], ARGV[#ARGV - 2])
+       if ARGV[#ARGV - 1] ~= '' then
+         redis.call('SADD', KEYS[2], ARGV[#ARGV])
+         redis.call('EXPIRE', KEYS[2], ARGV[#ARGV - 2])
+       end`,
+      2,
+      this.globalKey(rawKey),
+      this.globalKey(index?.key ?? rawKey),
+      ...entries.flat(),
+      ttlSeconds,
+      index ? '1' : '',
+      index?.member ?? '',
+    );
+  }
+
+  async hashGetAllGlobal(rawKey: string): Promise<Record<string, string>> {
+    return this.redis.hgetall(this.globalKey(rawKey));
+  }
+
+  async membersGlobal(rawKey: string): Promise<string[]> {
+    return this.redis.smembers(this.globalKey(rawKey));
+  }
+
   async hashGetAll(rawKey: string): Promise<Record<string, string>> {
     return this.redis.hgetall(this.scopedKey(rawKey));
   }
