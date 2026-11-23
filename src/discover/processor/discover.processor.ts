@@ -16,8 +16,12 @@ export class DiscoverProcessor {
 
   @Process()
   async handle(job: Job<DiscoverJob>): Promise<void> {
-    if (job.data.kind === 'listing')
-      await this.listings.rebuild(job.data.tenantId);
+    const { kind, tenantId, visitId, token } = job.data;
+    if (kind === 'listing') await this.listings.rebuild(tenantId);
+    else if (kind === 'visit-remind' && visitId)
+      await this.visits.remind(tenantId, visitId, token ?? null);
+    else if (kind === 'visit-after' && visitId)
+      await this.visits.afterVisit(tenantId, visitId);
   }
 
   @OnQueueFailed()
