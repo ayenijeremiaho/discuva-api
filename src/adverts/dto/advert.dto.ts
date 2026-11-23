@@ -8,7 +8,6 @@ import {
   IsInt,
   IsOptional,
   IsString,
-  IsUrl,
   IsUUID,
   Length,
   Matches,
@@ -57,8 +56,9 @@ export class SubmitAdvertDto extends AdvertQuoteDto {
   @Length(3, HEADLINE_MAX)
   declare headline: string;
 
+  // Only images this API uploaded, so a reviewer's browser never loads an outside site.
   @IsOptional()
-  @IsUrl({ protocols: ['https'], require_protocol: true })
+  @Matches(/^https:\/\/res\.cloudinary\.com\//)
   @MaxLength(500)
   imageUrl?: string;
 
@@ -76,8 +76,9 @@ export class ResubmitAdvertDto {
   @Length(3, HEADLINE_MAX)
   headline: string;
 
+  // Only images this API uploaded, so a reviewer's browser never loads an outside site.
   @IsOptional()
-  @IsUrl({ protocols: ['https'], require_protocol: true })
+  @Matches(/^https:\/\/res\.cloudinary\.com\//)
   @MaxLength(500)
   imageUrl?: string;
 }

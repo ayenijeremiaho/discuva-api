@@ -352,7 +352,8 @@ export class DiscoverInsightsService {
     const owner: Owner = tenant
       ? { id: tenant.id, tz: tenant.timezone || 'UTC' }
       : null;
-    this.cache.setGlobal(cacheKey, owner ?? 0, OWNER_TTL_SECONDS);
+    // Unknown addresses expire sooner, so made-up ones can't pile up in Redis.
+    this.cache.setGlobal(cacheKey, owner ?? 0, owner ? OWNER_TTL_SECONDS : 600);
     return owner;
   }
 }

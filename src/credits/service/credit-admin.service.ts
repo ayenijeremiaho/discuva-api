@@ -166,22 +166,42 @@ export class CreditAdminService {
       select: { id: true },
     });
     if (!tenant) throw new NotFoundException('Church not found.');
-    const adjustment = await this.adjustmentRepo.save(
-      this.adjustmentRepo.create({
-        tenantId,
-        amount,
-        reason: reason.trim(),
-        requestedBy: actorId,
-      }),
-    );
     const above = await this.settings.getNumber(
       PlatformSettingKey.CREDIT_ADJUST_APPROVAL_ABOVE,
+    );
+    // The limit covers everything one person changed without a second approval in the last day,
+    // so many small adjustments can't add up to an unapproved large one.
+    const { adjustment, needsApproval } = await this.dataSource.transaction(
+      async (manager) => {
+        await manager.query(
+          `SELECT pg_advisory_xact_lock(hashtext('credit-adjust:' || $1))`,
+          [actorId],
+        );
+        const [{ done }]: { done: number }[] = await manager.query(
+          `SELECT COALESCE(sum(abs(amount)), 0)::int AS done FROM credit_adjustments
+            WHERE requested_by = $1 AND created_at > now() - interval '1 day'
+              AND status <> 'declined' AND (decided_by IS NULL OR decided_by = requested_by)`,
+          [actorId],
+        );
+        const saved = await manager.save(
+          manager.create(CreditAdjustment, {
+            tenantId,
+            amount,
+            reason: reason.trim(),
+            requestedBy: actorId,
+          }),
+        );
+        return {
+          adjustment: saved,
+          needsApproval: done + Math.abs(amount) > above,
+        };
+      },
     );
     await this.log(
       actorId,
       `requested credit adjustment ${amount} for ${tenantId}`,
     );
-    if (Math.abs(amount) > above) return adjustment;
+    if (needsApproval) return adjustment;
     return this.apply(adjustment, actorId);
   }
 

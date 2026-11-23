@@ -4,6 +4,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
@@ -386,10 +387,13 @@ export class CheckoutService {
         .get(pending.provider)
         .verifyCharge(reference)
         .catch((err: Error) => {
+          // The provider couldn't be reached: fail the webhook so the provider sends it again.
           this.logger.error(
-            `Credit pack ${reference} not verified: ${err.message}`,
+            `Credit pack ${reference} not verified yet: ${err.message}`,
           );
-          return null;
+          throw new ServiceUnavailableException(
+            'Payment check unavailable; retry later.',
+          );
         });
       if (
         !verified?.paid ||

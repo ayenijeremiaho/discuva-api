@@ -8,6 +8,7 @@ describe('CreditAdminService', () => {
   let security: any;
   let manager: any;
   let credits: any;
+  let doneToday: number;
 
   beforeEach(() => {
     adjustments = {
@@ -22,7 +23,19 @@ describe('CreditAdminService', () => {
       count: jest.fn().mockResolvedValue(0),
     };
     security = { insert: jest.fn() };
-    manager = { query: jest.fn(), update: jest.fn() };
+    doneToday = 0;
+    manager = {
+      query: jest.fn(async (sql: string) =>
+        sql.includes('sum(abs(amount))') ? [{ done: doneToday }] : [],
+      ),
+      update: jest.fn(),
+      create: jest.fn((_e, v) => v),
+      save: jest.fn(async (v) => ({
+        id: 'adj1',
+        status: AdjustmentStatus.PENDING,
+        ...v,
+      })),
+    };
     credits = {
       balance: jest.fn().mockResolvedValue({ total: 50, paid: 50, promo: 0 }),
     };
@@ -66,7 +79,27 @@ describe('CreditAdminService', () => {
       'Correcting a duplicate pack',
     );
     expect(res.status).toBe(AdjustmentStatus.PENDING);
-    expect(manager.query).not.toHaveBeenCalled();
+    expect(manager.query).not.toHaveBeenCalledWith(
+      expect.stringContaining('INSERT INTO credit_ledger'),
+      expect.anything(),
+    );
+  });
+
+  it("holds a small adjustment once one person's unapproved changes today pass the limit", async () => {
+    doneToday = 90;
+    const res = await svc.requestAdjustment(
+      'staff1',
+      't1',
+      20,
+      'Another small goodwill top-up',
+    );
+    expect(res.status).toBe(AdjustmentStatus.PENDING);
+    expect(manager.query).toHaveBeenCalledWith(
+      expect.stringContaining(
+        "pg_advisory_xact_lock(hashtext('credit-adjust:' || $1))",
+      ),
+      ['staff1'],
+    );
   });
 
   it('never lets someone approve their own adjustment', async () => {

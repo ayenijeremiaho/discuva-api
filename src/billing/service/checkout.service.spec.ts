@@ -464,6 +464,22 @@ describe('CheckoutService', () => {
       expect(mockManager.findOne).not.toHaveBeenCalled();
     });
 
+    it('fails the webhook when the provider cannot be reached, so it is sent again', async () => {
+      mockProvider.verifyAndParseWebhook.mockReturnValue({
+        type: 'charge.succeeded',
+        providerReference: 'topup_1',
+        raw: {},
+      });
+      mockCheckoutRepo.findOne.mockResolvedValueOnce(pack);
+      mockProvider.verifyCharge.mockRejectedValueOnce(new Error('timeout'));
+      mockManager.findOne.mockClear();
+
+      await expect(
+        service.handleWebhookEvent('paystack', Buffer.from('{}'), 'sig'),
+      ).rejects.toThrow('retry later');
+      expect(mockManager.findOne).not.toHaveBeenCalled();
+    });
+
     it('is a safe no-op when the session reference is unknown (already processed or forged)', async () => {
       mockProvider.verifyAndParseWebhook.mockReturnValue({
         type: 'charge.succeeded',
