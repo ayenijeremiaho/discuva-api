@@ -377,6 +377,33 @@ export class CheckoutService {
   private async applyChargeSucceeded(reference?: string): Promise<void> {
     if (!reference) return;
 
+    // Credits are money's worth: confirm with the provider itself, never on the webhook alone.
+    const pending = await this.checkoutRepo.findOne({
+      where: { id: reference, status: BillingCheckoutStatus.PENDING },
+    });
+    if (pending?.type === BillingCheckoutType.CREDIT_PACK) {
+      const verified = await this.paymentProviderRegistry
+        .get(pending.provider)
+        .verifyCharge(reference)
+        .catch((err: Error) => {
+          this.logger.error(
+            `Credit pack ${reference} not verified: ${err.message}`,
+          );
+          return null;
+        });
+      if (
+        !verified?.paid ||
+        verified.amountCents !== pending.amountCents ||
+        (verified.currency &&
+          verified.currency.toUpperCase() !== pending.currency.toUpperCase())
+      ) {
+        this.logger.error(
+          `Credit pack ${reference} held: provider says ${JSON.stringify(verified)}, expected ${pending.amountCents} ${pending.currency}.`,
+        );
+        return;
+      }
+    }
+
     let affectedTenantId: string | undefined;
 
     await this.dataSource.transaction(async (manager) => {
@@ -393,6 +420,16 @@ export class CheckoutService {
       session.completedAt = new Date();
       await manager.save(session);
       affectedTenantId = session.tenantId;
+
+      if (session.type === BillingCheckoutType.CREDIT_PACK && session.credits) {
+        // The (source, reason, kind) constraint makes a repeated webhook a no-op.
+        await manager.query(
+          `INSERT INTO credit_ledger (tenant_id, kind, amount, reason, source_type, source_id)
+           VALUES ($1, 'paid', $2, 'pack_purchase', 'billing_session', $3)
+           ON CONFLICT ON CONSTRAINT uq_credit_ledger_source DO NOTHING`,
+          [session.tenantId, session.credits, session.id],
+        );
+      }
 
       if (session.type === BillingCheckoutType.SUBSCRIPTION) {
         let subscription = await manager.findOne(Subscription, {

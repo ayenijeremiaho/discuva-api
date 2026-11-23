@@ -3,6 +3,7 @@ import { BaseEntity } from '../../utility/entity/base.entity';
 
 export enum BillingCheckoutType {
   SUBSCRIPTION = 'subscription',
+  CREDIT_PACK = 'credit_pack',
 }
 
 export enum BillingCheckoutStatus {
@@ -38,6 +39,13 @@ export class BillingCheckoutSession extends BaseEntity {
   // Set for type = SUBSCRIPTION only.
   @Column({ nullable: true })
   planId: string | null;
+
+  // Set for type = CREDIT_PACK only: the pack and the credits it gives, fixed when the checkout starts.
+  @Column({ type: 'uuid', nullable: true })
+  creditPackId: string | null;
+
+  @Column({ type: 'int', nullable: true })
+  credits: number | null;
 
   @Column()
   amountCents: number;

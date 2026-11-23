@@ -37,6 +37,7 @@ const mockCheckoutRepo = {
   save: jest.fn(),
   update: jest.fn(),
   findOneBy: jest.fn(),
+  findOne: jest.fn().mockResolvedValue(null),
   find: jest.fn(),
 };
 const mockManager = {
@@ -67,6 +68,7 @@ const mockProvider = {
   cancelSubscription: jest.fn().mockResolvedValue(undefined),
   refund: jest.fn().mockResolvedValue(undefined),
   verifyAndParseWebhook: jest.fn(),
+  verifyCharge: jest.fn(),
 };
 const mockRegistry = {
   get: jest.fn().mockReturnValue(mockProvider),
@@ -406,6 +408,62 @@ describe('CheckoutService', () => {
   });
 
   describe('handleWebhookEvent', () => {
+    const pack = {
+      id: 'topup_1',
+      tenantId: 'tenant-1',
+      type: 'credit_pack',
+      credits: 150,
+      amountCents: 1500000,
+      currency: 'NGN',
+      provider: 'paystack',
+      status: 'pending',
+    };
+
+    it('adds bought credits only after the provider itself confirms the payment', async () => {
+      mockProvider.verifyAndParseWebhook.mockReturnValue({
+        type: 'charge.succeeded',
+        providerReference: 'topup_1',
+        raw: {},
+      });
+      mockCheckoutRepo.findOne.mockResolvedValueOnce(pack);
+      mockProvider.verifyCharge.mockResolvedValueOnce({
+        paid: true,
+        amountCents: 1500000,
+        currency: 'NGN',
+      });
+      mockManager.findOne.mockResolvedValueOnce({ ...pack });
+      (mockManager as any).query = jest.fn();
+
+      await service.handleWebhookEvent('paystack', Buffer.from('{}'), 'sig');
+
+      expect(mockProvider.verifyCharge).toHaveBeenCalledWith('topup_1');
+      expect((mockManager as any).query).toHaveBeenCalledWith(
+        expect.stringContaining(
+          'ON CONFLICT ON CONSTRAINT uq_credit_ledger_source DO NOTHING',
+        ),
+        ['tenant-1', 150, 'topup_1'],
+      );
+    });
+
+    it('holds the credits when the provider reports a different amount', async () => {
+      mockProvider.verifyAndParseWebhook.mockReturnValue({
+        type: 'charge.succeeded',
+        providerReference: 'topup_1',
+        raw: {},
+      });
+      mockCheckoutRepo.findOne.mockResolvedValueOnce(pack);
+      mockProvider.verifyCharge.mockResolvedValueOnce({
+        paid: true,
+        amountCents: 100,
+        currency: 'NGN',
+      });
+      mockManager.findOne.mockClear();
+
+      await service.handleWebhookEvent('paystack', Buffer.from('{}'), 'sig');
+
+      expect(mockManager.findOne).not.toHaveBeenCalled();
+    });
+
     it('is a safe no-op when the session reference is unknown (already processed or forged)', async () => {
       mockProvider.verifyAndParseWebhook.mockReturnValue({
         type: 'charge.succeeded',

@@ -4497,6 +4497,215 @@
       ]
     },
     {
+      "name": "Platform Admin - Credits",
+      "item": [
+        {
+          "name": "Credits summary",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/platform/credits/summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "credits",
+                "summary"
+              ]
+            },
+            "description": "billing:read. Money received for packs vs credits issued; mismatch flags a difference."
+          }
+        },
+        {
+          "name": "Credit packs",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/platform/credits/packs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "credits",
+                "packs"
+              ]
+            },
+            "description": "billing:read."
+          }
+        },
+        {
+          "name": "Add credit pack",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/credits/packs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "credits",
+                "packs"
+              ]
+            },
+            "description": "billing:write.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"credits\": 150,\n  \"priceMinor\": 1500000,\n  \"note\": \"Most chosen\",\n  \"position\": 1\n}"
+            }
+          }
+        },
+        {
+          "name": "Edit credit pack",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/credits/packs/{{creditPackId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "credits",
+                "packs",
+                "{{creditPackId}}"
+              ]
+            },
+            "description": "billing:write. Never changes credits already bought.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isActive\": false\n}"
+            }
+          }
+        },
+        {
+          "name": "Church credits",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/platform/credits/tenants/{{platformTenantId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "credits",
+                "tenants",
+                "{{platformTenantId}}"
+              ]
+            },
+            "description": "billing:read. Balance, last 30 entries, adjustments."
+          }
+        },
+        {
+          "name": "Pending adjustments",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/platform/credits/adjustments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "credits",
+                "adjustments"
+              ]
+            },
+            "description": "credits:adjust."
+          }
+        },
+        {
+          "name": "Adjust credits",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/credits/adjustments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "credits",
+                "adjustments"
+              ]
+            },
+            "description": "credits:adjust. Above the approval setting it waits for a second staff member.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tenantId\": \"{{platformTenantId}}\",\n  \"amount\": 20,\n  \"reason\": \"Goodwill after an outage\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Approve adjustment",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/platform/credits/adjustments/{{adjustmentId}}/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "credits",
+                "adjustments",
+                "{{adjustmentId}}",
+                "approve"
+              ]
+            },
+            "description": "credits:adjust. Not by the person who asked."
+          }
+        },
+        {
+          "name": "Decline adjustment",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/platform/credits/adjustments/{{adjustmentId}}/decline",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "credits",
+                "adjustments",
+                "{{adjustmentId}}",
+                "decline"
+              ]
+            },
+            "description": "credits:adjust."
+          }
+        }
+      ]
+    },
+    {
       "name": "Platform Admin - Connections",
       "item": [
         {
@@ -30870,6 +31079,61 @@
             "body": {
               "mode": "raw",
               "raw": "{}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Discuva Credits (Admin)",
+      "item": [
+        {
+          "name": "Credits page",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/credits?page=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "credits"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                }
+              ]
+            },
+            "description": "billing:read. Balance (paid + welcome), packs on sale and history."
+          }
+        },
+        {
+          "name": "Buy a credit pack",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/credits/checkout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "credits",
+                "checkout"
+              ]
+            },
+            "description": "billing:write. Verified churches only. Credits arrive after the webhook and a direct check with the provider.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"packId\": \"{{creditPackId}}\",\n  \"successUrl\": \"https://grace.discuva.org/credits?paid=1\",\n  \"cancelUrl\": \"https://grace.discuva.org/credits\"\n}"
             }
           }
         }

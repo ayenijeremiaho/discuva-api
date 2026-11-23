@@ -54,6 +54,12 @@ export interface NormalizedPaymentEvent {
   raw: unknown;
 }
 
+export interface VerifiedCharge {
+  paid: boolean;
+  amountCents: number | null;
+  currency: string | null;
+}
+
 export interface IPaymentProvider {
   readonly providerName: string;
 
@@ -90,6 +96,8 @@ export interface IPaymentProvider {
     cancelUrl: string;
   }): Promise<CheckoutSession>;
 
+  // Asks the provider directly whether a charge went through, so money is never trusted from a webhook alone.
+  verifyCharge(providerReference: string): Promise<VerifiedCharge>;
   cancelSubscription(providerSubscriptionId: string): Promise<void>;
 
   // `providerReference` is the same checkout reference used throughout this

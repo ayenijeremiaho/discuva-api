@@ -206,6 +206,20 @@ export const KNOWN_PLATFORM_SETTINGS: Record<
     min: 0,
     max: 2,
   },
+  [PlatformSettingKey.WELCOME_CREDITS]: {
+    label: 'Welcome Credits',
+    unit: 'credits, given once to each verified church or group for its first advert (0 = none)',
+    defaultValue: 10,
+    min: 0,
+    max: 1000,
+  },
+  [PlatformSettingKey.CREDIT_ADJUST_APPROVAL_ABOVE]: {
+    label: 'Credit Adjustment Second Approval',
+    unit: 'credits; a staff adjustment bigger than this waits for a second staff member',
+    defaultValue: 100,
+    min: 0,
+    max: 100000,
+  },
   [PlatformSettingKey.DISCOVER_MODE]: {
     label: 'Discover',
     unit: '0 = off, 1 = test churches only (DISCUVA_ACCOUNT_TEST_TENANTS), 2 = every verified church and group. Independent of One Discuva Sign-in',

@@ -14,6 +14,7 @@ import {
   IPaymentProvider,
   NormalizedPaymentEvent,
   PaymentCustomer,
+  VerifiedCharge,
 } from '../interface/payment-provider.interface';
 
 // Flutterwave's Standard Payment endpoint takes `amount` in the currency's
@@ -165,6 +166,19 @@ export class FlutterwavePaymentProvider implements IPaymentProvider {
   // regardless), so resolving cleanly here is equivalent in practice to
   // every other provider's failure path, without pretending there's
   // something real to call.
+  async verifyCharge(providerReference: string): Promise<VerifiedCharge> {
+    const data = await this.request(
+      'GET',
+      `/transactions/verify_by_reference?tx_ref=${encodeURIComponent(providerReference)}`,
+    );
+    return {
+      paid: data?.status === 'successful',
+      amountCents:
+        typeof data?.amount === 'number' ? Math.round(data.amount * 100) : null,
+      currency: data?.currency ?? null,
+    };
+  }
+
   async cancelSubscription(_providerSubscriptionId: string): Promise<void> {
     this.logger.debug(
       'FlutterwavePaymentProvider.cancelSubscription is a no-op — no real recurring subscription is ever created (see class-level comment).',

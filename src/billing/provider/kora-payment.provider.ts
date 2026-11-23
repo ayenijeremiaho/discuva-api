@@ -11,6 +11,7 @@ import { Plan } from '../entity/plan.entity';
 import {
   CheckoutSession,
   IPaymentProvider,
+  VerifiedCharge,
   KORA_PROVIDER_NAME,
   NormalizedPaymentEvent,
   PaymentCustomer,
@@ -155,6 +156,19 @@ export class KoraPaymentProvider implements IPaymentProvider {
   // locally regardless), so resolving cleanly here is equivalent in
   // practice to every other provider's failure path, without pretending
   // there's something real to call.
+  async verifyCharge(providerReference: string): Promise<VerifiedCharge> {
+    const data = await this.request(
+      'GET',
+      `/charges/${encodeURIComponent(providerReference)}`,
+    );
+    return {
+      paid: data?.status === 'success',
+      amountCents:
+        data?.amount != null ? Math.round(Number(data.amount) * 100) : null,
+      currency: data?.currency ?? null,
+    };
+  }
+
   async cancelSubscription(_providerSubscriptionId: string): Promise<void> {
     this.logger.debug(
       'KoraPaymentProvider.cancelSubscription is a no-op — Korapay has no server-side subscription object to cancel.',

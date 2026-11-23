@@ -12,6 +12,7 @@ import { BillingInterval } from '../enum/billing-interval.enum';
 import {
   CheckoutSession,
   IPaymentProvider,
+  VerifiedCharge,
   NormalizedPaymentEvent,
   PAYSTACK_PROVIDER_NAME,
   PaymentCustomer,
@@ -178,6 +179,18 @@ export class PaystackPaymentProvider implements IPaymentProvider {
     return {
       checkoutUrl: data.authorization_url,
       providerSessionId: reference,
+    };
+  }
+
+  async verifyCharge(providerReference: string): Promise<VerifiedCharge> {
+    const data = await this.request(
+      'GET',
+      `/transaction/verify/${encodeURIComponent(providerReference)}`,
+    );
+    return {
+      paid: data?.status === 'success',
+      amountCents: typeof data?.amount === 'number' ? data.amount : null,
+      currency: data?.currency ?? null,
     };
   }
 

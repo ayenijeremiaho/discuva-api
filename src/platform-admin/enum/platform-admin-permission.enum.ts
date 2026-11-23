@@ -52,6 +52,7 @@ export enum PlatformAdminPermission {
   // every church on the platform at once (same "independently grantable,
   // bigger blast radius than it looks" reasoning as TENANTS_IMPERSONATE).
   BROADCAST_WRITE = 'broadcast:write',
+  CREDITS_ADJUST = 'credits:adjust',
 }
 
 export const PLATFORM_ADMIN_PERMISSION_LABELS: Record<
@@ -78,6 +79,7 @@ export const PLATFORM_ADMIN_PERMISSION_LABELS: Record<
   [PlatformAdminPermission.PLATFORM_ADMINS_READ]: 'View Platform Admins',
   [PlatformAdminPermission.PLATFORM_ADMINS_WRITE]: 'Manage Platform Admins',
   [PlatformAdminPermission.BROADCAST_WRITE]: 'Send Tenant Broadcasts',
+  [PlatformAdminPermission.CREDITS_ADJUST]: 'Adjust Church Credits',
 };
 
 export interface PlatformAdminPermissionGroup {
@@ -140,4 +142,5 @@ export const PlatformAdminPermissionGroups: PlatformAdminPermissionGroup[] = [
     PlatformAdminPermission.PLATFORM_ADMINS_WRITE,
   ]),
   buildGroup('Broadcasts', [PlatformAdminPermission.BROADCAST_WRITE]),
+  buildGroup('Credits', [PlatformAdminPermission.CREDITS_ADJUST]),
 ];

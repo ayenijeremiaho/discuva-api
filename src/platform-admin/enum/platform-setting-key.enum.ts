@@ -47,6 +47,8 @@ export enum PlatformSettingKey {
   DISCUVA_PROFILE_MODE = 'discuva_profile_mode',
   CHURCH_NETWORK_MODE = 'church_network_mode',
   DISCOVER_MODE = 'discover_mode',
+  WELCOME_CREDITS = 'welcome_credits',
+  CREDIT_ADJUST_APPROVAL_ABOVE = 'credit_adjust_approval_above',
   NETWORK_MAX_LEVELS = 'network_max_levels',
   NETWORK_ROLLUP_WAIT_MINUTES = 'network_rollup_wait_minutes',
   PHOTO_REPORT_REMOVALS = 'photo_report_removals',
