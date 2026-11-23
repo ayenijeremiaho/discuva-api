@@ -85,6 +85,31 @@ describe('AdvertReviewService', () => {
 
   afterEach(() => jest.restoreAllMocks());
 
+  it('lists live adverts (approved, not ended) soonest first, without a review deadline', async () => {
+    const qb: any = {
+      innerJoin: jest.fn(() => qb),
+      addSelect: jest.fn(() => qb),
+      take: jest.fn(() => qb),
+      where: jest.fn(() => qb),
+      andWhere: jest.fn(() => qb),
+      orderBy: jest.fn(() => qb),
+      getRawAndEntities: jest.fn().mockResolvedValue({
+        entities: [advert({ status: AdvertStatus.APPROVED })],
+        raw: [{ church: 'Grace Chapel' }],
+      }),
+    };
+    repos.advert.createQueryBuilder = jest.fn(() => qb);
+    const [row] = await svc.reviewQueue('live');
+    expect(qb.where).toHaveBeenCalledWith('a.status = :s', {
+      s: AdvertStatus.APPROVED,
+    });
+    expect(qb.andWhere).toHaveBeenCalledWith('a.lastDay >= CURRENT_DATE');
+    expect(qb.orderBy).toHaveBeenCalledWith('a.firstDay', 'ASC');
+    expect(row).toEqual(
+      expect.objectContaining({ church: 'Grace Chapel', dueAt: null }),
+    );
+  });
+
   it('approves, logs the reviewer and emails the church', async () => {
     await svc.approve('ad1', 'staff1');
     expect(repos.advert.update).toHaveBeenCalledWith(

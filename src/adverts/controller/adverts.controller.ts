@@ -8,6 +8,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { AdminGuard } from '../../admin/guard/admin.guard';
@@ -93,8 +94,8 @@ export class ConsoleAdvertsController {
 
   @RequiresPlatformPermission(PlatformAdminPermission.ADS_REVIEW)
   @Get('review')
-  queue() {
-    return this.review.reviewQueue();
+  queue(@Query('view') view?: string) {
+    return this.review.reviewQueue(view === 'live' ? 'live' : 'waiting');
   }
 
   @RequiresPlatformPermission(PlatformAdminPermission.ADS_REVIEW)

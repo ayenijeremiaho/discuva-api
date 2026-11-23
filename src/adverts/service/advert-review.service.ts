@@ -56,21 +56,32 @@ export class AdvertReviewService {
   ) {}
 
   // Oldest first, with how long is left on the review promise.
-  async reviewQueue() {
+  // Waiting for review (oldest first), or live: approved and not yet ended, so staff can stop one.
+  async reviewQueue(view: 'waiting' | 'live' = 'waiting') {
     const { reviewHours } = await this.adverts.rules();
-    const rows = await this.advertRepo
+    const qb = this.advertRepo
       .createQueryBuilder('a')
       .innerJoin(Tenant, 't', 't.id = a.tenant_id')
       .addSelect('t.name', 'church')
-      .where('a.status = :s', { s: AdvertStatus.SUBMITTED })
-      .orderBy('a.createdAt', 'ASC')
-      .take(100)
-      .getRawAndEntities();
+      .take(100);
+    if (view === 'live')
+      qb.where('a.status = :s', { s: AdvertStatus.APPROVED })
+        .andWhere('a.lastDay >= CURRENT_DATE')
+        .orderBy('a.firstDay', 'ASC');
+    else
+      qb.where('a.status = :s', { s: AdvertStatus.SUBMITTED }).orderBy(
+        'a.createdAt',
+        'ASC',
+      );
+    const rows = await qb.getRawAndEntities();
     return rows.entities.map((a, i) => ({
       ...this.adverts.view(a),
       church: rows.raw[i]?.church as string,
       flags: a.flags,
-      dueAt: new Date(a.updatedAt.getTime() + reviewHours * 3_600_000),
+      dueAt:
+        view === 'live'
+          ? null
+          : new Date(a.updatedAt.getTime() + reviewHours * 3_600_000),
     }));
   }
 

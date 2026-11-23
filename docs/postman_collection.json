@@ -4714,7 +4714,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/platform/adverts/review",
+              "raw": "{{baseUrl}}/platform/adverts/review?view=waiting",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -4722,9 +4722,16 @@
                 "platform",
                 "adverts",
                 "review"
+              ],
+              "query": [
+                {
+                  "key": "view",
+                  "value": "waiting",
+                  "description": "waiting (default) or live: approved adverts not yet ended"
+                }
               ]
             },
-            "description": "ads:review. Oldest first."
+            "description": "ads:review. Waiting: oldest first. Live (?view=live): approved, not ended, soonest first."
           }
         },
         {
