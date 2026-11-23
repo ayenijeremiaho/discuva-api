@@ -32152,6 +32152,40 @@
               "raw": "{\n  \"latitude\": 6.6018,\n  \"longitude\": 3.3515,\n  \"accuracy\": 25\n}"
             }
           }
+        },
+        {
+          "name": "Discover featured adverts",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/discover/featured?lat=6.6&lng=3.35",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "discover",
+                "featured"
+              ],
+              "query": [
+                {
+                  "key": "lat",
+                  "value": "6.6"
+                },
+                {
+                  "key": "lng",
+                  "value": "3.35"
+                },
+                {
+                  "key": "exclude",
+                  "value": "",
+                  "description": "Event being viewed (optional)",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Public. Approved adverts showing today whose reach covers the point, grouped by place code. Cached 5 minutes."
+          }
         }
       ]
     },

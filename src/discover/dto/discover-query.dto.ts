@@ -8,6 +8,7 @@ import {
   IsLongitude,
   IsOptional,
   IsString,
+  IsUUID,
   Max,
   MaxLength,
   Min,
@@ -104,4 +105,19 @@ export class DiscoverEventsDto {
   @Min(1)
   @Max(50)
   page?: number;
+}
+
+export class DiscoverFeaturedDto {
+  @Type(() => Number)
+  @IsLatitude()
+  lat: number;
+
+  @Type(() => Number)
+  @IsLongitude()
+  lng: number;
+
+  // The event being viewed, so it isn't featured on its own page.
+  @IsOptional()
+  @IsUUID()
+  exclude?: string;
 }

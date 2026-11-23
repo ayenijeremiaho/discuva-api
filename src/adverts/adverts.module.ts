@@ -14,6 +14,7 @@ import { AdvertDay } from './entity/advert-day.entity';
 import { ADVERTS_QUEUE } from './adverts.constants';
 import { AdvertService } from './service/advert.service';
 import { AdvertReviewService } from './service/advert-review.service';
+import { AdvertPublicService } from './service/advert-public.service';
 import { AdvertsProcessor } from './processor/adverts.processor';
 import {
   AdvertsController,
@@ -41,7 +42,12 @@ import {
     ConsoleAdvertsController,
     ConsoleAdSettingsController,
   ],
-  providers: [AdvertService, AdvertReviewService, AdvertsProcessor],
-  exports: [AdvertService],
+  providers: [
+    AdvertService,
+    AdvertReviewService,
+    AdvertPublicService,
+    AdvertsProcessor,
+  ],
+  exports: [AdvertService, AdvertPublicService],
 })
 export class AdvertsModule {}

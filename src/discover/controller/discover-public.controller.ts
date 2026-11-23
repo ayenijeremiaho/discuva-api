@@ -14,12 +14,14 @@ import { Throttle } from '@nestjs/throttler';
 import { Public } from '../../auth/decorator/public.decorator';
 import {
   DiscoverEventsDto,
+  DiscoverFeaturedDto,
   DiscoverMapDto,
   DiscoverSearchDto,
 } from '../dto/discover-query.dto';
 import { DiscoverPublicService } from '../service/discover-public.service';
 import { DiscoverVisitService } from '../service/discover-visit.service';
 import { PlanVisitDto } from '../dto/plan-visit.dto';
+import { AdvertPublicService } from '../../adverts/service/advert-public.service';
 
 // Served to discuva-web with no sign-in; every answer is cached for five minutes.
 @Public()
@@ -29,6 +31,7 @@ export class DiscoverPublicController {
   constructor(
     private readonly discover: DiscoverPublicService,
     private readonly visits: DiscoverVisitService,
+    private readonly adverts: AdvertPublicService,
   ) {}
 
   @Get()
@@ -62,6 +65,12 @@ export class DiscoverPublicController {
   @Get('map')
   map(@Query() box: DiscoverMapDto) {
     return this.discover.map(box);
+  }
+
+  // Featured adverts running today near a point, by place; always labelled Featured by the web.
+  @Get('featured')
+  featured(@Query() q: DiscoverFeaturedDto) {
+    return this.adverts.featured(q.lat, q.lng, q.exclude);
   }
 
   @Get('sitemap')

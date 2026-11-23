@@ -1,6 +1,7 @@
 import { Global, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { BullModule } from '@nestjs/bull';
+import { AdvertsModule } from '../adverts/adverts.module';
 import { TenantTypeOrmModule } from '../tenant/utility/tenant-typeorm.module';
 import { Tenant } from '../tenant/entity/tenant.entity';
 import { Event } from '../event/entity/event.entity';
@@ -50,6 +51,7 @@ import { DiscoverPublicService } from './service/discover-public.service';
       EventMinister,
     ]),
     BullModule.registerQueue({ name: DISCOVER_QUEUE }),
+    AdvertsModule,
   ],
   controllers: [
     DiscoverSettingsController,

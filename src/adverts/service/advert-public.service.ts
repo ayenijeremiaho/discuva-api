@@ -1,0 +1,119 @@
+import { Injectable } from '@nestjs/common';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { DataSource } from 'typeorm';
+import { CacheService } from '../../utility/service/cache.service';
+import { AdvertStatus } from '../adverts.constants';
+
+const LIVE_KEY = 'discover:featured:live';
+const CACHE_SECONDS = 300;
+const KM_PER_DEG = 111.32;
+const PER_PLACE = 3;
+
+interface LiveRow {
+  advertId: string;
+  place: string;
+  headline: string;
+  imageUrl: string | null;
+  latitude: number;
+  longitude: number;
+  radiusKm: number;
+  eventId: string;
+  title: string;
+  startsAt: string;
+  timezone: string;
+  town: string | null;
+  venueName: string | null;
+  churchAddress: string;
+  churchName: string;
+}
+
+export interface FeaturedCard {
+  advertId: string;
+  eventId: string;
+  headline: string;
+  imageUrl: string | null;
+  title: string;
+  startsAt: string;
+  timezone: string;
+  town: string | null;
+  venueName: string | null;
+  church: { address: string; name: string };
+  latitude: number;
+  longitude: number;
+  distanceKm: number;
+}
+
+// Approved adverts showing today, by place, for the visitor's point. One cached read serves every visitor.
+@Injectable()
+export class AdvertPublicService {
+  constructor(
+    @InjectDataSource() private readonly dataSource: DataSource,
+    private readonly cache: CacheService,
+  ) {}
+
+  async featured(
+    lat?: number,
+    lng?: number,
+    excludeEventId?: string,
+  ): Promise<Record<string, FeaturedCard[]>> {
+    if (lat === undefined || lng === undefined) return {};
+    const live = await this.live();
+    const cos = Math.cos((lat * Math.PI) / 180);
+    const out: Record<string, FeaturedCard[]> = {};
+    for (const r of live) {
+      if (r.eventId === excludeEventId) continue;
+      const km =
+        KM_PER_DEG *
+        Math.sqrt((r.latitude - lat) ** 2 + ((r.longitude - lng) * cos) ** 2);
+      if (km > r.radiusKm) continue;
+      const list = (out[r.place] ??= []);
+      if (list.length >= PER_PLACE || list.some((c) => c.eventId === r.eventId))
+        continue;
+      list.push({
+        advertId: r.advertId,
+        eventId: r.eventId,
+        headline: r.headline,
+        imageUrl: r.imageUrl,
+        title: r.title,
+        startsAt: r.startsAt,
+        timezone: r.timezone,
+        town: r.town,
+        venueName: r.venueName,
+        church: { address: r.churchAddress, name: r.churchName },
+        latitude: r.latitude,
+        longitude: r.longitude,
+        distanceKm: Math.round(km * 10) / 10,
+      });
+    }
+    return out;
+  }
+
+  // "Today" is the church's own day; the ±1 day range keeps the (day, place_code) index in use.
+  private async live(): Promise<LiveRow[]> {
+    const hit = await this.cache.getGlobal<LiveRow[]>(LIVE_KEY);
+    if (hit !== undefined) return hit;
+    const rows: LiveRow[] = await this.dataSource.query(
+      `SELECT a.id AS "advertId", d.place_code AS place, a.headline, COALESCE(a.image_url, e.poster_url) AS "imageUrl",
+              a.latitude, a.longitude, a.radius_km AS "radiusKm", e.event_id AS "eventId", e.title,
+              e.starts_at AS "startsAt", COALESCE(t.timezone, 'UTC') AS timezone, e.town, e.venue_name AS "venueName",
+              l.address AS "churchAddress", l.name AS "churchName"
+         FROM advert_days d
+         JOIN adverts a ON a.id = d.advert_id AND a.status = $1 AND a.latitude IS NOT NULL
+         JOIN tenants t ON t.id = a.tenant_id AND t.is_active = true AND t.archived_at IS NULL AND t.closed_at IS NULL
+         JOIN discover_events e ON e.tenant_id = a.tenant_id AND e.event_id = a.event_id AND e.hidden_at IS NULL AND e.ends_at > now()
+         JOIN discover_listings l ON l.tenant_id = a.tenant_id AND l.hidden_at IS NULL
+        WHERE d.active
+          AND d.day BETWEEN current_date - 1 AND current_date + 1
+          AND d.day = (now() AT TIME ZONE COALESCE(t.timezone, 'UTC'))::date
+        ORDER BY md5(a.id::text || current_date::text)`,
+      [AdvertStatus.APPROVED],
+    );
+    const value = rows.map((r) => ({
+      ...r,
+      latitude: Number(r.latitude),
+      longitude: Number(r.longitude),
+    }));
+    this.cache.setGlobal(LIVE_KEY, value, CACHE_SECONDS);
+    return value;
+  }
+}
