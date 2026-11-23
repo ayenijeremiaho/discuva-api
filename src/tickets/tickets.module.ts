@@ -21,6 +21,8 @@ import { TicketCheckinService } from './service/ticket-checkin.service';
 import { TicketLinkService } from './service/ticket-link.service';
 import { TicketNoticeService } from './service/ticket-notice.service';
 import { TicketsSubscriber } from './tickets.subscriber';
+import { TicketIncomeService } from './service/ticket-income.service';
+import { TicketIncomeController } from './controller/ticket-income.controller';
 import {
   TicketDoorAdminController,
   TicketDoorsAdminController,
@@ -63,6 +65,7 @@ import {
     TicketDoorAdminController,
     TicketDoorsAdminController,
     TicketDoorMemberController,
+    TicketIncomeController,
   ],
   providers: [
     TicketSaleService,
@@ -71,6 +74,7 @@ import {
     TicketCheckinService,
     TicketLinkService,
     TicketNoticeService,
+    TicketIncomeService,
     TicketsSubscriber,
     TicketsProcessor,
   ],
