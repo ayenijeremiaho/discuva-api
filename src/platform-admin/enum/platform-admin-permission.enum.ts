@@ -53,6 +53,8 @@ export enum PlatformAdminPermission {
   // bigger blast radius than it looks" reasoning as TENANTS_IMPERSONATE).
   BROADCAST_WRITE = 'broadcast:write',
   CREDITS_ADJUST = 'credits:adjust',
+  ADS_REVIEW = 'ads:review',
+  ADS_MANAGE = 'ads:manage',
 }
 
 export const PLATFORM_ADMIN_PERMISSION_LABELS: Record<
@@ -80,6 +82,8 @@ export const PLATFORM_ADMIN_PERMISSION_LABELS: Record<
   [PlatformAdminPermission.PLATFORM_ADMINS_WRITE]: 'Manage Platform Admins',
   [PlatformAdminPermission.BROADCAST_WRITE]: 'Send Tenant Broadcasts',
   [PlatformAdminPermission.CREDITS_ADJUST]: 'Adjust Church Credits',
+  [PlatformAdminPermission.ADS_REVIEW]: 'Review Adverts',
+  [PlatformAdminPermission.ADS_MANAGE]: 'Manage Ad Places, Packages and Terms',
 };
 
 export interface PlatformAdminPermissionGroup {
@@ -143,4 +147,8 @@ export const PlatformAdminPermissionGroups: PlatformAdminPermissionGroup[] = [
   ]),
   buildGroup('Broadcasts', [PlatformAdminPermission.BROADCAST_WRITE]),
   buildGroup('Credits', [PlatformAdminPermission.CREDITS_ADJUST]),
+  buildGroup('Adverts', [
+    PlatformAdminPermission.ADS_REVIEW,
+    PlatformAdminPermission.ADS_MANAGE,
+  ]),
 ];

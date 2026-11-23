@@ -85,6 +85,7 @@ import { DiscoverModule } from './discover/discover.module';
 import { ConnectionHealthModule } from './connection-health/connection-health.module';
 import { TicketsModule } from './tickets/tickets.module';
 import { CreditsModule } from './credits/credits.module';
+import { AdvertsModule } from './adverts/adverts.module';
 import { NetworkOverseerModule } from './network-overseer/network-overseer.module';
 import { BranchModule } from './branch/branch.module';
 import { FormsModule } from './forms/forms.module';
@@ -270,6 +271,7 @@ import { MemberDirectoryModule } from './member-directory/member-directory.modul
     ConnectionHealthModule,
     TicketsModule,
     CreditsModule,
+    AdvertsModule,
     NetworkOverseerModule,
     FormsModule,
     PagesModule,

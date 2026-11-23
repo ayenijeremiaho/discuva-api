@@ -4706,6 +4706,299 @@
       ]
     },
     {
+      "name": "Platform Admin - Adverts",
+      "item": [
+        {
+          "name": "Review queue",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/platform/adverts/review",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "adverts",
+                "review"
+              ]
+            },
+            "description": "ads:review. Oldest first."
+          }
+        },
+        {
+          "name": "Advert detail",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/platform/adverts/{{advertId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "adverts",
+                "{{advertId}}"
+              ]
+            },
+            "description": "ads:review."
+          }
+        },
+        {
+          "name": "Approve",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/platform/adverts/{{advertId}}/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "adverts",
+                "{{advertId}}",
+                "approve"
+              ]
+            },
+            "description": "ads:review."
+          }
+        },
+        {
+          "name": "Needs changes",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/adverts/{{advertId}}/needs-changes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "adverts",
+                "{{advertId}}",
+                "needs-changes"
+              ]
+            },
+            "description": "ads:review. The church keeps its days.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"Please remove the promise words.\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Reject",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/adverts/{{advertId}}/reject",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "adverts",
+                "{{advertId}}",
+                "reject"
+              ]
+            },
+            "description": "ads:review. Every credit back.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"Promises wealth in return for seed.\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Stop",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/adverts/{{advertId}}/stop",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "adverts",
+                "{{advertId}}",
+                "stop"
+              ]
+            },
+            "description": "ads:review. Approved adverts; days from today on come back.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"The event was cancelled.\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Ad places",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/platform/ad-settings/places",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "ad-settings",
+                "places"
+              ]
+            },
+            "description": "ads:review."
+          }
+        },
+        {
+          "name": "Edit ad place",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/ad-settings/places/V1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "ad-settings",
+                "places",
+                "V1"
+              ]
+            },
+            "description": "ads:manage.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"creditsPerDay\": 20,\n  \"weekendPremiumPct\": 25\n}"
+            }
+          }
+        },
+        {
+          "name": "Ad packages",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/platform/ad-settings/packages",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "ad-settings",
+                "packages"
+              ]
+            },
+            "description": "ads:review."
+          }
+        },
+        {
+          "name": "Edit ad package",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/ad-settings/packages/standard",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "ad-settings",
+                "packages",
+                "standard"
+              ]
+            },
+            "description": "ads:manage.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"radiusKm\": 10\n}"
+            }
+          }
+        },
+        {
+          "name": "Terms versions",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/platform/ad-settings/terms",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "ad-settings",
+                "terms"
+              ]
+            },
+            "description": "ads:review."
+          }
+        },
+        {
+          "name": "Publish terms version",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/ad-settings/terms",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "ad-settings",
+                "terms"
+              ]
+            },
+            "description": "ads:manage. Advertisers accept it again on their next advert.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"url\": \"https://discuva.org/discover/terms\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "Platform Admin - Connections",
       "item": [
         {
@@ -31134,6 +31427,148 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"packId\": \"{{creditPackId}}\",\n  \"successUrl\": \"https://grace.discuva.org/credits?paid=1\",\n  \"cancelUrl\": \"https://grace.discuva.org/credits\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Adverts (Admin)",
+      "item": [
+        {
+          "name": "Promote an event",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/adverts/events/{{eventId}}/promote",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "adverts",
+                "events",
+                "{{eventId}}",
+                "promote"
+              ]
+            },
+            "description": "events:write. Event, packages with their quotes, places, balance, current terms and rules."
+          }
+        },
+        {
+          "name": "Quote",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/adverts/quote",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "adverts",
+                "quote"
+              ]
+            },
+            "description": "events:write. Server-side price; sold-out days are left out.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eventId\": \"{{eventId}}\",\n  \"packageKey\": \"standard\",\n  \"headline\": \"An evening of praise\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Submit advert",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/adverts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "adverts"
+              ]
+            },
+            "description": "billing:write. Spends credits at once; needs the current terms version.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eventId\": \"{{eventId}}\",\n  \"packageKey\": \"standard\",\n  \"headline\": \"An evening of praise\",\n  \"termsVersion\": 1,\n  \"acceptTerms\": true\n}"
+            }
+          }
+        },
+        {
+          "name": "My adverts",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/adverts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "adverts"
+              ]
+            },
+            "description": "events:read. Latest 50."
+          }
+        },
+        {
+          "name": "Cancel advert",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/adverts/{{advertId}}/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "adverts",
+                "{{advertId}}",
+                "cancel"
+              ]
+            },
+            "description": "billing:write. Every credit back if more than the cancel window before the first day."
+          }
+        },
+        {
+          "name": "Resubmit after changes",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/adverts/{{advertId}}/resubmit",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "adverts",
+                "{{advertId}}",
+                "resubmit"
+              ]
+            },
+            "description": "events:write. Only after Needs changes.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"headline\": \"An evening of praise and prayer\"\n}"
             }
           }
         }

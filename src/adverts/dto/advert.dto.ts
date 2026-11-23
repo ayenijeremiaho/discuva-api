@@ -1,0 +1,83 @@
+import { Type } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  Equals,
+  IsArray,
+  IsDateString,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUrl,
+  IsUUID,
+  Length,
+  Matches,
+  MaxLength,
+  Min,
+  ValidateNested,
+} from 'class-validator';
+import { HEADLINE_MAX } from '../adverts.constants';
+
+export class AdvertItemDto {
+  @IsString()
+  @Matches(/^[A-Z][0-9]$/)
+  place: string;
+
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(31)
+  @IsDateString({}, { each: true })
+  days: string[];
+}
+
+export class AdvertQuoteDto {
+  @IsUUID()
+  eventId: string;
+
+  // A package, or chosen places and days ("Customise").
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  packageKey?: string;
+
+  @IsOptional()
+  @ValidateNested({ each: true })
+  @Type(() => AdvertItemDto)
+  @ArrayMaxSize(7)
+  items?: AdvertItemDto[];
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(HEADLINE_MAX)
+  headline?: string;
+}
+
+export class SubmitAdvertDto extends AdvertQuoteDto {
+  @IsString()
+  @Length(3, HEADLINE_MAX)
+  declare headline: string;
+
+  @IsOptional()
+  @IsUrl({ protocols: ['https'], require_protocol: true })
+  @MaxLength(500)
+  imageUrl?: string;
+
+  // The Discover terms the advertiser ticked; must be the current version.
+  @IsInt()
+  @Min(1)
+  termsVersion: number;
+
+  @Equals(true)
+  acceptTerms: boolean;
+}
+
+export class ResubmitAdvertDto {
+  @IsString()
+  @Length(3, HEADLINE_MAX)
+  headline: string;
+
+  @IsOptional()
+  @IsUrl({ protocols: ['https'], require_protocol: true })
+  @MaxLength(500)
+  imageUrl?: string;
+}
