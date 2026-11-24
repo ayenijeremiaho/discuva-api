@@ -218,4 +218,38 @@ describe('CreditAdminService', () => {
     expect(res.status).toBe(AdjustmentStatus.PENDING);
     expect(credits.takeBack).not.toHaveBeenCalled();
   });
+
+  it('money check counts refunded packs as paid for and shows refunds apart, so a refund never looks like a mismatch', async () => {
+    const query = jest.fn(async (sql: string) =>
+      sql.includes('billing_checkout_sessions')
+        ? [{ minor: '500000', credits: '1000' }]
+        : [
+            { reason: 'pack_purchase', kind: 'paid', total: '1000' },
+            { reason: 'pack_refunded', kind: 'paid', total: '-150' },
+            { reason: 'advert_spend', kind: 'paid', total: '-350' },
+          ],
+    );
+    const s = new CreditAdminService(
+      {} as any,
+      {} as any,
+      adjustments,
+      {} as any,
+      security,
+      { query } as any,
+      credits,
+      {} as any,
+    );
+    const res = await s.summary();
+    expect(query.mock.calls[0][0]).toContain(
+      "status IN ('completed', 'refunded')",
+    );
+    expect(res).toMatchObject({
+      creditsPaidFor: 1000,
+      creditsBought: 1000,
+      refundTakenBack: 150,
+      spent: 350,
+      outstanding: 500,
+      mismatch: false,
+    });
+  });
 });

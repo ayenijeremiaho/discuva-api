@@ -2901,7 +2901,7 @@ Adverts are priced in credits. Credits are used only on Discuva, have no cash va
 - **Endpoints:**
   - `GET /credits?page=` (`billing:read`): balance `{ total, paid, promo }`, packs on sale, history (20 per page).
   - `POST /credits/checkout` (`billing:write`): `{ packId, provider?, successUrl, cancelUrl }` → `{ checkoutUrl }`. Verified churches only.
-  - Console (`/platform/credits`): `GET summary` (`billing:read`: money received for packs, credits paid for vs credits bought (`mismatch` flags any difference), welcome given, spent, returned, adjusted, outstanding, pending adjustments), `GET/POST packs`, `PATCH packs/:id` (`billing:write`), `GET tenants/:tenantId` (balance, last 30 entries, adjustments), `GET adjustments`, `POST adjustments` `{ tenantId, amount, reason, kind? }`, `POST adjustments/:id/approve` and `/decline` (`credits:adjust`).
+  - Console (`/platform/credits`): `GET summary` (`billing:read`: money received for packs, credits paid for (completed and refunded packs) vs credits bought (`mismatch` flags any difference), welcome given, spent, returned, adjusted, `refundTakenBack` (credits taken back by pack refunds), outstanding, pending adjustments), `GET/POST packs`, `PATCH packs/:id` (`billing:write`), `GET tenants/:tenantId` (balance, last 30 entries, adjustments), `GET adjustments`, `POST adjustments` `{ tenantId, amount, reason, kind? }`, `POST adjustments/:id/approve` and `/decline` (`credits:adjust`).
 
 ### Adverts on Discover (`src/adverts/`, Phase 5.2)
 
@@ -17571,7 +17571,7 @@ Adverts are priced in credits. Credits are used only on Discuva, have no cash va
 - **Endpoints:**
   - `GET /credits?page=` (`billing:read`): balance `{ total, paid, promo }`, packs on sale, history (20 per page).
   - `POST /credits/checkout` (`billing:write`): `{ packId, provider?, successUrl, cancelUrl }` → `{ checkoutUrl }`. Verified churches only.
-  - Console (`/platform/credits`): `GET summary` (`billing:read`: money received for packs, credits paid for vs credits bought (`mismatch` flags any difference), welcome given, spent, returned, adjusted, outstanding, pending adjustments), `GET/POST packs`, `PATCH packs/:id` (`billing:write`), `GET tenants/:tenantId` (balance, last 30 entries, adjustments), `GET adjustments`, `POST adjustments` `{ tenantId, amount, reason, kind? }`, `POST adjustments/:id/approve` and `/decline` (`credits:adjust`).
+  - Console (`/platform/credits`): `GET summary` (`billing:read`: money received for packs, credits paid for (completed and refunded packs) vs credits bought (`mismatch` flags any difference), welcome given, spent, returned, adjusted, `refundTakenBack` (credits taken back by pack refunds), outstanding, pending adjustments), `GET/POST packs`, `PATCH packs/:id` (`billing:write`), `GET tenants/:tenantId` (balance, last 30 entries, adjustments), `GET adjustments`, `POST adjustments` `{ tenantId, amount, reason, kind? }`, `POST adjustments/:id/approve` and `/decline` (`credits:adjust`).
 
 ### Adverts on Discover (`src/adverts/`, Phase 5.2)
 

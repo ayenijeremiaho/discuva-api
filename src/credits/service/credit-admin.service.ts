@@ -88,7 +88,7 @@ export class CreditAdminService {
     const [money, issued, pending] = await Promise.all([
       this.dataSource.query(
         `SELECT COALESCE(sum(amount_cents), 0)::bigint AS minor, COALESCE(sum(credits), 0)::bigint AS credits
-         FROM billing_checkout_sessions WHERE type = 'credit_pack' AND status = 'completed'`,
+         FROM billing_checkout_sessions WHERE type = 'credit_pack' AND status IN ('completed', 'refunded')`,
       ) as Promise<{ minor: string; credits: string }[]>,
       this.dataSource.query(
         `SELECT reason, kind, COALESCE(sum(amount), 0)::bigint AS total
@@ -112,9 +112,10 @@ export class CreditAdminService {
         (r) => r.reason.startsWith('advert_') && r.reason !== 'advert_spend',
       ),
       adjusted: sum((r) => r.reason === 'adjustment'),
+      refundTakenBack: -sum((r) => r.reason === 'pack_refunded'),
       outstanding: sum(() => true),
       pendingAdjustments: pending,
-      // Bought credits must match completed pack payments exactly.
+      // Bought credits must match every pack ever paid for; refunds are counted separately, so they never trip this.
       mismatch: bought !== paidFor,
     };
   }
