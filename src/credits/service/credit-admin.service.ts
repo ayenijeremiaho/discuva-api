@@ -87,9 +87,11 @@ export class CreditAdminService {
   async summary() {
     const [money, issued, pending] = await Promise.all([
       this.dataSource.query(
-        `SELECT COALESCE(sum(amount_cents), 0)::bigint AS minor, COALESCE(sum(credits), 0)::bigint AS credits
+        `SELECT COALESCE(sum(amount_cents - COALESCE(refunded_amount_cents, 0)), 0)::bigint AS minor,
+                COALESCE(sum(COALESCE(refunded_amount_cents, 0)), 0)::bigint AS refunded,
+                COALESCE(sum(credits), 0)::bigint AS credits
          FROM billing_checkout_sessions WHERE type = 'credit_pack' AND status IN ('completed', 'refunded')`,
-      ) as Promise<{ minor: string; credits: string }[]>,
+      ) as Promise<{ minor: string; refunded: string; credits: string }[]>,
       this.dataSource.query(
         `SELECT reason, kind, COALESCE(sum(amount), 0)::bigint AS total
          FROM credit_ledger GROUP BY reason, kind`,
@@ -104,6 +106,7 @@ export class CreditAdminService {
     const paidFor = Number(money[0]?.credits ?? 0);
     return {
       moneyReceivedMinor: Number(money[0]?.minor ?? 0),
+      moneyRefundedMinor: Number(money[0]?.refunded ?? 0),
       creditsPaidFor: paidFor,
       creditsBought: bought,
       welcomeGiven: sum((r) => r.reason === 'welcome'),

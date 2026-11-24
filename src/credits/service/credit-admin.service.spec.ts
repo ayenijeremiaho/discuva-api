@@ -222,7 +222,7 @@ describe('CreditAdminService', () => {
   it('money check counts refunded packs as paid for and shows refunds apart, so a refund never looks like a mismatch', async () => {
     const query = jest.fn(async (sql: string) =>
       sql.includes('billing_checkout_sessions')
-        ? [{ minor: '500000', credits: '1000' }]
+        ? [{ minor: '425000', refunded: '75000', credits: '1000' }]
         : [
             { reason: 'pack_purchase', kind: 'paid', total: '1000' },
             { reason: 'pack_refunded', kind: 'paid', total: '-150' },
@@ -244,6 +244,8 @@ describe('CreditAdminService', () => {
       "status IN ('completed', 'refunded')",
     );
     expect(res).toMatchObject({
+      moneyReceivedMinor: 425000,
+      moneyRefundedMinor: 75000,
       creditsPaidFor: 1000,
       creditsBought: 1000,
       refundTakenBack: 150,

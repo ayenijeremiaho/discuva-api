@@ -929,9 +929,11 @@ describe('CheckoutService', () => {
         status: 'completed',
         provider: 'paystack',
         type: 'subscription',
+        amountCents: 200000,
       });
 
       const result = await service.refundCheckoutSession('sess-1', 50000);
+      expect(result.refundedAmountCents).toBe(50000);
 
       expect(mockProvider.refund).toHaveBeenCalledWith('sess-1', 50000);
       expect(result.status).toBe('refunded');
@@ -955,7 +957,11 @@ describe('CheckoutService', () => {
         ledger(800);
         const result = await service.refundCheckoutSession('topup_1');
         expect(result).toEqual(
-          expect.objectContaining({ creditsDue: 500, creditsTakenBack: 500 }),
+          expect.objectContaining({
+            creditsDue: 500,
+            creditsTakenBack: 500,
+            refundedAmountCents: 1000000,
+          }),
         );
         const [, params] = ledgerInsert();
         expect(params.slice(0, 6)).toEqual([

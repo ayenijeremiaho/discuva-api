@@ -50,6 +50,9 @@ export class BillingCheckoutSession extends BaseEntity {
   @Column()
   amountCents: number;
 
+  @Column({ type: 'int', nullable: true })
+  refundedAmountCents: number | null;
+
   @Column({ default: 'NGN' })
   currency: string;
 

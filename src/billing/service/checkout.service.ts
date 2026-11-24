@@ -583,6 +583,10 @@ export class CheckoutService {
       await provider.refund(session.id, amountCents);
 
       session.status = BillingCheckoutStatus.REFUNDED;
+      session.refundedAmountCents = Math.min(
+        amountCents ?? session.amountCents,
+        session.amountCents,
+      );
       const saved = await manager.save(session);
       return { ...saved, creditsDue, creditsTakenBack };
     });

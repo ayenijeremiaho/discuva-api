@@ -4687,7 +4687,7 @@
                 "refund"
               ]
             },
-            "description": "Platform admin. Refunds a completed checkout through its provider; omit amountCents for a full refund. For a credit pack, the credits it bought are taken back in the same transaction (the same share as the money on a part refund); credits already spent can't be taken. Response adds `creditsDue` and `creditsTakenBack`. If the provider refuses, nothing changes."
+            "description": "Platform admin. Refunds a completed checkout through its provider; omit amountCents for a full refund. For a credit pack, the credits it bought are taken back in the same transaction (the same share as the money on a part refund); credits already spent can't be taken. Response adds `creditsDue` and `creditsTakenBack`, and the session stores `refundedAmountCents`. If the provider refuses, nothing changes."
           }
         },
         {
