@@ -1,4 +1,7 @@
-import { InternalServerErrorException } from '@nestjs/common';
+import {
+  InternalServerErrorException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { FlutterwaveGivingProvider } from './flutterwave-giving.provider';
 
 describe('FlutterwaveGivingProvider', () => {
@@ -91,7 +94,7 @@ describe('FlutterwaveGivingProvider', () => {
           'wrong-hash',
           credentials,
         ),
-      ).toThrow(InternalServerErrorException);
+      ).toThrow(UnauthorizedException);
     });
 
     it('maps a non-successful charge to charge.failed', () => {

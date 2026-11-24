@@ -1,4 +1,7 @@
-import { InternalServerErrorException } from '@nestjs/common';
+import {
+  InternalServerErrorException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { ConfigService } from '@nestjs/config';
@@ -181,7 +184,7 @@ describe('KoraPaymentProvider', () => {
       });
       expect(() =>
         provider.verifyAndParseWebhook(Buffer.from(payload), 'bogus'),
-      ).toThrow(InternalServerErrorException);
+      ).toThrow(UnauthorizedException);
     });
   });
 });

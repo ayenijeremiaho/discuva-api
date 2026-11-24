@@ -2,6 +2,7 @@ import {
   Injectable,
   InternalServerErrorException,
   Logger,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -165,7 +166,7 @@ export class MonnifyPaymentProvider implements IPaymentProvider {
         this.credentials.secretKey,
       )
     ) {
-      throw new InternalServerErrorException('Invalid Monnify signature.');
+      throw new UnauthorizedException('Invalid Monnify signature.');
     }
 
     const payload = JSON.parse(rawBody.toString('utf-8'));

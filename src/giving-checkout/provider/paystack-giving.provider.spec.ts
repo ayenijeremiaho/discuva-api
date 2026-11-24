@@ -1,4 +1,7 @@
-import { InternalServerErrorException } from '@nestjs/common';
+import {
+  InternalServerErrorException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { createHmac } from 'node:crypto';
 import { PaystackGivingProvider } from './paystack-giving.provider';
 
@@ -146,7 +149,7 @@ describe('PaystackGivingProvider', () => {
           'not-a-real-signature',
           credentials,
         ),
-      ).toThrow(InternalServerErrorException);
+      ).toThrow(UnauthorizedException);
     });
 
     it('maps a non-success event to charge.failed', () => {

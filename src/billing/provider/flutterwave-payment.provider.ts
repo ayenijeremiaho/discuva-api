@@ -2,6 +2,7 @@ import {
   Injectable,
   InternalServerErrorException,
   Logger,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -222,7 +223,7 @@ export class FlutterwavePaymentProvider implements IPaymentProvider {
       timingSafeEqual(expectedBuf, actualBuf);
 
     if (!valid) {
-      throw new InternalServerErrorException('Invalid Flutterwave signature.');
+      throw new UnauthorizedException('Invalid Flutterwave signature.');
     }
 
     const payload = JSON.parse(rawBody.toString('utf-8'));

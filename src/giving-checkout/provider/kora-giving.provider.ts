@@ -2,6 +2,7 @@ import {
   Injectable,
   InternalServerErrorException,
   Logger,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import {
@@ -80,7 +81,7 @@ export class KoraGivingProvider implements IGivingProvider {
       timingSafeEqual(expectedBuf, actualBuf);
 
     if (!valid) {
-      throw new InternalServerErrorException('Invalid Korapay signature.');
+      throw new UnauthorizedException('Invalid Korapay signature.');
     }
 
     const event = payload.event as string;

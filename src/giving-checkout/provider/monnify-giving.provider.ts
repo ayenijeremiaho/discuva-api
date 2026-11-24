@@ -1,8 +1,4 @@
-import {
-  Injectable,
-  InternalServerErrorException,
-  Logger,
-} from '@nestjs/common';
+import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import {
   MonnifyApi,
   MonnifyCredentials,
@@ -59,7 +55,7 @@ export class MonnifyGivingProvider implements IGivingProvider {
     if (
       !isValidMonnifySignature(rawBody, signatureHeader, credentials.secretKey)
     ) {
-      throw new InternalServerErrorException('Invalid Monnify signature.');
+      throw new UnauthorizedException('Invalid Monnify signature.');
     }
 
     const payload = JSON.parse(rawBody.toString('utf-8'));

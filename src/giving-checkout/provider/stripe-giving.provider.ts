@@ -2,6 +2,7 @@ import {
   Injectable,
   InternalServerErrorException,
   Logger,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import {
@@ -84,9 +85,7 @@ export class StripeGivingProvider implements IGivingProvider {
     const v1 = parts.v1;
 
     if (!timestamp || !v1) {
-      throw new InternalServerErrorException(
-        'Invalid Stripe signature header.',
-      );
+      throw new UnauthorizedException('Invalid Stripe signature header.');
     }
 
     const expected = createHmac('sha256', credentials.webhookSecret)
@@ -99,7 +98,7 @@ export class StripeGivingProvider implements IGivingProvider {
       timingSafeEqual(expectedBuf, actualBuf);
 
     if (!valid) {
-      throw new InternalServerErrorException('Invalid Stripe signature.');
+      throw new UnauthorizedException('Invalid Stripe signature.');
     }
 
     const payload = JSON.parse(rawBody.toString('utf-8'));

@@ -1,4 +1,7 @@
-import { InternalServerErrorException } from '@nestjs/common';
+import {
+  InternalServerErrorException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { createHmac } from 'node:crypto';
 import { MonnifyPaymentProvider } from './monnify-payment.provider';
 
@@ -99,7 +102,7 @@ describe('MonnifyPaymentProvider', () => {
     it('rejects a bad signature', () => {
       expect(() =>
         build().verifyAndParseWebhook(Buffer.from('{}'), 'bad'),
-      ).toThrow(InternalServerErrorException);
+      ).toThrow(UnauthorizedException);
     });
 
     it('activates only on a full payment', () => {

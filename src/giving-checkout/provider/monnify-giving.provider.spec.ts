@@ -1,4 +1,4 @@
-import { InternalServerErrorException } from '@nestjs/common';
+import { UnauthorizedException } from '@nestjs/common';
 import { createHmac } from 'node:crypto';
 import { MonnifyGivingProvider } from './monnify-giving.provider';
 
@@ -117,7 +117,7 @@ describe('MonnifyGivingProvider', () => {
       });
       expect(() =>
         provider.verifyAndParseWebhook(Buffer.from(body), 'bad', live),
-      ).toThrow(InternalServerErrorException);
+      ).toThrow(UnauthorizedException);
     });
 
     it('reads a paid transaction with channel, fees and card summary', () => {

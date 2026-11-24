@@ -5774,7 +5774,7 @@ A tenant's own `TenantGivingProviderConfig` row is never touched by any of this.
 `@Public()`, excluded from `TenantMiddleware`):** no CLS/tenant context exists at all when this fires — `tenantId`
 comes straight from the path param. Looks up that tenant's *own* active config for `:provider` first (verified
 credentials before anything else is trusted), decrypts, resolves the `IGivingProvider`, and calls
-`verifyAndParseWebhook()` (throws on a bad signature). A non-`charge.succeeded` event marks the matching session
+`verifyAndParseWebhook()` (a bad or missing signature is refused with `401`, never a `500`, in every billing and giving provider). A non-`charge.succeeded` event marks the matching session
 `FAILED` and returns — never an error response, so the provider doesn't retry forever. On success: row-locks the
 `PENDING` `GivingCheckoutSession` by the event's own reference (idempotent against webhook redelivery — a second
 delivery for an already-`COMPLETED` session finds nothing to lock, safe no-op), flips it to `COMPLETED`, looks up
@@ -20419,7 +20419,7 @@ A tenant's own `TenantGivingProviderConfig` row is never touched by any of this.
 `@Public()`, excluded from `TenantMiddleware`):** no CLS/tenant context exists at all when this fires — `tenantId`
 comes straight from the path param. Looks up that tenant's *own* active config for `:provider` first (verified
 credentials before anything else is trusted), decrypts, resolves the `IGivingProvider`, and calls
-`verifyAndParseWebhook()` (throws on a bad signature). A non-`charge.succeeded` event marks the matching session
+`verifyAndParseWebhook()` (a bad or missing signature is refused with `401`, never a `500`, in every billing and giving provider). A non-`charge.succeeded` event marks the matching session
 `FAILED` and returns — never an error response, so the provider doesn't retry forever. On success: row-locks the
 `PENDING` `GivingCheckoutSession` by the event's own reference (idempotent against webhook redelivery — a second
 delivery for an already-`COMPLETED` session finds nothing to lock, safe no-op), flips it to `COMPLETED`, looks up

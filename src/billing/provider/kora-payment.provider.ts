@@ -2,6 +2,7 @@ import {
   Injectable,
   InternalServerErrorException,
   Logger,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -215,7 +216,7 @@ export class KoraPaymentProvider implements IPaymentProvider {
       timingSafeEqual(expectedBuf, actualBuf);
 
     if (!valid) {
-      throw new InternalServerErrorException('Invalid Korapay signature.');
+      throw new UnauthorizedException('Invalid Korapay signature.');
     }
 
     const event = payload.event as string;

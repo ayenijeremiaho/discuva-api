@@ -1,4 +1,7 @@
-import { InternalServerErrorException } from '@nestjs/common';
+import {
+  InternalServerErrorException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { createHmac } from 'node:crypto';
 import { StripeGivingProvider } from './stripe-giving.provider';
 
@@ -110,7 +113,7 @@ describe('StripeGivingProvider', () => {
           'not-the-right-shape',
           credentials,
         ),
-      ).toThrow(InternalServerErrorException);
+      ).toThrow(UnauthorizedException);
     });
 
     it('rejects a signature that does not match', () => {
@@ -124,7 +127,7 @@ describe('StripeGivingProvider', () => {
           't=123,v1=deadbeef',
           credentials,
         ),
-      ).toThrow(InternalServerErrorException);
+      ).toThrow(UnauthorizedException);
     });
 
     function parse(type: string, object: Record<string, unknown>) {
