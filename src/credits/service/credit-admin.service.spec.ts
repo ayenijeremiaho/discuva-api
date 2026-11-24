@@ -1,6 +1,7 @@
-import { ConflictException, ForbiddenException } from '@nestjs/common';
+import { ForbiddenException } from '@nestjs/common';
 import { CreditAdminService } from './credit-admin.service';
 import { AdjustmentStatus } from '../entity/credit-adjustment.entity';
+import { CreditKind, CreditReason, CreditSource } from '../credits.constants';
 
 describe('CreditAdminService', () => {
   let svc: CreditAdminService;
@@ -38,6 +39,7 @@ describe('CreditAdminService', () => {
     };
     credits = {
       balance: jest.fn().mockResolvedValue({ total: 50, paid: 50, promo: 0 }),
+      takeBack: jest.fn(async (_m, _t, _k, n: number) => Math.min(n, 50)),
     };
     svc = new CreditAdminService(
       {} as any,
@@ -61,7 +63,7 @@ describe('CreditAdminService', () => {
     expect(res.status).toBe(AdjustmentStatus.APPLIED);
     expect(manager.query).toHaveBeenCalledWith(
       expect.stringContaining("'adjustment', 'adjustment'"),
-      ['t1', 20, 'adj1', 'Goodwill after an outage', 'staff1'],
+      ['t1', 'paid', 20, 'adj1', 'Goodwill after an outage', 'staff1'],
     );
     expect(security.insert).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -118,14 +120,102 @@ describe('CreditAdminService', () => {
     );
   });
 
-  it('refuses to take a balance below zero', async () => {
+  it('adds welcome credits when staff choose that kind', async () => {
+    await svc.requestAdjustment(
+      'staff1',
+      't1',
+      20,
+      'Goodwill after an outage',
+      CreditKind.PROMO,
+    );
+    expect(manager.query).toHaveBeenCalledWith(
+      expect.stringContaining('INSERT INTO credit_ledger'),
+      ['t1', 'promo', 20, 'adj1', 'Goodwill after an outage', 'staff1'],
+    );
+    expect(manager.save).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: CreditKind.PROMO }),
+    );
+  });
+
+  it('takes back from the chosen kind only, as one entry per adjustment', async () => {
+    await svc.requestAdjustment(
+      'staff1',
+      't1',
+      -30,
+      'Welcome credits given twice',
+      CreditKind.PROMO,
+    );
+    expect(credits.takeBack).toHaveBeenCalledWith(
+      manager,
+      't1',
+      CreditKind.PROMO,
+      30,
+      { type: CreditSource.ADJUSTMENT, id: 'adj1' },
+      CreditReason.ADJUSTMENT,
+      'Welcome credits given twice',
+      'staff1',
+    );
+  });
+
+  it('takes what is left when some were already spent, and records it', async () => {
+    const res = await svc.requestAdjustment(
+      'staff1',
+      't1',
+      -80,
+      'Removing credits bought in error',
+    );
+    expect(res).toEqual(
+      expect.objectContaining({
+        status: AdjustmentStatus.APPLIED,
+        appliedAmount: -50,
+        short: 30,
+      }),
+    );
+    expect(manager.update).toHaveBeenCalledWith(
+      expect.anything(),
+      'adj1',
+      expect.objectContaining({ appliedAmount: -50 }),
+    );
+  });
+
+  it('refuses a take-back when nothing of that kind is left', async () => {
+    credits.takeBack.mockResolvedValue(0);
     await expect(
       svc.requestAdjustment(
         'staff1',
         't1',
-        -80,
+        -10,
         'Removing credits bought in error',
+        CreditKind.PROMO,
       ),
-    ).rejects.toThrow(ConflictException);
+    ).rejects.toThrow('There are no welcome credits left to take back.');
+    expect(manager.update).not.toHaveBeenCalled();
+  });
+
+  it('records what an approved take-back really removed', async () => {
+    adjustments.findOneBy.mockResolvedValue({
+      id: 'adj1',
+      tenantId: 't1',
+      amount: -500,
+      kind: CreditKind.PAID,
+      status: AdjustmentStatus.PENDING,
+      requestedBy: 'staff1',
+    });
+    const res = await svc.decide('staff2', 'adj1', true);
+    expect(res).toEqual(
+      expect.objectContaining({ appliedAmount: -50, short: 450 }),
+    );
+  });
+
+  it('counts a take-back by its size toward the daily approval limit', async () => {
+    doneToday = 90;
+    const res = await svc.requestAdjustment(
+      'staff1',
+      't1',
+      -20,
+      'Removing credits bought in error',
+    );
+    expect(res.status).toBe(AdjustmentStatus.PENDING);
+    expect(credits.takeBack).not.toHaveBeenCalled();
   });
 });

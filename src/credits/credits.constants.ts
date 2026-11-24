@@ -11,6 +11,7 @@ export enum CreditReason {
   ADVERT_STOPPED = 'advert_stopped',
   ADVERT_CANCELLED = 'advert_cancelled',
   ADJUSTMENT = 'adjustment',
+  PACK_REFUNDED = 'pack_refunded',
 }
 
 export enum CreditSource {
@@ -28,4 +29,5 @@ export const REASON_LABEL: Record<CreditReason, string> = {
   [CreditReason.ADVERT_STOPPED]: 'Advert stopped · unused days returned',
   [CreditReason.ADVERT_CANCELLED]: 'Advert cancelled · credits returned',
   [CreditReason.ADJUSTMENT]: 'Adjusted by Discuva',
+  [CreditReason.PACK_REFUNDED]: 'Payment refunded · credits taken back',
 };

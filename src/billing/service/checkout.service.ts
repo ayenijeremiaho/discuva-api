@@ -27,6 +27,12 @@ import { OrganisationTypeEnum } from '../../tenant/enum/organisation-type.enum';
 import { isFreePlan, tenantFreePlanId } from '../util/free-plan.util';
 import { AccountTypeService } from '../../account-type/account-type.service';
 import { planFeatureLabel } from '../constant/plan-feature-labels.constant';
+import { takeBackCredits } from '../../credits/util/take-back';
+import {
+  CreditKind,
+  CreditReason,
+  CreditSource,
+} from '../../credits/credits.constants';
 
 export interface PublicPlanVariant {
   planId: string;
@@ -539,22 +545,47 @@ export class CheckoutService {
   async refundCheckoutSession(
     sessionId: string,
     amountCents?: number,
-  ): Promise<BillingCheckoutSession> {
-    const session = await this.checkoutRepo.findOneBy({ id: sessionId });
-    if (!session) {
-      throw new NotFoundException('Checkout session not found.');
-    }
-    if (session.status !== BillingCheckoutStatus.COMPLETED) {
-      throw new BadRequestException(
-        'Only a completed checkout session can be refunded.',
-      );
-    }
+  ): Promise<RefundedCheckoutSession> {
+    // Credits come back in the same transaction as the refund: if the provider refuses, nothing is taken.
+    return this.dataSource.transaction(async (manager) => {
+      const session = await manager.findOne(BillingCheckoutSession, {
+        where: { id: sessionId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!session) {
+        throw new NotFoundException('Checkout session not found.');
+      }
+      if (session.status !== BillingCheckoutStatus.COMPLETED) {
+        throw new BadRequestException(
+          'Only a completed checkout session can be refunded.',
+        );
+      }
 
-    const provider = this.paymentProviderRegistry.get(session.provider);
-    await provider.refund(session.id, amountCents);
+      let creditsDue = 0;
+      let creditsTakenBack = 0;
+      if (session.type === BillingCheckoutType.CREDIT_PACK && session.credits) {
+        const share =
+          amountCents == null || !session.amountCents
+            ? 1
+            : Math.min(amountCents / session.amountCents, 1);
+        creditsDue = Math.round(session.credits * share);
+        creditsTakenBack = await takeBackCredits(
+          manager,
+          session.tenantId,
+          CreditKind.PAID,
+          creditsDue,
+          { type: CreditSource.BILLING_SESSION, id: session.id },
+          CreditReason.PACK_REFUNDED,
+        );
+      }
 
-    session.status = BillingCheckoutStatus.REFUNDED;
-    return this.checkoutRepo.save(session);
+      const provider = this.paymentProviderRegistry.get(session.provider);
+      await provider.refund(session.id, amountCents);
+
+      session.status = BillingCheckoutStatus.REFUNDED;
+      const saved = await manager.save(session);
+      return { ...saved, creditsDue, creditsTakenBack };
+    });
   }
 
   // Platform-admin-only — explicit tenantId param rather than
@@ -570,3 +601,9 @@ export class CheckoutService {
     });
   }
 }
+
+// Credits already spent can't be taken back, so creditsTakenBack can be less than creditsDue.
+export type RefundedCheckoutSession = BillingCheckoutSession & {
+  creditsDue: number;
+  creditsTakenBack: number;
+};

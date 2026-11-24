@@ -114,6 +114,7 @@ export class ConsoleCreditsController {
       dto.tenantId,
       dto.amount,
       dto.reason,
+      dto.kind,
     );
   }
 

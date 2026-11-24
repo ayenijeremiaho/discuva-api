@@ -872,15 +872,35 @@ describe('CheckoutService', () => {
   });
 
   describe('refundCheckoutSession', () => {
+    // Credits left of the paid kind, as the take-back query sees them.
+    const ledger = (left: number, inserted = true) => {
+      (mockManager as any).query = jest.fn(async (sql: string) => {
+        if (sql.includes('AS left')) return [{ left }];
+        if (sql.includes('INSERT INTO credit_ledger'))
+          return inserted ? [{ id: 'l1' }] : [];
+        return [];
+      });
+    };
+    const ledgerInsert = () =>
+      (mockManager as any).query.mock.calls.find(([sql]: [string]) =>
+        sql.includes('INSERT INTO credit_ledger'),
+      );
+
+    beforeEach(() => {
+      ledger(0);
+      mockManager.save.mockImplementation(async (v) => v);
+      mockProvider.refund.mockResolvedValue(undefined);
+    });
+
     it('throws NotFoundException for an unknown session', async () => {
-      mockCheckoutRepo.findOneBy.mockResolvedValue(null);
+      mockManager.findOne.mockResolvedValue(null);
       await expect(
         service.refundCheckoutSession('unknown-session'),
       ).rejects.toThrow(NotFoundException);
     });
 
     it('throws BadRequestException for a session that is not completed', async () => {
-      mockCheckoutRepo.findOneBy.mockResolvedValue({
+      mockManager.findOne.mockResolvedValue({
         id: 'sess-1',
         status: 'pending',
       });
@@ -889,21 +909,117 @@ describe('CheckoutService', () => {
       );
     });
 
-    it('calls the provider refund and marks the session refunded', async () => {
-      mockCheckoutRepo.findOneBy.mockResolvedValue({
+    it('locks the session so two refunds of one payment cannot both run', async () => {
+      mockManager.findOne.mockResolvedValue({
         id: 'sess-1',
         status: 'completed',
         provider: 'paystack',
+        type: 'subscription',
       });
-      mockCheckoutRepo.save.mockImplementation((v) => v);
+      await service.refundCheckoutSession('sess-1');
+      expect(mockManager.findOne).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ lock: { mode: 'pessimistic_write' } }),
+      );
+    });
+
+    it('calls the provider refund and marks the session refunded', async () => {
+      mockManager.findOne.mockResolvedValue({
+        id: 'sess-1',
+        status: 'completed',
+        provider: 'paystack',
+        type: 'subscription',
+      });
 
       const result = await service.refundCheckoutSession('sess-1', 50000);
 
       expect(mockProvider.refund).toHaveBeenCalledWith('sess-1', 50000);
       expect(result.status).toBe('refunded');
-      expect(mockCheckoutRepo.save).toHaveBeenCalledWith(
-        expect.objectContaining({ status: 'refunded' }),
-      );
+      expect(result.creditsDue).toBe(0);
+      expect(ledgerInsert()).toBeUndefined();
+    });
+
+    describe('a credit pack payment', () => {
+      const pack = () => ({
+        id: 'topup_1',
+        tenantId: 'tenant-1',
+        status: 'completed',
+        provider: 'paystack',
+        type: 'credit_pack',
+        credits: 500,
+        amountCents: 1000000,
+      });
+
+      it('takes all the credits back on a full refund', async () => {
+        mockManager.findOne.mockResolvedValue(pack());
+        ledger(800);
+        const result = await service.refundCheckoutSession('topup_1');
+        expect(result).toEqual(
+          expect.objectContaining({ creditsDue: 500, creditsTakenBack: 500 }),
+        );
+        const [, params] = ledgerInsert();
+        expect(params.slice(0, 6)).toEqual([
+          'tenant-1',
+          'paid',
+          -500,
+          'pack_refunded',
+          'billing_session',
+          'topup_1',
+        ]);
+      });
+
+      it('takes back a share of the credits on a part refund', async () => {
+        mockManager.findOne.mockResolvedValue(pack());
+        ledger(800);
+        const result = await service.refundCheckoutSession('topup_1', 250000);
+        expect(result.creditsDue).toBe(125);
+        expect(result.creditsTakenBack).toBe(125);
+      });
+
+      it('takes only what is left when some were already spent, and says so', async () => {
+        mockManager.findOne.mockResolvedValue(pack());
+        ledger(200);
+        const result = await service.refundCheckoutSession('topup_1');
+        expect(result.creditsDue).toBe(500);
+        expect(result.creditsTakenBack).toBe(200);
+        expect(ledgerInsert()[1][2]).toBe(-200);
+      });
+
+      it('still refunds the money when every credit was already spent', async () => {
+        mockManager.findOne.mockResolvedValue(pack());
+        ledger(0);
+        const result = await service.refundCheckoutSession('topup_1');
+        expect(result.creditsTakenBack).toBe(0);
+        expect(mockProvider.refund).toHaveBeenCalledWith('topup_1', undefined);
+        expect(result.status).toBe('refunded');
+      });
+
+      it('takes nothing when the provider refuses the refund', async () => {
+        mockManager.findOne.mockResolvedValue(pack());
+        ledger(800);
+        mockProvider.refund.mockRejectedValueOnce(new Error('refused'));
+        mockDataSource.transaction.mockImplementationOnce(async (cb) => {
+          // A thrown error rolls the transaction back; the ledger row never commits.
+          await expect(cb(mockManager)).rejects.toThrow('refused');
+          throw new Error('refused');
+        });
+        await expect(service.refundCheckoutSession('topup_1')).rejects.toThrow(
+          'refused',
+        );
+        expect(mockManager.save).not.toHaveBeenCalledWith(
+          expect.objectContaining({ status: 'refunded' }),
+        );
+      });
+
+      it('runs the take-back under the church credits lock', async () => {
+        mockManager.findOne.mockResolvedValue(pack());
+        ledger(800);
+        await service.refundCheckoutSession('topup_1');
+        expect((mockManager as any).query).toHaveBeenCalledWith(
+          expect.stringContaining('pg_advisory_xact_lock'),
+          ['tenant-1'],
+        );
+      });
     });
   });
 

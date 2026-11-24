@@ -9,6 +9,7 @@ import {
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { ClsService } from 'nestjs-cls';
 import { DataSource, EntityManager, Repository } from 'typeorm';
+import { takeBackCredits } from '../util/take-back';
 import { AppClsStore } from '../../tenant/interface/tenant-cls-store.interface';
 import { Tenant } from '../../tenant/entity/tenant.entity';
 import { PlatformSettingsService } from '../../platform-admin/service/platform-settings.service';
@@ -256,6 +257,28 @@ export class CreditService {
       }
     }
     return returned;
+  }
+
+  takeBack(
+    manager: EntityManager,
+    tenantId: string,
+    kind: CreditKind,
+    credits: number,
+    source: { type: CreditSource; id: string },
+    reason: CreditReason,
+    note: string | null = null,
+    platformAdminId: string | null = null,
+  ): Promise<number> {
+    return takeBackCredits(
+      manager,
+      tenantId,
+      kind,
+      credits,
+      source,
+      reason,
+      note,
+      platformAdminId,
+    );
   }
 
   // Serialises every change to one church's credits for the rest of the transaction.

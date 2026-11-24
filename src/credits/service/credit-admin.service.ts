@@ -17,7 +17,12 @@ import {
   AdjustmentStatus,
   CreditAdjustment,
 } from '../entity/credit-adjustment.entity';
-import { REASON_LABEL } from '../credits.constants';
+import {
+  CreditKind,
+  CreditReason,
+  CreditSource,
+  REASON_LABEL,
+} from '../credits.constants';
 import { CreditService } from './credit.service';
 
 export interface PackInput {
@@ -156,6 +161,7 @@ export class CreditAdminService {
     tenantId: string,
     amount: number,
     reason: string,
+    kind: CreditKind = CreditKind.PAID,
   ) {
     if (!Number.isInteger(amount) || amount === 0)
       throw new BadRequestException('Enter a whole number of credits.');
@@ -187,6 +193,7 @@ export class CreditAdminService {
           manager.create(CreditAdjustment, {
             tenantId,
             amount,
+            kind,
             reason: reason.trim(),
             requestedBy: actorId,
           }),
@@ -226,43 +233,62 @@ export class CreditAdminService {
   }
 
   private async apply(adjustment: CreditAdjustment, actorId: string) {
-    await this.dataSource.transaction(async (manager) => {
-      await manager.query(
-        `SELECT pg_advisory_xact_lock(hashtext('credits:' || $1))`,
-        [adjustment.tenantId],
-      );
-      if (adjustment.amount < 0) {
-        const { total } = await this.credits.balance(
-          adjustment.tenantId,
+    const kind = adjustment.kind ?? CreditKind.PAID;
+    const source = { type: CreditSource.ADJUSTMENT, id: adjustment.id };
+    const applied = await this.dataSource.transaction(async (manager) => {
+      let amount = adjustment.amount;
+      if (amount < 0) {
+        const taken = await this.credits.takeBack(
           manager,
-        );
-        if (total + adjustment.amount < 0)
-          throw new ConflictException(
-            `That would take the balance below zero (it's ${total}).`,
-          );
-      }
-      await manager.query(
-        `INSERT INTO credit_ledger (tenant_id, kind, amount, reason, source_type, source_id, note, platform_admin_id)
-         VALUES ($1, 'paid', $2, 'adjustment', 'adjustment', $3, $4, $5)`,
-        [
           adjustment.tenantId,
-          adjustment.amount,
-          adjustment.id,
+          kind,
+          -amount,
+          source,
+          CreditReason.ADJUSTMENT,
           adjustment.reason,
           actorId,
-        ],
-      );
+        );
+        if (!taken)
+          throw new ConflictException(
+            `There are no ${KIND_LABEL[kind]} credits left to take back.`,
+          );
+        amount = -taken;
+      } else {
+        await manager.query(
+          `SELECT pg_advisory_xact_lock(hashtext('credits:' || $1))`,
+          [adjustment.tenantId],
+        );
+        await manager.query(
+          `INSERT INTO credit_ledger (tenant_id, kind, amount, reason, source_type, source_id, note, platform_admin_id)
+           VALUES ($1, $2, $3, 'adjustment', 'adjustment', $4, $5, $6)`,
+          [
+            adjustment.tenantId,
+            kind,
+            amount,
+            adjustment.id,
+            adjustment.reason,
+            actorId,
+          ],
+        );
+      }
       await manager.update(CreditAdjustment, adjustment.id, {
         status: AdjustmentStatus.APPLIED,
+        appliedAmount: amount,
         decidedBy: actorId,
         decidedAt: new Date(),
       });
+      return amount;
     });
     await this.log(
       actorId,
-      `applied credit adjustment ${adjustment.amount} for ${adjustment.tenantId}`,
+      `applied credit adjustment ${applied} ${kind} for ${adjustment.tenantId}`,
     );
-    return { ...adjustment, status: AdjustmentStatus.APPLIED };
+    return {
+      ...adjustment,
+      status: AdjustmentStatus.APPLIED,
+      appliedAmount: applied,
+      short: Math.abs(adjustment.amount) - Math.abs(applied),
+    };
   }
 
   private log(actorId: string, action: string) {
@@ -273,3 +299,8 @@ export class CreditAdminService {
     });
   }
 }
+
+const KIND_LABEL: Record<CreditKind, string> = {
+  [CreditKind.PAID]: 'bought',
+  [CreditKind.PROMO]: 'welcome',
+};

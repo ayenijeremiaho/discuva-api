@@ -1,6 +1,7 @@
 import { Type } from 'class-transformer';
 import {
   IsBoolean,
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -12,6 +13,7 @@ import {
   ValidateIf,
 } from 'class-validator';
 import { IsOwnUrl } from '../../utility/decorators/is-own-url.decorator';
+import { CreditKind } from '../credits.constants';
 
 export class CreditsPageDto {
   @IsOptional()
@@ -104,4 +106,8 @@ export class CreditAdjustmentDto {
   @IsString()
   @Length(10, 300)
   reason: string;
+
+  @IsOptional()
+  @IsIn(Object.values(CreditKind))
+  kind?: CreditKind;
 }
