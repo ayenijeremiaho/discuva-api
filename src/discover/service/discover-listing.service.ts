@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { DISCOVER_ROUTE_SUBDOMAINS } from '../../tenant/constants/discover-route-subdomains.constant';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ClsService } from 'nestjs-cls';
 import { TransactionHost } from '@nestjs-cls/transactional';
@@ -53,7 +54,8 @@ export type NotListedReason =
   | 'NOT_VERIFIED'
   | 'NOT_ACTIVE'
   | 'TYPE_NOT_LISTED'
-  | 'SWITCHED_OFF';
+  | 'SWITCHED_OFF'
+  | 'ADDRESS_RESERVED';
 
 export interface ListingBuild {
   row: ListingRow | null;
@@ -313,6 +315,9 @@ export class DiscoverListingService {
     if (!LISTABLE_TYPES.includes(church.orgType))
       return notListed('TYPE_NOT_LISTED');
     if (!church.verifiedAt) return notListed('NOT_VERIFIED');
+    // A church created before these words were blocked would clash with Discover's own pages.
+    if (DISCOVER_ROUTE_SUBDOMAINS.has(church.subdomain))
+      return notListed('ADDRESS_RESERVED');
 
     const settings = await this.settingsRepo.findOne({
       where: { id: DISCOVER_SETTINGS_ID },

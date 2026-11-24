@@ -1,4 +1,4 @@
-import { createCorsOriginValidator } from './cors-origin-validator';
+import { createCorsOriginValidator, isOwnUrl } from './cors-origin-validator';
 
 describe('createCorsOriginValidator', () => {
   const originalEnv = process.env;
@@ -106,5 +106,42 @@ describe('createCorsOriginValidator', () => {
     await expect(
       check(validator, 'http://frontend-test.localhost:3003'),
     ).resolves.toBe(true);
+  });
+});
+
+describe('isOwnUrl (payment return links)', () => {
+  const originalEnv = process.env;
+  beforeEach(() => {
+    process.env = {
+      ...originalEnv,
+      APP_BASE_DOMAIN: 'discuva.org',
+      CORS_ORIGINS: 'https://partner-preview.example',
+    };
+  });
+  afterEach(() => {
+    process.env = originalEnv;
+  });
+
+  it('accepts our own apps and listed origins', () => {
+    expect(isOwnUrl('https://grace.discuva.org/credits?checkout=success')).toBe(
+      true,
+    );
+    expect(isOwnUrl('https://discuva.org/billing')).toBe(true);
+    expect(isOwnUrl('https://partner-preview.example/x')).toBe(true);
+  });
+
+  it('refuses other sites, look-alikes and tricks', () => {
+    for (const url of [
+      'https://evil.example/credits',
+      'https://discuva.org.evil.example/',
+      'https://evildiscuva.org/',
+      'https://discuva.org@evil.example/',
+      'https://user:pass@grace.discuva.org/',
+      'javascript:alert(1)',
+      '//evil.example',
+      'not a url',
+      42,
+    ])
+      expect(isOwnUrl(url)).toBe(false);
   });
 });

@@ -26,6 +26,7 @@ import { UtilityService } from '../../utility/service/utility.service';
 import { AppClsStore } from '../interface/tenant-cls-store.interface';
 import { RESERVED_SUBDOMAINS } from '../utility/extract-subdomain';
 import { GENERIC_OR_ABUSE_PRONE_SUBDOMAINS } from '../constants/blocked-signup-subdomains.constant';
+import { DISCOVER_ROUTE_SUBDOMAINS } from '../constants/discover-route-subdomains.constant';
 import { subdomainToSchemaName } from '../utility/schema-name';
 import { buildAdminUrl } from '../utility/tenant-url';
 import { TenantOnboardingStatus } from '../enum/tenant-onboarding-status.enum';
@@ -215,6 +216,7 @@ export class TenantProvisioningService {
     }
     if (
       RESERVED_SUBDOMAINS.has(normalized) ||
+      DISCOVER_ROUTE_SUBDOMAINS.has(normalized) ||
       GENERIC_OR_ABUSE_PRONE_SUBDOMAINS.has(normalized) ||
       (await this.protectedNames.isReservedAddress(normalized))
     ) {
@@ -251,7 +253,10 @@ export class TenantProvisioningService {
     allowGenericSubdomain = false,
   ): Promise<Tenant> {
     const normalized = subdomain.toLowerCase();
-    if (RESERVED_SUBDOMAINS.has(normalized)) {
+    if (
+      RESERVED_SUBDOMAINS.has(normalized) ||
+      DISCOVER_ROUTE_SUBDOMAINS.has(normalized)
+    ) {
       throw new ConflictException(
         `"${normalized}" is a reserved subdomain and can't be used.`,
       );

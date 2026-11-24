@@ -463,11 +463,21 @@ describe('TenantProvisioningService', () => {
     });
   });
 
+  describe('Discover page words', () => {
+    it('refuses them as an address even for platform staff', async () => {
+      await expect(
+        service.ensurePendingTenant('map', 'Map Church', undefined, true),
+      ).rejects.toThrow('reserved');
+    });
+  });
+
   describe('checkSubdomain', () => {
     it.each([
       ['Bad_Name!', 'INVALID'],
       ['-grace', 'INVALID'],
       ['admin', 'RESERVED'],
+      ['events', 'RESERVED'],
+      ['featured', 'RESERVED'],
     ])('rejects %s as %s', async (subdomain, reason) => {
       await expect(service.checkSubdomain(subdomain)).resolves.toEqual({
         available: false,

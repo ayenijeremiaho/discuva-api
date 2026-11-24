@@ -140,6 +140,12 @@ describe('DiscoverListingService', () => {
         true,
       ],
       ['the church is closed', { closedAt: new Date() }, 'NOT_ACTIVE', true],
+      [
+        'its address is a word Discover uses for its own pages',
+        { subdomain: 'events' },
+        'ADDRESS_RESERVED',
+        true,
+      ],
       ['the church is inactive', { isActive: false }, 'NOT_ACTIVE', true],
       [
         'it is a ministry or NGO',

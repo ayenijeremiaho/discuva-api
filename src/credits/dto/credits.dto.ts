@@ -4,7 +4,6 @@ import {
   IsInt,
   IsOptional,
   IsString,
-  IsUrl,
   IsUUID,
   Length,
   Max,
@@ -12,6 +11,7 @@ import {
   Min,
   ValidateIf,
 } from 'class-validator';
+import { IsOwnUrl } from '../../utility/decorators/is-own-url.decorator';
 
 export class CreditsPageDto {
   @IsOptional()
@@ -29,10 +29,10 @@ export class BuyCreditsDto {
   @IsString()
   provider?: string;
 
-  @IsUrl({ require_tld: false })
+  @IsOwnUrl()
   successUrl: string;
 
-  @IsUrl({ require_tld: false })
+  @IsOwnUrl()
   cancelUrl: string;
 }
 
