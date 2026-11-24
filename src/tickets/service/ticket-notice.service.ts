@@ -22,7 +22,7 @@ import {
   TICKETS_QUEUE,
   TicketJob,
 } from '../tickets.constants';
-import { eventWhen } from './ticket-sale.service';
+import { eventWhen } from '../util/event-when';
 import { TicketLinkService } from './ticket-link.service';
 
 // The automatic emails to ticket holders: the reminder the day before and a notice when the time changes.

@@ -1,4 +1,3 @@
-import { AdvertPublicService } from '../../adverts/service/advert-public.service';
 import {
   BadRequestException,
   ConflictException,
@@ -21,6 +20,7 @@ import { Tenant } from '../../tenant/entity/tenant.entity';
 import { AppClsStore } from '../../tenant/interface/tenant-cls-store.interface';
 import { runInTenantContext } from '../../tenant/utility/run-in-tenant-context';
 import { DiscoverPublicService } from '../../discover/service/discover-public.service';
+import { AdvertPublicService } from '../../adverts/service/advert-public.service';
 import { GivingCheckoutService } from '../../giving-checkout/service/giving-checkout.service';
 import { GivingProviderRegistryService } from '../../giving-checkout/service/giving-provider-registry.service';
 import { PaymentPurpose } from '../../giving-checkout/entity/tenant-giving-provider-config.entity';
@@ -54,6 +54,7 @@ import {
   TicketOrderStatus,
 } from '../tickets.constants';
 import { formatMoney, hashToken, ticketReference } from '../util/ticket-code';
+import { eventWhen } from '../util/event-when';
 
 type Church = Pick<
   Tenant,
@@ -786,10 +787,3 @@ export function blockMessage(block: SaleBlock): string {
       return 'Tickets for this event are not on sale.';
   }
 }
-
-export const eventWhen = (startsAt: Date, timezone: string) =>
-  formatInTimeZone(
-    new Date(startsAt),
-    timezone || 'UTC',
-    "EEEE d MMMM · h:mm aaaaa'm'",
-  );
