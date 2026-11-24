@@ -2949,7 +2949,7 @@ Discover is the public directory of verified churches and groups on the website.
 - **The job** (`DiscoverListingService.rebuild`) reads the church row, then, inside its schema: the settings row, active open series, their upcoming events with slots and venues (one query), the first venue, and the chosen page. It upserts the row or deletes it when the church shouldn't be listed. About 6 queries per church per burst of edits.
 
 **Admin endpoints** (`AdminGuard`, `CHURCH_PROFILE_WRITE`):
-- `GET /discover-listing`: `discoverOn`, `listed`, `notListedReason` (`DISCOVER_OFF`, `NOT_VERIFIED`, `NOT_ACTIVE`, `TYPE_NOT_LISTED`, `SWITCHED_OFF` or null), `hiddenByStaff` (`{at, reason}` or null), `lastBuiltAt`, `services` (`id`, `name`, `pattern`, `interval`, `shown`, `note`), published `pages` (`id`, `title`, `slug`), `pageId`, `town`, `region`, `visitExpiryDays`, and `preview` (the row a rebuild would write, built live).
+- `GET /discover-listing`: `discoverOn`, `listed`, `notListedReason` (`DISCOVER_OFF`, `NOT_VERIFIED`, `NOT_ACTIVE`, `TYPE_NOT_LISTED`, `SWITCHED_OFF`, `ADDRESS_RESERVED` or null), `hiddenByStaff` (`{at, reason}` or null), `lastBuiltAt`, `services` (`id`, `name`, `pattern`, `interval`, `shown`, `note`), published `pages` (`id`, `title`, `slug`), `pageId`, `town`, `region`, `visitExpiryDays`, and `preview` (the row a rebuild would write, built live).
 - `PATCH /discover-listing`: any of `listed` (owners only, else 403), `hiddenSeries`, `seriesNotes`, `pageId` (must be published, else 400), `town`, `region`, `visitExpiryDays`. Returns the same view and rebuilds straight away.
 
 **Public API (slice B)** — `DiscoverPublicController`, `@Public()`, excluded from `TenantMiddleware` (`v1/discover`, `v1/discover/{*path}`), throttled to 120 requests a minute per IP. Every answer is cached in Redis for 5 minutes (`discover:<kind>:<hash of the query>`); a rebuild clears that church's `discover:listing:<address>` straight away. At Off every route is 404; at Test only churches on the test list appear. Rows are joined to `tenants` on its primary key so a church that was deactivated, archived, closed or unverified since its last rebuild drops out at once; hidden rows never show.
@@ -12073,7 +12073,8 @@ confirmation once a live church is suspended, and shows a refusal in the delete 
 **Subdomain validation** happens inside `ensurePendingTenant`, before touching the database, against two separate
 blocklists — `403`/`409 ConflictException` either way, but for different reasons: `RESERVED_SUBDOMAINS`
 (`src/tenant/utility/extract-subdomain.ts` — `www`/`api`/`admin`/`platform`/`app`) are words that would actually
-break routing if claimed, blocked for *every* caller including platform admins; `GENERIC_OR_ABUSE_PRONE_SUBDOMAINS`
+break routing if claimed, blocked for *every* caller including platform admins; `DISCOVER_ROUTE_SUBDOMAINS`
+(`src/tenant/constants/discover-route-subdomains.constant.ts` — `events`/`map`/`available`/`sitemap`/`featured`/`seen`/`visits`) are likewise blocked for every caller, because a church's Discover address is its subdomain and these are Discover's own routes (a church that already holds one is not listed, reason `ADDRESS_RESERVED`); `GENERIC_OR_ABUSE_PRONE_SUBDOMAINS`
 (`src/tenant/constants/blocked-signup-subdomains.constant.ts` — `test`/`dev`/`demo`/`staging`/`login`/`billing`/etc.,
 grouped by reason in the file itself) is a policy call against free-tier squatting and phishing-adjacent names, and
 can be bypassed via `ensurePendingTenant`'s 4th param (`allowGenericSubdomain`) — set only by
@@ -12401,6 +12402,8 @@ wrapping each recurring entry in its own Postgres `SAVEPOINT` so one entry's fai
 tenant's batch). `BranchRollupScheduler` predates this helper and hand-rolls the identical fetch-loop pattern
 itself; `YoutubeSubscriptionScheduler` and `SubscriptionLapseScheduler`'s top-level query are exempt because their
 data is genuinely control-plane (`public`-schema), not tenant-owned.
+
+**Payment return links (`@IsOwnUrl`):** `successUrl`/`cancelUrl` on credit packs (`POST /credits/checkout`), subscriptions and online giving must lead back to our own apps, by the same rule as CORS below (`isOwnOrigin`: `APP_BASE_DOMAIN`, any subdomain of it, or an origin in `CORS_ORIGINS`); anything else, look-alike hosts and URLs with a username/password are refused with 400, so a payment page can't send someone to another site.
 
 **CORS origin validation (`createCorsOriginValidator`):** wildcard-subdomain tenancy means the set of valid frontend
 origins is unbounded — a new tenant's subdomain is valid to call the API the moment it's provisioned, so a static
@@ -14828,7 +14831,8 @@ confirmation once a live church is suspended, and shows a refusal in the delete 
 **Subdomain validation** happens inside `ensurePendingTenant`, before touching the database, against two separate
 blocklists — `403`/`409 ConflictException` either way, but for different reasons: `RESERVED_SUBDOMAINS`
 (`src/tenant/utility/extract-subdomain.ts` — `www`/`api`/`admin`/`platform`/`app`) are words that would actually
-break routing if claimed, blocked for *every* caller including platform admins; `GENERIC_OR_ABUSE_PRONE_SUBDOMAINS`
+break routing if claimed, blocked for *every* caller including platform admins; `DISCOVER_ROUTE_SUBDOMAINS`
+(`src/tenant/constants/discover-route-subdomains.constant.ts` — `events`/`map`/`available`/`sitemap`/`featured`/`seen`/`visits`) are likewise blocked for every caller, because a church's Discover address is its subdomain and these are Discover's own routes (a church that already holds one is not listed, reason `ADDRESS_RESERVED`); `GENERIC_OR_ABUSE_PRONE_SUBDOMAINS`
 (`src/tenant/constants/blocked-signup-subdomains.constant.ts` — `test`/`dev`/`demo`/`staging`/`login`/`billing`/etc.,
 grouped by reason in the file itself) is a policy call against free-tier squatting and phishing-adjacent names, and
 can be bypassed via `ensurePendingTenant`'s 4th param (`allowGenericSubdomain`) — set only by
@@ -15148,6 +15152,8 @@ wrapping each recurring entry in its own Postgres `SAVEPOINT` so one entry's fai
 tenant's batch). `BranchRollupScheduler` predates this helper and hand-rolls the identical fetch-loop pattern
 itself; `YoutubeSubscriptionScheduler` and `SubscriptionLapseScheduler`'s top-level query are exempt because their
 data is genuinely control-plane (`public`-schema), not tenant-owned.
+
+**Payment return links (`@IsOwnUrl`):** `successUrl`/`cancelUrl` on credit packs (`POST /credits/checkout`), subscriptions and online giving must lead back to our own apps, by the same rule as CORS below (`isOwnOrigin`: `APP_BASE_DOMAIN`, any subdomain of it, or an origin in `CORS_ORIGINS`); anything else, look-alike hosts and URLs with a username/password are refused with 400, so a payment page can't send someone to another site.
 
 **CORS origin validation (`createCorsOriginValidator`):** wildcard-subdomain tenancy means the set of valid frontend
 origins is unbounded — a new tenant's subdomain is valid to call the API the moment it's provisioned, so a static
@@ -17612,7 +17618,7 @@ Discover is the public directory of verified churches and groups on the website.
 - **The job** (`DiscoverListingService.rebuild`) reads the church row, then, inside its schema: the settings row, active open series, their upcoming events with slots and venues (one query), the first venue, and the chosen page. It upserts the row or deletes it when the church shouldn't be listed. About 6 queries per church per burst of edits.
 
 **Admin endpoints** (`AdminGuard`, `CHURCH_PROFILE_WRITE`):
-- `GET /discover-listing`: `discoverOn`, `listed`, `notListedReason` (`DISCOVER_OFF`, `NOT_VERIFIED`, `NOT_ACTIVE`, `TYPE_NOT_LISTED`, `SWITCHED_OFF` or null), `hiddenByStaff` (`{at, reason}` or null), `lastBuiltAt`, `services` (`id`, `name`, `pattern`, `interval`, `shown`, `note`), published `pages` (`id`, `title`, `slug`), `pageId`, `town`, `region`, `visitExpiryDays`, and `preview` (the row a rebuild would write, built live).
+- `GET /discover-listing`: `discoverOn`, `listed`, `notListedReason` (`DISCOVER_OFF`, `NOT_VERIFIED`, `NOT_ACTIVE`, `TYPE_NOT_LISTED`, `SWITCHED_OFF`, `ADDRESS_RESERVED` or null), `hiddenByStaff` (`{at, reason}` or null), `lastBuiltAt`, `services` (`id`, `name`, `pattern`, `interval`, `shown`, `note`), published `pages` (`id`, `title`, `slug`), `pageId`, `town`, `region`, `visitExpiryDays`, and `preview` (the row a rebuild would write, built live).
 - `PATCH /discover-listing`: any of `listed` (owners only, else 403), `hiddenSeries`, `seriesNotes`, `pageId` (must be published, else 400), `town`, `region`, `visitExpiryDays`. Returns the same view and rebuilds straight away.
 
 **Public API (slice B)** — `DiscoverPublicController`, `@Public()`, excluded from `TenantMiddleware` (`v1/discover`, `v1/discover/{*path}`), throttled to 120 requests a minute per IP. Every answer is cached in Redis for 5 minutes (`discover:<kind>:<hash of the query>`); a rebuild clears that church's `discover:listing:<address>` straight away. At Off every route is 404; at Test only churches on the test list appear. Rows are joined to `tenants` on its primary key so a church that was deactivated, archived, closed or unverified since its last rebuild drops out at once; hidden rows never show.
