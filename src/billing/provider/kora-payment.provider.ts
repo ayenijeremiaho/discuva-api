@@ -203,7 +203,9 @@ export class KoraPaymentProvider implements IPaymentProvider {
     rawBody: Buffer,
     signatureHeader: string,
   ): NormalizedPaymentEvent {
-    const payload = JSON.parse(rawBody.toString('utf-8'));
+    if (!this.secretKey)
+      throw new UnauthorizedException('Korapay is not set up.');
+    const payload = parseKoraBody(rawBody);
     const data = payload.data ?? {};
 
     const expected = createHmac('sha256', this.secretKey)
@@ -233,4 +235,15 @@ export class KoraPaymentProvider implements IPaymentProvider {
       raw: payload,
     };
   }
+}
+
+// Korapay signs the parsed data, so the body is read before the signature check; junk is refused like a bad signature.
+export function parseKoraBody(rawBody: Buffer): ReturnType<typeof JSON.parse> {
+  try {
+    const parsed = JSON.parse(rawBody.toString('utf-8'));
+    if (parsed && typeof parsed === 'object') return parsed;
+  } catch {
+    // Not JSON: refused below.
+  }
+  throw new UnauthorizedException('Invalid Korapay signature.');
 }

@@ -6,7 +6,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { ConfigService } from '@nestjs/config';
 import { createHmac } from 'node:crypto';
-import { KoraPaymentProvider } from './kora-payment.provider';
+import { KoraPaymentProvider, parseKoraBody } from './kora-payment.provider';
 import { Plan } from '../entity/plan.entity';
 
 const SECRET_KEY = 'sk_test_kora_platform';
@@ -186,5 +186,14 @@ describe('KoraPaymentProvider', () => {
         provider.verifyAndParseWebhook(Buffer.from(payload), 'bogus'),
       ).toThrow(UnauthorizedException);
     });
+  });
+});
+
+describe('parseKoraBody', () => {
+  it('refuses a body that is not JSON as a bad signature, not a crash', () => {
+    expect(() => parseKoraBody(Buffer.from('not json'))).toThrow(
+      'Invalid Korapay signature.',
+    );
+    expect(parseKoraBody(Buffer.from('{"event":"x"}'))).toEqual({ event: 'x' });
   });
 });

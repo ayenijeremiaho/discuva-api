@@ -4,6 +4,7 @@ import {
   Logger,
   UnauthorizedException,
 } from '@nestjs/common';
+import { parseKoraBody } from '../../billing/provider/kora-payment.provider';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import {
   GivingCheckoutParams,
@@ -68,7 +69,9 @@ export class KoraGivingProvider implements IGivingProvider {
     signatureHeader: string,
     credentials: GivingProviderCredentials,
   ): NormalizedGivingEvent {
-    const payload = JSON.parse(rawBody.toString('utf-8'));
+    if (!credentials.secretKey)
+      throw new UnauthorizedException('Korapay is not set up.');
+    const payload = parseKoraBody(rawBody);
     const data = payload.data ?? {};
 
     const expected = createHmac('sha256', credentials.secretKey)
