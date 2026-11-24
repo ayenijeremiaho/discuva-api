@@ -28,7 +28,6 @@ describe('AdvertReviewService', () => {
   });
 
   beforeEach(() => {
-    manager = { update: jest.fn() };
     repos = {
       advert: {
         findOne: jest.fn().mockResolvedValue(advert()),
@@ -50,6 +49,17 @@ describe('AdvertReviewService', () => {
       security: { insert: jest.fn() },
       terms: { insert: jest.fn(), find: jest.fn() },
     };
+    // Decisions read and write through the transaction; this routes them to the same repo mocks.
+    manager = {
+      findOne: jest.fn((entity: { name: string }, opts: unknown) =>
+        entity.name === 'Tenant'
+          ? repos.tenant.findOne(opts)
+          : repos.advert.findOne(opts),
+      ),
+      update: jest.fn((_entity: unknown, ...rest: unknown[]) =>
+        repos.advert.update(...rest),
+      ),
+    };
     queue = { add: jest.fn() };
     adverts = {
       rules: jest.fn().mockResolvedValue({
@@ -66,7 +76,7 @@ describe('AdvertReviewService', () => {
     utility = { sendSystemEmailWithTemplate: jest.fn() };
     cache = {
       hashGetAllGlobal: jest.fn().mockResolvedValue({ views: '40', taps: '6' }),
-      delGlobal: jest.fn(),
+      delGlobal: jest.fn().mockResolvedValue(1),
     };
     svc = new AdvertReviewService(
       repos.advert,
@@ -226,5 +236,94 @@ describe('AdvertReviewService', () => {
       ['ad1', 40, 6],
     );
     expect(cache.delGlobal).toHaveBeenCalledWith('adverts:counts:ad1');
+  });
+
+  describe('two decisions at once', () => {
+    it('reads the advert under a row lock inside the transaction', async () => {
+      await svc.approve('ad1', 'staff1');
+      expect(manager.findOne).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          lock: { mode: 'pessimistic_write', tables: ['adverts'] },
+        }),
+      );
+    });
+
+    it('a second approval sees the first and is refused, with no second email', async () => {
+      repos.advert.findOne
+        .mockResolvedValueOnce(advert())
+        .mockResolvedValueOnce(advert({ status: AdvertStatus.APPROVED }));
+      await svc.approve('ad1', 'staff1');
+      await expect(svc.approve('ad1', 'staff2')).rejects.toThrow(
+        'This advert is approved.',
+      );
+      expect(utility.sendSystemEmailWithTemplate).toHaveBeenCalledTimes(1);
+      expect(queue.add).toHaveBeenCalledTimes(1);
+    });
+
+    it('cannot approve an advert the church cancelled meanwhile', async () => {
+      repos.advert.findOne.mockResolvedValue(
+        advert({ status: AdvertStatus.CANCELLED }),
+      );
+      await expect(svc.approve('ad1', 'staff1')).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(repos.advert.update).not.toHaveBeenCalled();
+    });
+
+    it('cannot approve an advert another staff member rejected meanwhile', async () => {
+      repos.advert.findOne.mockResolvedValue(
+        advert({ status: AdvertStatus.REJECTED }),
+      );
+      await expect(svc.approve('ad1', 'staff1')).rejects.toThrow(
+        'This advert is rejected.',
+      );
+    });
+
+    it('cannot reject twice, so credits come back once', async () => {
+      repos.advert.findOne
+        .mockResolvedValueOnce(advert())
+        .mockResolvedValueOnce(advert({ status: AdvertStatus.REJECTED }));
+      await svc.reject('ad1', 'staff1', 'Not suitable for Discover.');
+      await expect(
+        svc.reject('ad1', 'staff2', 'Not suitable for Discover.'),
+      ).rejects.toThrow(BadRequestException);
+      expect(adverts.release).toHaveBeenCalledTimes(1);
+    });
+
+    it('cannot stop twice', async () => {
+      repos.advert.findOne
+        .mockResolvedValueOnce(advert({ status: AdvertStatus.APPROVED }))
+        .mockResolvedValueOnce(advert({ status: AdvertStatus.STOPPED }));
+      await svc.stop('ad1', 'staff1', 'Broke the rules.');
+      await expect(
+        svc.stop('ad1', 'staff2', 'Broke the rules.'),
+      ).rejects.toThrow(BadRequestException);
+      expect(adverts.release).toHaveBeenCalledTimes(1);
+    });
+
+    it('the fix deadline leaves alone an advert resubmitted meanwhile', async () => {
+      repos.advert.findOne.mockResolvedValue(
+        advert({ status: AdvertStatus.SUBMITTED }),
+      );
+      await svc.fixExpired({
+        kind: 'fix-expired',
+        advertId: 'ad1',
+        fixBy: new Date().toISOString(),
+      });
+      expect(adverts.release).not.toHaveBeenCalled();
+      expect(utility.sendSystemEmailWithTemplate).not.toHaveBeenCalled();
+    });
+  });
+
+  it('clears the featured cache when an advert is approved or stopped, so Discover updates at once', async () => {
+    await svc.approve('ad1', 'staff1');
+    expect(cache.delGlobal).toHaveBeenCalledWith('discover:featured:live');
+    cache.delGlobal.mockClear();
+    repos.advert.findOne.mockResolvedValue(
+      advert({ status: AdvertStatus.APPROVED }),
+    );
+    await svc.stop('ad1', 'staff1', 'Broke the rules.');
+    expect(cache.delGlobal).toHaveBeenCalledWith('discover:featured:live');
   });
 });

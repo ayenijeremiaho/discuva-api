@@ -4,22 +4,23 @@ import { DataSource } from 'typeorm';
 import { CacheService } from '../../utility/service/cache.service';
 import {
   ADVERT_COUNT_TTL_SECONDS,
+  FEATURED_LIVE_KEY,
   AdvertStatus,
   advertCountKey,
 } from '../adverts.constants';
 import { PlatformSettingsService } from '../../platform-admin/service/platform-settings.service';
 import { PlatformSettingKey } from '../../platform-admin/enum/platform-setting-key.enum';
 
-const LIVE_KEY = 'discover:featured:live';
 const CACHE_SECONDS = 300;
 const KM_PER_DEG = 111.32;
-const PER_PLACE = 3;
 const DAY_MS = 86_400_000;
 const MAX_SHOWN = 12;
 
 interface LiveRow {
   advertId: string;
+  tenantId: string;
   place: string;
+  slots: number;
   headline: string;
   imageUrl: string | null;
   latitude: number;
@@ -61,9 +62,15 @@ export class AdvertPublicService {
   ) {}
 
   // The places with their cards, and how long the web may remember a tap for credit.
-  async featured(lat?: number, lng?: number, excludeEventId?: string) {
+  // `shown`: the churches Discover shows right now (null = all), so Off and Test modes apply to adverts too.
+  async featured(
+    lat?: number,
+    lng?: number,
+    excludeEventId?: string,
+    shown: Set<string> | null = null,
+  ) {
     const [places, credit] = await Promise.all([
-      this.cards(lat, lng, excludeEventId),
+      this.cards(lat, lng, excludeEventId, shown),
       this.creditRules(),
     ]);
     return { places, credit };
@@ -126,45 +133,55 @@ export class AdvertPublicService {
     lat?: number,
     lng?: number,
     excludeEventId?: string,
+    shown: Set<string> | null = null,
   ): Promise<Record<string, FeaturedCard[]>> {
-    if (lat === undefined || lng === undefined) return {};
+    if (lat === undefined || lng === undefined || shown?.size === 0) return {};
     const live = await this.live();
     const cos = Math.cos((lat * Math.PI) / 180);
-    const out: Record<string, FeaturedCard[]> = {};
+    const candidates: Record<string, { r: LiveRow; km: number }[]> = {};
     for (const r of live) {
       if (r.eventId === excludeEventId) continue;
+      if (shown && !shown.has(r.tenantId)) continue;
       const km =
         KM_PER_DEG *
         Math.sqrt((r.latitude - lat) ** 2 + ((r.longitude - lng) * cos) ** 2);
       if (km > r.radiusKm) continue;
-      const list = (out[r.place] ??= []);
-      if (list.length >= PER_PLACE || list.some((c) => c.eventId === r.eventId))
-        continue;
-      list.push({
-        advertId: r.advertId,
-        eventId: r.eventId,
-        headline: r.headline,
-        imageUrl: r.imageUrl,
-        title: r.title,
-        startsAt: r.startsAt,
-        timezone: r.timezone,
-        town: r.town,
-        venueName: r.venueName,
-        church: { address: r.churchAddress, name: r.churchName },
-        latitude: r.latitude,
-        longitude: r.longitude,
-        distanceKm: Math.round(km * 10) / 10,
-      });
+      (candidates[r.place] ??= []).push({ r, km });
+    }
+    const out: Record<string, FeaturedCard[]> = {};
+    for (const [place, list] of Object.entries(candidates)) {
+      // Every advert sold for a place fits its slots; overlapping areas can bring more, so they take turns per view.
+      const cards: FeaturedCard[] = [];
+      for (const { r, km } of shuffle(list)) {
+        if (cards.length >= r.slots) break;
+        if (cards.some((c) => c.eventId === r.eventId)) continue;
+        cards.push({
+          advertId: r.advertId,
+          eventId: r.eventId,
+          headline: r.headline,
+          imageUrl: r.imageUrl,
+          title: r.title,
+          startsAt: r.startsAt,
+          timezone: r.timezone,
+          town: r.town,
+          venueName: r.venueName,
+          church: { address: r.churchAddress, name: r.churchName },
+          latitude: r.latitude,
+          longitude: r.longitude,
+          distanceKm: Math.round(km * 10) / 10,
+        });
+      }
+      out[place] = cards.sort((x, y) => x.distanceKm - y.distanceKm);
     }
     return out;
   }
 
   // "Today" is the church's own day; the ±1 day range keeps the (day, place_code) index in use.
   private async live(): Promise<LiveRow[]> {
-    const hit = await this.cache.getGlobal<LiveRow[]>(LIVE_KEY);
+    const hit = await this.cache.getGlobal<LiveRow[]>(FEATURED_LIVE_KEY);
     if (hit !== undefined) return hit;
     const rows: LiveRow[] = await this.dataSource.query(
-      `SELECT a.id AS "advertId", d.place_code AS place, a.headline, COALESCE(a.image_url, e.poster_url) AS "imageUrl",
+      `SELECT a.id AS "advertId", a.tenant_id AS "tenantId", d.place_code AS place, COALESCE(p.slots_per_area_day, 1) AS slots, a.headline, COALESCE(a.image_url, e.poster_url) AS "imageUrl",
               a.latitude, a.longitude, a.radius_km AS "radiusKm", e.event_id AS "eventId", e.title,
               e.starts_at AS "startsAt", COALESCE(t.timezone, 'UTC') AS timezone, e.town, e.venue_name AS "venueName",
               l.address AS "churchAddress", l.name AS "churchName"
@@ -173,18 +190,28 @@ export class AdvertPublicService {
          JOIN tenants t ON t.id = a.tenant_id AND t.is_active = true AND t.archived_at IS NULL AND t.closed_at IS NULL
          JOIN discover_events e ON e.tenant_id = a.tenant_id AND e.event_id = a.event_id AND e.hidden_at IS NULL AND e.ends_at > now()
          JOIN discover_listings l ON l.tenant_id = a.tenant_id AND l.hidden_at IS NULL
+         LEFT JOIN ad_places p ON p.code = d.place_code
         WHERE d.active
           AND d.day BETWEEN current_date - 1 AND current_date + 1
-          AND d.day = (now() AT TIME ZONE COALESCE(t.timezone, 'UTC'))::date
-        ORDER BY md5(a.id::text || current_date::text)`,
+          AND d.day = (now() AT TIME ZONE COALESCE(t.timezone, 'UTC'))::date`,
       [AdvertStatus.APPROVED],
     );
     const value = rows.map((r) => ({
       ...r,
+      slots: Number(r.slots),
       latitude: Number(r.latitude),
       longitude: Number(r.longitude),
     }));
-    this.cache.setGlobal(LIVE_KEY, value, CACHE_SECONDS);
+    this.cache.setGlobal(FEATURED_LIVE_KEY, value, CACHE_SECONDS);
     return value;
   }
+}
+
+function shuffle<T>(list: T[]): T[] {
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
 }

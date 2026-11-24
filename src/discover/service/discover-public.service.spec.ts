@@ -124,6 +124,15 @@ describe('DiscoverPublicService', () => {
     await expect(service.listing('grace')).rejects.toThrow(NotFoundException);
   });
 
+  it('names the churches the public sees: all at On, the test list at Test, none at Off', async () => {
+    settings.getNumber.mockResolvedValue(2);
+    expect(await service.shownTenants()).toBeNull();
+    settings.getNumber.mockResolvedValue(1);
+    expect(await service.shownTenants()).toEqual(new Set(['t1']));
+    settings.getNumber.mockResolvedValue(0);
+    expect(await service.shownTenants()).toEqual(new Set());
+  });
+
   it('says Discover is available only when it is on for everyone', async () => {
     expect(await service.available()).toEqual({ on: true });
     settings.getNumber.mockResolvedValue(1);

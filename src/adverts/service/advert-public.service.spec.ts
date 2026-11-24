@@ -2,7 +2,9 @@ import { AdvertPublicService } from './advert-public.service';
 
 const row = (over: Record<string, unknown>) => ({
   advertId: 'ad1',
+  tenantId: 't1',
   place: 'V1',
+  slots: 2,
   headline: 'Night of Worship',
   imageUrl: null,
   latitude: 6.6,
@@ -71,6 +73,83 @@ describe('AdvertPublicService', () => {
     expect(ds.query.mock.calls[0][0]).toContain(
       'd.day BETWEEN current_date - 1',
     );
+  });
+
+  describe('several adverts for one place', () => {
+    // Six map pins sold in one town, all reaching the visitor.
+    const pins = (n: number, slots: number) =>
+      Array.from({ length: n }, (_, i) =>
+        row({
+          advertId: `pin${i}`,
+          eventId: `ev${i}`,
+          place: 'S3',
+          slots,
+          latitude: 6.6 + i * 0.001,
+        }),
+      );
+
+    it('shows every advert sold for a place, up to its slots, nearest first', async () => {
+      ds.query.mockResolvedValue(pins(6, 6));
+      const { places } = await svc.featured(6.6, 3.35);
+      expect(places.S3).toHaveLength(6);
+      const km = places.S3.map((c) => c.distanceKm);
+      expect(km).toEqual([...km].sort((a, b) => a - b));
+    });
+
+    it('never shows more than the place sells, even when neighbouring areas overlap', async () => {
+      ds.query.mockResolvedValue(pins(5, 2));
+      const { places } = await svc.featured(6.6, 3.35);
+      expect(places.S3).toHaveLength(2);
+    });
+
+    it('lets overlapping adverts take turns, so each one is seen', async () => {
+      ds.query.mockResolvedValue(pins(5, 2));
+      cache.getGlobal.mockImplementation(async () =>
+        cache.setGlobal.mock.calls.length
+          ? cache.setGlobal.mock.calls[0][1]
+          : undefined,
+      );
+      const seen = new Set<string>();
+      for (let i = 0; i < 200; i++) {
+        const { places } = await svc.featured(6.6, 3.35);
+        places.S3.forEach((c) => seen.add(c.advertId));
+      }
+      expect(seen.size).toBe(5);
+    });
+
+    it('never shows one event twice in a place', async () => {
+      ds.query.mockResolvedValue([
+        row({ advertId: 'a', eventId: 'same', slots: 3 }),
+        row({ advertId: 'b', eventId: 'same', slots: 3 }),
+        row({ advertId: 'c', eventId: 'other', slots: 3 }),
+      ]);
+      const { places } = await svc.featured(6.6, 3.35);
+      expect(places.V1.map((c) => c.eventId).sort()).toEqual(['other', 'same']);
+    });
+
+    it('reads each place slot count from the places table', async () => {
+      await svc.featured(6.6, 3.35);
+      expect(ds.query.mock.calls[0][0]).toContain(
+        'LEFT JOIN ad_places p ON p.code = d.place_code',
+      );
+    });
+  });
+
+  it('follows the Discover switch: no adverts at Off, only test churches at Test', async () => {
+    ds.query.mockResolvedValue([
+      row({ advertId: 'mine', tenantId: 't1' }),
+      row({ advertId: 'theirs', tenantId: 't2', eventId: 'e2' }),
+    ]);
+    expect(
+      (await svc.featured(6.6, 3.35, undefined, new Set())).places,
+    ).toEqual({});
+    const test = await svc.featured(6.6, 3.35, undefined, new Set(['t1']));
+    expect(test.places.V1.map((c) => c.advertId)).toEqual(['mine']);
+    const all = await svc.featured(6.6, 3.35, undefined, null);
+    expect(all.places.V1.map((c) => c.advertId).sort()).toEqual([
+      'mine',
+      'theirs',
+    ]);
   });
 
   it('shows nothing without a point', async () => {

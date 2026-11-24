@@ -72,8 +72,9 @@ export class DiscoverPublicController {
 
   // Featured adverts running today near a point, by place; always labelled Featured by the web.
   @Get('featured')
-  featured(@Query() q: DiscoverFeaturedDto) {
-    return this.adverts.featured(q.lat, q.lng, q.exclude);
+  async featured(@Query() q: DiscoverFeaturedDto) {
+    const shown = await this.discover.shownTenants();
+    return this.adverts.featured(q.lat, q.lng, q.exclude, shown);
   }
 
   // Counted in Redis only; nothing about the visitor is stored.

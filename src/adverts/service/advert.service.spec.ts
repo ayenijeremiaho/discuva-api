@@ -263,4 +263,26 @@ describe('AdvertService', () => {
     });
     await expect(svc.cancel('ad1')).rejects.toThrow(BadRequestException);
   });
+
+  it('resubmits only from "needs changes", even if the deadline declined it after it was read', async () => {
+    repos.advert.findOneBy.mockResolvedValue({
+      id: 'ad1',
+      tenantId: 't1',
+      status: AdvertStatus.NEEDS_CHANGES,
+      imageUrl: null,
+    });
+    repos.advert.update.mockResolvedValueOnce({ affected: 1 });
+    await expect(
+      svc.resubmit('ad1', { headline: 'Night of Worship · fixed' }),
+    ).resolves.toEqual({ status: AdvertStatus.SUBMITTED });
+    expect(repos.advert.update).toHaveBeenCalledWith(
+      { id: 'ad1', status: AdvertStatus.NEEDS_CHANGES },
+      expect.objectContaining({ status: AdvertStatus.SUBMITTED }),
+    );
+
+    repos.advert.update.mockResolvedValueOnce({ affected: 0 });
+    await expect(
+      svc.resubmit('ad1', { headline: 'Night of Worship · fixed' }),
+    ).rejects.toThrow('Only adverts that need changes can be resubmitted.');
+  });
 });

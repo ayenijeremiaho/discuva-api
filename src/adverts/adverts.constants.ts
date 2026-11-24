@@ -41,3 +41,6 @@ export type AdvertJob =
 export const advertCountKey = (advertId: string) =>
   `adverts:counts:${advertId}`;
 export const ADVERT_COUNT_TTL_SECONDS = 120 * 86_400;
+
+// Today's live adverts, shared by every visitor; cleared when an advert starts or stops.
+export const FEATURED_LIVE_KEY = 'discover:featured:live';

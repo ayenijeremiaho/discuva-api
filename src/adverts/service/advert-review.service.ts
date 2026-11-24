@@ -10,7 +10,7 @@ import { Queue } from 'bull';
 import { ClsService } from 'nestjs-cls';
 import { TransactionHost } from '@nestjs-cls/transactional';
 import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, EntityManager, Repository } from 'typeorm';
 import { formatInTimeZone } from 'date-fns-tz';
 import { AppClsStore } from '../../tenant/interface/tenant-cls-store.interface';
 import { runInTenantContext } from '../../tenant/utility/run-in-tenant-context';
@@ -27,6 +27,7 @@ import {
   ADVERTS_QUEUE,
   AdvertJob,
   AdvertStatus,
+  FEATURED_LIVE_KEY,
   advertCountKey,
 } from '../adverts.constants';
 import { CacheService } from '../../utility/service/cache.service';
@@ -128,13 +129,17 @@ export class AdvertReviewService {
   }
 
   async approve(id: string, staffId: string) {
-    const a = await this.open(id, [AdvertStatus.SUBMITTED]);
-    await this.advertRepo.update(a.id, {
-      status: AdvertStatus.APPROVED,
-      reviewedBy: staffId,
-      reviewedAt: new Date(),
-      reviewNote: null,
+    const a = await this.dataSource.transaction(async (manager) => {
+      const advert = await this.open(manager, id, [AdvertStatus.SUBMITTED]);
+      await manager.update(Advert, advert.id, {
+        status: AdvertStatus.APPROVED,
+        reviewedBy: staffId,
+        reviewedAt: new Date(),
+        reviewNote: null,
+      });
+      return advert;
     });
+    this.cache.delGlobal(FEATURED_LIVE_KEY);
     await this.queue.add(
       { kind: 'flush-counts', advertId: a.id },
       {
@@ -161,15 +166,18 @@ export class AdvertReviewService {
 
   // The church keeps its days and has a set time to fix it; unfixed, it's declined with every credit back.
   async needsChanges(id: string, staffId: string, note: string) {
-    const a = await this.open(id, [AdvertStatus.SUBMITTED]);
     const { fixHours } = await this.adverts.rules();
     const fixBy = new Date(Date.now() + fixHours * 3_600_000);
-    await this.advertRepo.update(a.id, {
-      status: AdvertStatus.NEEDS_CHANGES,
-      reviewNote: note,
-      fixBy,
-      reviewedBy: staffId,
-      reviewedAt: new Date(),
+    const a = await this.dataSource.transaction(async (manager) => {
+      const advert = await this.open(manager, id, [AdvertStatus.SUBMITTED]);
+      await manager.update(Advert, advert.id, {
+        status: AdvertStatus.NEEDS_CHANGES,
+        reviewNote: note,
+        fixBy,
+        reviewedBy: staffId,
+        reviewedAt: new Date(),
+      });
+      return advert;
     });
     await this.queue.add(
       { kind: 'fix-expired', advertId: a.id, fixBy: fixBy.toISOString() },
@@ -191,24 +199,27 @@ export class AdvertReviewService {
   }
 
   async reject(id: string, staffId: string, reason: string) {
-    const a = await this.open(id, [
-      AdvertStatus.SUBMITTED,
-      AdvertStatus.NEEDS_CHANGES,
-    ]);
-    const returned = await this.dataSource.transaction(async (manager) => {
-      await manager.update(Advert, a.id, {
-        reviewNote: reason,
-        reviewedBy: staffId,
-        reviewedAt: new Date(),
-      });
-      return this.adverts.release(
-        manager,
-        a,
-        AdvertStatus.REJECTED,
-        CreditReason.ADVERT_REJECTED,
-        null,
-      );
-    });
+    const { a, returned } = await this.dataSource.transaction(
+      async (manager) => {
+        const a = await this.open(manager, id, [
+          AdvertStatus.SUBMITTED,
+          AdvertStatus.NEEDS_CHANGES,
+        ]);
+        await manager.update(Advert, a.id, {
+          reviewNote: reason,
+          reviewedBy: staffId,
+          reviewedAt: new Date(),
+        });
+        const returned = await this.adverts.release(
+          manager,
+          a,
+          AdvertStatus.REJECTED,
+          CreditReason.ADVERT_REJECTED,
+          null,
+        );
+        return { a, returned };
+      },
+    );
     await this.decided(
       a,
       staffId,
@@ -221,30 +232,34 @@ export class AdvertReviewService {
 
   // An approved advert that breaks the rules later: stopped now, days from today on come back as credits.
   async stop(id: string, staffId: string, reason: string) {
-    const a = await this.open(id, [AdvertStatus.APPROVED]);
-    const tenant = await this.tenantRepo.findOne({
-      where: { id: a.tenantId },
-      select: { id: true, timezone: true },
-    });
-    const today = formatInTimeZone(
-      new Date(),
-      tenant?.timezone || 'UTC',
-      'yyyy-MM-dd',
+    const { a, returned } = await this.dataSource.transaction(
+      async (manager) => {
+        const a = await this.open(manager, id, [AdvertStatus.APPROVED]);
+        const tenant = await manager.findOne(Tenant, {
+          where: { id: a.tenantId },
+          select: { id: true, timezone: true },
+        });
+        const today = formatInTimeZone(
+          new Date(),
+          tenant?.timezone || 'UTC',
+          'yyyy-MM-dd',
+        );
+        await manager.update(Advert, a.id, {
+          reviewNote: reason,
+          reviewedBy: staffId,
+          reviewedAt: new Date(),
+        });
+        const returned = await this.adverts.release(
+          manager,
+          a,
+          AdvertStatus.STOPPED,
+          CreditReason.ADVERT_STOPPED,
+          today,
+        );
+        return { a, returned };
+      },
     );
-    const returned = await this.dataSource.transaction(async (manager) => {
-      await manager.update(Advert, a.id, {
-        reviewNote: reason,
-        reviewedBy: staffId,
-        reviewedAt: new Date(),
-      });
-      return this.adverts.release(
-        manager,
-        a,
-        AdvertStatus.STOPPED,
-        CreditReason.ADVERT_STOPPED,
-        today,
-      );
-    });
+    this.cache.delGlobal(FEATURED_LIVE_KEY);
     await this.decided(
       a,
       staffId,
@@ -257,24 +272,28 @@ export class AdvertReviewService {
 
   // Bull job at the fix deadline: still not fixed means declined, credits back.
   async fixExpired(job: Extract<AdvertJob, { kind: 'fix-expired' }>) {
-    const a = await this.advertRepo.findOne({
-      where: { id: job.advertId },
-      relations: ['days'],
-    });
-    if (
-      a?.status !== AdvertStatus.NEEDS_CHANGES ||
-      a.fixBy?.toISOString() !== job.fixBy
-    )
-      return;
-    const returned = await this.dataSource.transaction((manager) =>
-      this.adverts.release(
+    const done = await this.dataSource.transaction(async (manager) => {
+      const a = await manager.findOne(Advert, {
+        where: { id: job.advertId },
+        relations: ['days'],
+        lock: { mode: 'pessimistic_write', tables: ['adverts'] },
+      });
+      if (
+        a?.status !== AdvertStatus.NEEDS_CHANGES ||
+        a.fixBy?.toISOString() !== job.fixBy
+      )
+        return null;
+      const returned = await this.adverts.release(
         manager,
         a,
         AdvertStatus.REJECTED,
         CreditReason.ADVERT_REJECTED,
         null,
-      ),
-    );
+      );
+      return { a, returned };
+    });
+    if (!done) return;
+    const { a, returned } = done;
     await this.email(
       a,
       'Your advert was not fixed in time',
@@ -383,10 +402,16 @@ export class AdvertReviewService {
     return { version, url };
   }
 
-  private async open(id: string, allowed: AdvertStatus[]) {
-    const a = await this.advertRepo.findOne({
+  // Locks the row for the caller's transaction, so two decisions on one advert (or a decision and the church's cancel) can't interleave.
+  private async open(
+    manager: EntityManager,
+    id: string,
+    allowed: AdvertStatus[],
+  ) {
+    const a = await manager.findOne(Advert, {
       where: { id },
       relations: ['days'],
+      lock: { mode: 'pessimistic_write', tables: ['adverts'] },
     });
     if (!a) throw new NotFoundException('Advert not found.');
     if (!allowed.includes(a.status))

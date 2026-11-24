@@ -357,13 +357,21 @@ export class AdvertService {
       throw new BadRequestException(
         'Only adverts that need changes can be resubmitted.',
       );
-    await this.advertRepo.update(advert.id, {
-      headline: dto.headline.trim(),
-      imageUrl: dto.imageUrl ?? advert.imageUrl,
-      flags: riskyPhrases(dto.headline),
-      status: AdvertStatus.SUBMITTED,
-      fixBy: null,
-    });
+    // Only from "needs changes": the fix deadline may have declined it since it was read.
+    const res = await this.advertRepo.update(
+      { id: advert.id, status: AdvertStatus.NEEDS_CHANGES },
+      {
+        headline: dto.headline.trim(),
+        imageUrl: dto.imageUrl ?? advert.imageUrl,
+        flags: riskyPhrases(dto.headline),
+        status: AdvertStatus.SUBMITTED,
+        fixBy: null,
+      },
+    );
+    if (!res.affected)
+      throw new BadRequestException(
+        'Only adverts that need changes can be resubmitted.',
+      );
     return { status: AdvertStatus.SUBMITTED };
   }
 

@@ -4654,11 +4654,40 @@
                 "adjustments"
               ]
             },
-            "description": "credits:adjust. Above the approval setting it waits for a second staff member.",
+            "description": "credits:adjust. Above the approval setting it waits for a second staff member. `kind`: `paid` (default) or `promo` (welcome/free credits). A negative amount takes back only what is left of that kind: the response's `appliedAmount` is what was really removed and `short` is how many were already spent; 409 when none of that kind is left.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"tenantId\": \"{{platformTenantId}}\",\n  \"amount\": 20,\n  \"reason\": \"Goodwill after an outage\"\n}"
+              "raw": "{\n  \"tenantId\": \"{{platformTenantId}}\",\n  \"amount\": 20,\n  \"reason\": \"Goodwill after an outage\",\n  \"kind\": \"paid\"\n}"
             }
+          }
+        },
+        {
+          "name": "Refund a billing session (credit pack takes credits back)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amountCents\": 250000\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/platform/billing-sessions/{{billingSessionId}}/refund",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "billing-sessions",
+                "{{billingSessionId}}",
+                "refund"
+              ]
+            },
+            "description": "Platform admin. Refunds a completed checkout through its provider; omit amountCents for a full refund. For a credit pack, the credits it bought are taken back in the same transaction (the same share as the money on a part refund); credits already spent can't be taken. Response adds `creditsDue` and `creditsTakenBack`. If the provider refuses, nothing changes."
           }
         },
         {

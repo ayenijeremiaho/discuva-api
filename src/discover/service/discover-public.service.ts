@@ -554,6 +554,16 @@ export class DiscoverPublicService {
     return Number(row?.n ?? 0);
   }
 
+  // Whose listings, events and adverts the public sees: everyone (null), the test churches, or nobody when Discover is off.
+  async shownTenants(): Promise<Set<string> | null> {
+    const mode = await this.settings.getNumber(
+      PlatformSettingKey.DISCOVER_MODE,
+    );
+    if (mode === AccountMode.OFF) return new Set();
+    if (mode === AccountMode.ON) return null;
+    return this.accounts.testTenantIds();
+  }
+
   // Listings stay in the table at Off; this decides who is shown.
   private async scope(): Promise<{ ids: Set<string> | null; key: string }> {
     const mode = await this.settings.getNumber(
