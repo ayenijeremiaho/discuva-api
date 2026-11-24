@@ -21,6 +21,8 @@ export const DISCOVER_PAGE_SIZE = 20;
 export const DISCOVER_MAP_PINS = 200;
 const NEAR_KM = 100;
 const CACHE_SECONDS = 300;
+// Church and event pages change only when a rebuild or staff clear them, so crawlers are answered from Redis.
+const PAGE_CACHE_SECONDS = 3600;
 const KM_PER_DEG = 111.32;
 
 export type DiscoverType = 'church' | 'group';
@@ -85,6 +87,10 @@ type CachedListing =
 
 export const listingCacheKey = (address: string) =>
   `discover:listing:${address}`;
+export const eventPageCacheKey = (eventId: string) =>
+  `discover:event-page:${eventId}`;
+
+type EventPage = Awaited<ReturnType<DiscoverPublicService['loadEvent']>>;
 
 // The public directory. Reads only the shared table, so no church's own schema is touched per request.
 @Injectable()
@@ -282,6 +288,26 @@ export class DiscoverPublicService {
 
   async event(eventId: string) {
     const scope = await this.scope();
+    const key = eventPageCacheKey(eventId);
+    let page = await this.cache.getGlobal<EventPage>(key);
+    if (page === undefined) {
+      page = await this.loadEvent(eventId);
+      this.cache.setGlobal(
+        key,
+        page,
+        page.missing ? CACHE_SECONDS : PAGE_CACHE_SECONDS,
+      );
+    }
+    if (
+      page.missing ||
+      new Date(page.event.endsAt).getTime() < Date.now() ||
+      (scope.ids && !scope.ids.has(page.tenantId))
+    )
+      throw new NotFoundException('This event is not on Discover.');
+    return page.event;
+  }
+
+  private async loadEvent(eventId: string) {
     const row = await this.eventRepo
       .createQueryBuilder('e')
       .innerJoin(
@@ -305,30 +331,33 @@ export class DiscoverPublicService {
       .getRawAndEntities();
     const e = row.entities[0];
     const r = row.raw[0];
-    if (!e || (scope.ids && !scope.ids.has(e.tenantId)))
-      throw new NotFoundException('This event is not on Discover.');
+    if (!e) return { missing: true as const };
     return {
-      eventId: e.eventId,
-      title: e.title,
-      description: e.description,
-      startsAt: e.startsAt,
-      endsAt: e.endsAt,
-      posterUrl: e.posterUrl,
-      ministers: e.ministers ?? [],
-      latitude: e.latitude,
-      longitude: e.longitude,
-      approximate: e.approximate,
-      venueName: e.venueName,
-      streetAddress: e.streetAddress,
-      town: e.town,
-      timezone: r.timezone || 'UTC',
-      church: {
-        address: r.churchAddress,
-        name: r.churchName,
-        logoUrl: r.churchLogo,
-        orgType: r.orgType,
+      missing: false as const,
+      tenantId: e.tenantId,
+      event: {
+        eventId: e.eventId,
+        title: e.title,
+        description: e.description,
+        startsAt: e.startsAt,
+        endsAt: e.endsAt,
+        posterUrl: e.posterUrl,
+        ministers: e.ministers ?? [],
+        latitude: e.latitude,
+        longitude: e.longitude,
+        approximate: e.approximate,
+        venueName: e.venueName,
+        streetAddress: e.streetAddress,
+        town: e.town,
+        timezone: r.timezone || 'UTC',
+        church: {
+          address: r.churchAddress,
+          name: r.churchName,
+          logoUrl: r.churchLogo,
+          orgType: r.orgType,
+        },
+        updatedAt: e.updatedAt,
       },
-      updatedAt: e.updatedAt,
     };
   }
 
@@ -462,7 +491,7 @@ export class DiscoverPublicService {
             ),
           }
         : { missing: true };
-      this.cache.setGlobal(key, found, CACHE_SECONDS);
+      this.cache.setGlobal(key, found, PAGE_CACHE_SECONDS);
     }
     if ('missing' in found || (scope.ids && !scope.ids.has(found.tenantId))) {
       throw new NotFoundException('This listing is not on Discover.');

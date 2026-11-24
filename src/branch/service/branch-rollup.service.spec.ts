@@ -8,7 +8,6 @@ import { Tenant } from '../../tenant/entity/tenant.entity';
 import { TenantRollup } from '../entity/tenant-rollup.entity';
 import { Member } from '../../member/entity/member.entity';
 import { Attendance } from '../../attendance/entity/attendance.entity';
-import { TitheRecord } from '../../tithe/entity/tithe-record.entity';
 import { Subscription } from '../../billing/entity/subscription.entity';
 import { CacheService } from '../../utility/service/cache.service';
 
@@ -40,7 +39,6 @@ function mockQueryBuilder(raw: any) {
 }
 
 const mockAttendanceRepo = { createQueryBuilder: jest.fn() };
-const mockTitheRecordRepo = { createQueryBuilder: jest.fn() };
 
 // Real runWith/withTransaction set up AsyncLocalStorage + a DB transaction —
 // neither is what this spec is testing (trusted elsewhere, e.g. the YouTube
@@ -73,10 +71,6 @@ describe('BranchRollupService', () => {
           useValue: mockAttendanceRepo,
         },
         {
-          provide: getRepositoryToken(TitheRecord),
-          useValue: mockTitheRecordRepo,
-        },
-        {
           provide: getRepositoryToken(Subscription),
           useValue: mockSubscriptionRepo,
         },
@@ -92,8 +86,8 @@ describe('BranchRollupService', () => {
       mockAttendanceRepo.createQueryBuilder.mockReturnValue(
         mockQueryBuilder({ total: '100', attended: '80' }),
       );
-      mockTitheRecordRepo.createQueryBuilder.mockReturnValue(
-        mockQueryBuilder({ total: '500000.00' }),
+      mockTxHost.tx.query.mockImplementation(async (sql: string) =>
+        sql.includes('giving_total') ? [{ amount: '500000.00' }] : [],
       );
       mockRollupRepo.save.mockResolvedValue({});
 
@@ -112,6 +106,9 @@ describe('BranchRollupService', () => {
       expect(mockTxHost.tx.query).toHaveBeenCalledWith(
         expect.stringContaining('SET LOCAL search_path'),
       );
+      expect(mockTxHost.tx.query).toHaveBeenCalledWith(
+        expect.stringContaining('FROM giving_total'),
+      );
       expect(mockRollupRepo.save).toHaveBeenCalledWith(
         expect.objectContaining({
           tenantId: 'tenant-1',
@@ -127,8 +124,8 @@ describe('BranchRollupService', () => {
       mockAttendanceRepo.createQueryBuilder.mockReturnValue(
         mockQueryBuilder({ total: '0', attended: '0' }),
       );
-      mockTitheRecordRepo.createQueryBuilder.mockReturnValue(
-        mockQueryBuilder({ total: '0' }),
+      mockTxHost.tx.query.mockImplementation(async (sql: string) =>
+        sql.includes('giving_total') ? [{ amount: '0.00' }] : [],
       );
       mockRollupRepo.save.mockResolvedValue({});
 

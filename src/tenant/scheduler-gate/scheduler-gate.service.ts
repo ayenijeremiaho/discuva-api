@@ -49,12 +49,16 @@ export type ActiveTenant = Pick<
 >;
 
 const TENANTS_KEY = 'scheduler:active-tenants';
-const TENANTS_TTL_SECONDS = 600;
 const HOUR_MS = 3_600_000;
 const nextDueKey = (job: GatedJob, tenantId: string) =>
   `scheduler:next-due:${job}:${tenantId}`;
 const wokenKey = (job: GatedJob, tenantId: string) =>
   `scheduler:woken:${job}:${tenantId}`;
+
+// The list is cleared on any church change; it otherwise expires on the hourly tick every gated job already wakes the database at.
+export function secondsToNextHour(now = Date.now()): number {
+  return Math.max(60, Math.ceil((HOUR_MS - (now % HOUR_MS)) / 1000));
+}
 
 export interface GatedRunResult {
   succeeded: number;
@@ -98,7 +102,7 @@ export class SchedulerGateService {
       timezone,
     }));
     this.cacheService
-      .setGlobal(TENANTS_KEY, list, TENANTS_TTL_SECONDS)
+      .setGlobal(TENANTS_KEY, list, secondsToNextHour())
       .catch(() => undefined);
     return list;
   }

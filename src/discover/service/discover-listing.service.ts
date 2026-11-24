@@ -4,14 +4,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { ClsService } from 'nestjs-cls';
 import { TransactionHost } from '@nestjs-cls/transactional';
 import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
-import {
-  In,
-  IsNull,
-  LessThanOrEqual,
-  MoreThanOrEqual,
-  Not,
-  Repository,
-} from 'typeorm';
+import { In, LessThanOrEqual, MoreThanOrEqual, Repository } from 'typeorm';
 import { formatInTimeZone } from 'date-fns-tz';
 import { Tenant } from '../../tenant/entity/tenant.entity';
 import { OrganisationTypeEnum } from '../../tenant/enum/organisation-type.enum';
@@ -40,7 +33,7 @@ import {
 } from '../discover.constants';
 import { DiscoverQueueService, LISTABLE_TYPES } from './discover-queue.service';
 import { CacheService } from '../../utility/service/cache.service';
-import { listingCacheKey } from './discover-public.service';
+import { eventPageCacheKey, listingCacheKey } from './discover-public.service';
 
 type EventRow = Omit<DiscoverEvent, 'hiddenAt' | 'hiddenReason' | 'updatedAt'>;
 
@@ -283,20 +276,27 @@ export class DiscoverListingService {
     tenantId: string,
     events: EventRow[],
   ): Promise<void> {
-    const hidden = await this.eventCopyRepo.find({
-      where: { tenantId, hiddenAt: Not(IsNull()) },
+    const before = await this.eventCopyRepo.find({
+      where: { tenantId },
       select: { eventId: true, hiddenAt: true, hiddenReason: true },
     });
-    const hide = new Map(hidden.map((h) => [h.eventId, h]));
-    await this.eventCopyRepo.delete({ tenantId });
-    if (!events.length) return;
-    await this.eventCopyRepo.insert(
-      events.map((e) => ({
-        ...e,
-        hiddenAt: hide.get(e.eventId)?.hiddenAt ?? null,
-        hiddenReason: hide.get(e.eventId)?.hiddenReason ?? null,
-      })),
+    const hide = new Map(
+      before.filter((h) => h.hiddenAt).map((h) => [h.eventId, h]),
     );
+    await this.eventCopyRepo.delete({ tenantId });
+    if (events.length)
+      await this.eventCopyRepo.insert(
+        events.map((e) => ({
+          ...e,
+          hiddenAt: hide.get(e.eventId)?.hiddenAt ?? null,
+          hiddenReason: hide.get(e.eventId)?.hiddenReason ?? null,
+        })),
+      );
+    for (const id of new Set([
+      ...before.map((b) => b.eventId),
+      ...events.map((e) => e.eventId),
+    ]))
+      this.cache.delGlobal(eventPageCacheKey(id));
   }
 
   // The admin's preview, in the church's own context: the same row a rebuild would write.

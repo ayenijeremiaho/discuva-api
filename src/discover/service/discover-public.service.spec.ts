@@ -322,6 +322,7 @@ describe('DiscoverPublicService', () => {
     });
 
     it('gives one event with all its ministers, or not found', async () => {
+      jest.useFakeTimers({ now: new Date('2026-11-19T12:00:00Z') });
       const one = await service.event('e1');
       expect(one).toMatchObject({
         title: 'Night of Worship',
@@ -332,6 +333,32 @@ describe('DiscoverPublicService', () => {
       expect(one).not.toHaveProperty('tenantId');
       eqb.getRawAndEntities.mockResolvedValue({ entities: [], raw: [] });
       await expect(service.event('e2')).rejects.toThrow(NotFoundException);
+      jest.useRealTimers();
+    });
+
+    it('answers repeat views of an event page from the cache for an hour, and drops it once it has ended', async () => {
+      jest.useFakeTimers({ now: new Date('2026-11-19T12:00:00Z') });
+      await service.event('e1');
+      await service.event('e1');
+      expect(eqb.getRawAndEntities).toHaveBeenCalledTimes(1);
+      expect(cache.setGlobal).toHaveBeenCalledWith(
+        'discover:event-page:e1',
+        expect.objectContaining({ missing: false, tenantId: 't1' }),
+        3600,
+      );
+      jest.setSystemTime(new Date('2026-11-21T12:00:00Z'));
+      await expect(service.event('e1')).rejects.toThrow(NotFoundException);
+      jest.useRealTimers();
+    });
+
+    it('remembers a missing event for five minutes only', async () => {
+      eqb.getRawAndEntities.mockResolvedValue({ entities: [], raw: [] });
+      await expect(service.event('gone')).rejects.toThrow(NotFoundException);
+      expect(cache.setGlobal).toHaveBeenCalledWith(
+        'discover:event-page:gone',
+        { missing: true },
+        300,
+      );
     });
   });
 });

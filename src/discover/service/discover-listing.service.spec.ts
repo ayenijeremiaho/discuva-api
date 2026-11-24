@@ -61,6 +61,7 @@ const occurrence = (date: string, slots = [{ audience: null }]) => ({
 });
 
 describe('DiscoverListingService', () => {
+  const cache = { delGlobal: jest.fn() };
   let service: DiscoverListingService;
   const tenantRepo = { findOne: jest.fn() };
   const listingRepo = {
@@ -116,7 +117,7 @@ describe('DiscoverListingService', () => {
       ministerRepo as any,
       eventCopyRepo as any,
       queue as any,
-      { delGlobal: jest.fn() } as any,
+      cache as any,
       cls as any,
       {} as any,
     );
@@ -395,6 +396,7 @@ describe('DiscoverListingService', () => {
       expect(rows[0].searchText).toBe(
         'night of worship grace chapel ikeja minister ada eze',
       );
+      expect(cache.delGlobal).toHaveBeenCalledWith('discover:event-page:e1');
     });
 
     it('removes all events when the church is no longer listed', async () => {

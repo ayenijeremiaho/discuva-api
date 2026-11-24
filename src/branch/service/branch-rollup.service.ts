@@ -11,7 +11,6 @@ import { TenantRollup } from '../entity/tenant-rollup.entity';
 import { Member } from '../../member/entity/member.entity';
 import { MemberStatusEnum } from '../../member/enums/member-status.enum';
 import { Attendance } from '../../attendance/entity/attendance.entity';
-import { TitheRecord } from '../../tithe/entity/tithe-record.entity';
 import { Subscription } from '../../billing/entity/subscription.entity';
 import { CacheService } from '../../utility/service/cache.service';
 
@@ -49,8 +48,6 @@ export class BranchRollupService {
     private readonly memberRepo: Repository<Member>,
     @InjectRepository(Attendance)
     private readonly attendanceRepo: Repository<Attendance>,
-    @InjectRepository(TitheRecord)
-    private readonly titheRecordRepo: Repository<TitheRecord>,
     @InjectRepository(Subscription)
     private readonly subscriptionRepo: Repository<Subscription>,
     private readonly cacheService: CacheService,
@@ -133,11 +130,11 @@ export class BranchRollupService {
         ? null
         : Math.round((attendedCount / totalCount) * 10000) / 100;
 
-    const givingRow = await this.titheRecordRepo
-      .createQueryBuilder('tithe')
-      .select('COALESCE(SUM(tithe.amount), 0)', 'total')
-      .getRawOne<{ total: string }>();
-    const totalGiving = Number.parseFloat(givingRow?.total ?? '0');
+    // Kept current by triggers on tithe_records, so this never re-sums a church's whole history.
+    const [givingRow]: { amount: string }[] = await this.txHost.tx.query(
+      `SELECT amount FROM giving_total WHERE id = 1`,
+    );
+    const totalGiving = Number.parseFloat(givingRow?.amount ?? '0');
 
     return { memberCount, attendanceRate, totalGiving };
   }
