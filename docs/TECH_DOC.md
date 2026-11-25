@@ -12372,7 +12372,7 @@ auto-start (5 min), absence marking (5 min), rental status (10 min), event remin
 5 minutes it needs to scale to zero. They now use `SchedulerGateService.forEachDueTenant(job, txHost, logger, fn)`
 (`src/tenant/scheduler-gate/`): `fn` returns when that church next needs the job (next auto-start time / event end /
 booking start or end / reminder `fire_at` / class reminder threshold or session start; "now" while something due is
-still waiting), stored in Redis as `global:scheduler:next-due:{job}:{tenantId}`. Later ticks skip that church — no
+still waiting), stored in Redis as `global:scheduler:next-due:{job}:{tenantId}`. Each tick reads every church's marker in one `MGET` (`CacheService.getManyGlobal`), so Redis commands per tick don't grow with the number of churches. Later ticks skip that church — no
 transaction, no query — until then. Safety rails: never sleeps past the top of the next hour (so a missed wake-up delays
 work by at most an hour, and all jobs wake the database together); `SchedulerGateSubscriber` (TypeORM subscriber on the
 shared DataSource) clears the marker on any insert/update/delete of the tables a job reads (`JOBS_BY_ENTITY`: service
@@ -15122,7 +15122,7 @@ auto-start (5 min), absence marking (5 min), rental status (10 min), event remin
 5 minutes it needs to scale to zero. They now use `SchedulerGateService.forEachDueTenant(job, txHost, logger, fn)`
 (`src/tenant/scheduler-gate/`): `fn` returns when that church next needs the job (next auto-start time / event end /
 booking start or end / reminder `fire_at` / class reminder threshold or session start; "now" while something due is
-still waiting), stored in Redis as `global:scheduler:next-due:{job}:{tenantId}`. Later ticks skip that church — no
+still waiting), stored in Redis as `global:scheduler:next-due:{job}:{tenantId}`. Each tick reads every church's marker in one `MGET` (`CacheService.getManyGlobal`), so Redis commands per tick don't grow with the number of churches. Later ticks skip that church — no
 transaction, no query — until then. Safety rails: never sleeps past the top of the next hour (so a missed wake-up delays
 work by at most an hour, and all jobs wake the database together); `SchedulerGateSubscriber` (TypeORM subscriber on the
 shared DataSource) clears the marker on any insert/update/delete of the tables a job reads (`JOBS_BY_ENTITY`: service

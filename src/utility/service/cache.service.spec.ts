@@ -5,6 +5,7 @@ const redis = {
   get: jest.fn(),
   set: jest.fn(),
   del: jest.fn(),
+  mget: jest.fn(),
   quit: jest.fn().mockResolvedValue('OK'),
 };
 jest.mock('ioredis', () => jest.fn(() => redis));
@@ -29,6 +30,17 @@ describe('CacheService', () => {
     await expect(cache.getOrSet('k', () => Promise.resolve(7))).resolves.toBe(
       7,
     );
+  });
+
+  it('reads many global keys in one MGET, keeping order and gaps', async () => {
+    redis.mget.mockResolvedValueOnce(['5', null]);
+    await expect(cache.getManyGlobal<number>(['a', 'b'])).resolves.toEqual([
+      5,
+      undefined,
+    ]);
+    expect(redis.mget).toHaveBeenCalledWith(['global:a', 'global:b']);
+    await expect(cache.getManyGlobal([])).resolves.toEqual([]);
+    expect(redis.mget).toHaveBeenCalledTimes(1);
   });
 
   it('closes Redis at application shutdown, after the queues finish', async () => {

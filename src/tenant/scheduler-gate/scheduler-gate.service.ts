@@ -127,6 +127,26 @@ export class SchedulerGateService {
     }
   }
 
+  // Every church's marker in one Redis read per tick, so the gate's cost doesn't grow a command per church.
+  async dueTenantIds(
+    job: GatedJob,
+    tenantIds: string[],
+    now = new Date(),
+  ): Promise<Set<string>> {
+    try {
+      const marks = await this.cacheService.getManyGlobal<number>(
+        tenantIds.map((id) => nextDueKey(job, id)),
+      );
+      return new Set(
+        tenantIds.filter(
+          (_, i) => marks[i] === undefined || now.getTime() >= marks[i],
+        ),
+      );
+    } catch {
+      return new Set(tenantIds);
+    }
+  }
+
   // Records when this church next needs the job. Null = nothing known; capped to the top of the next hour either way.
   // Skipped if the data changed while the job was running, so a concurrent write is never slept through.
   async sleepUntil(
@@ -187,8 +207,12 @@ export class SchedulerGateService {
   ): Promise<GatedRunResult> {
     const tenants = await this.activeTenants();
     const result: GatedRunResult = { succeeded: 0, failed: 0, skipped: 0 };
+    const due = await this.dueTenantIds(
+      job,
+      tenants.map((t) => t.id),
+    );
     for (const tenant of tenants) {
-      if (!(await this.shouldRun(job, tenant.id))) {
+      if (!due.has(tenant.id)) {
         result.skipped++;
         continue;
       }

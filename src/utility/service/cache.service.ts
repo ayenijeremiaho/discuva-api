@@ -199,6 +199,20 @@ export class CacheService implements OnModuleInit, OnApplicationShutdown {
     return this.getByKey<T>(this.globalKey(rawKey));
   }
 
+  // One MGET for many keys (one billed command); missing keys come back undefined, in order.
+  async getManyGlobal<T>(rawKeys: string[]): Promise<(T | undefined)[]> {
+    if (!rawKeys.length) return [];
+    const raws = await this.redis.mget(rawKeys.map((k) => this.globalKey(k)));
+    return raws.map((raw) => {
+      if (raw === null) return undefined;
+      try {
+        return JSON.parse(raw) as T;
+      } catch {
+        return raw as unknown as T;
+      }
+    });
+  }
+
   async setGlobal<T>(
     rawKey: string,
     value: T,
