@@ -105,6 +105,11 @@ export class TicketSaleService implements OnModuleInit {
   ) {}
 
   onModuleInit(): void {
+    this.giving.onReference(
+      'TKT-',
+      (tenantId, providerId, rawBody, signature) =>
+        this.handleWebhook(tenantId, providerId, rawBody, signature),
+    );
     this.health.onRecovered(
       ConnectionKind.EMAIL,
       async (tenantId, _ref, since) => {

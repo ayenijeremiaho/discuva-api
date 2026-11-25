@@ -465,6 +465,37 @@ describe('GivingCheckoutService', () => {
   });
 
   describe('handleWebhook', () => {
+    it('hands ticket and public-gift payments on the giving account to their own handlers', async () => {
+      mockConfigQB({
+        providerId: 'paystack',
+        credentialsEncrypted: { secretKey: 'sk_1' },
+      });
+      const tickets = jest.fn().mockResolvedValue(undefined);
+      const gifts = jest.fn().mockResolvedValue(undefined);
+      service.onReference('TKT-', tickets);
+      service.onReference('GIV-', gifts);
+      for (const [ref, handler] of [
+        ['TKT-NW-AAAA', tickets],
+        ['GIV-GC-AAAA', gifts],
+      ] as const) {
+        mockGivingProvider.verifyAndParseWebhook.mockReturnValue({
+          type: 'charge.succeeded',
+          providerReference: ref,
+          raw: {},
+        });
+        const body = Buffer.from('{}');
+        await service.handleWebhook('tenant-1', 'paystack', body, 'sig');
+        expect(handler).toHaveBeenCalledWith(
+          'tenant-1',
+          'paystack',
+          body,
+          'sig',
+        );
+      }
+      expect(mockCheckoutRepo.update).not.toHaveBeenCalled();
+      expect(mockManagerTx.save).not.toHaveBeenCalled();
+    });
+
     it('throws NotFoundException when no active config exists for that tenant/provider', async () => {
       mockConfigQB(null);
 

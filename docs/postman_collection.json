@@ -53174,6 +53174,305 @@
           "response": []
         }
       ]
+    },
+    {
+      "name": "Public Giving",
+      "item": [
+        {
+          "name": "Public Giving Page",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/discover/give/{{subdomain}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "discover",
+                "give",
+                "{{subdomain}}"
+              ]
+            },
+            "description": "Public. What the church's public giving page shows. on:false when switched off, unverified or with no options shown; paused:true shows bank details instead."
+          },
+          "response": [
+            {
+              "name": "OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"church\": {\n    \"name\": \"Grace Chapel\",\n    \"address\": \"grace\",\n    \"logoUrl\": null\n  },\n  \"on\": true,\n  \"currency\": \"NGN\",\n  \"minMinor\": 50000,\n  \"options\": [\n    {\n      \"id\": \"uuid\",\n      \"name\": \"Offering\",\n      \"description\": null\n    }\n  ],\n  \"paused\": false,\n  \"bankAccounts\": []\n}"
+            }
+          ]
+        },
+        {
+          "name": "Give (Public)",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/discover/give/{{subdomain}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "discover",
+                "give",
+                "{{subdomain}}"
+              ]
+            },
+            "description": "Public, 5 per hour per IP. Starts a gift on the church's own giving account; returns the gateway checkout link. Leave website empty (honeypot).",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"givingOptionId\": \"uuid\",\n  \"amountMinor\": 500000,\n  \"name\": \"Tolu Adebayo\",\n  \"email\": \"tolu@example.com\",\n  \"keepInTouch\": false\n}"
+            }
+          },
+          "response": [
+            {
+              "name": "OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"checkoutUrl\": \"https://checkout.paystack.com/...\",\n  \"reference\": \"GIV-GC-7K4Q\",\n  \"token\": \"grace.xxxx\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Public Gift Status",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/discover/give/gifts/{{giftToken}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "discover",
+                "give",
+                "gifts",
+                "{{giftToken}}"
+              ]
+            },
+            "description": "Public. The thank-you page after paying."
+          },
+          "response": [
+            {
+              "name": "OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"status\": \"paid\",\n  \"reference\": \"GIV-GC-7K4Q\",\n  \"amount\": \"₦5,000\",\n  \"purpose\": \"Offering\",\n  \"firstName\": \"Tolu\",\n  \"email\": \"tolu@example.com\",\n  \"church\": {\n    \"name\": \"Grace Chapel\",\n    \"address\": \"grace\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Public Giving Settings",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/finance/public-giving",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "finance",
+                "public-giving"
+              ]
+            },
+            "description": "ADMIN (tithe:read). Switch, smallest gift, link, options and what's ready."
+          },
+          "response": [
+            {
+              "name": "OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"isOn\": true,\n  \"minMinor\": 50000,\n  \"currency\": \"NGN\",\n  \"link\": \"https://discuva.org/give/grace\",\n  \"options\": [\n    {\n      \"id\": \"uuid\",\n      \"name\": \"Offering\",\n      \"showPublic\": true\n    }\n  ],\n  \"ready\": {\n    \"verified\": true,\n    \"givingAccount\": true,\n    \"paymentsWorking\": true,\n    \"optionsShown\": true\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Update Public Giving Settings",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/finance/public-giving",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "finance",
+                "public-giving"
+              ]
+            },
+            "description": "ADMIN (tithe:write).",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isOn\": true,\n  \"minMinor\": 50000\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Show Giving Option Publicly",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/finance/public-giving/options/{{givingOptionId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "finance",
+                "public-giving",
+                "options",
+                "{{givingOptionId}}"
+              ]
+            },
+            "description": "ADMIN (tithe:write). Shows or hides a giving option on the public page.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"showPublic\": true\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Gifts Without An Account",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/finance/public-gifts?month=2026-11&page=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "finance",
+                "public-gifts"
+              ],
+              "query": [
+                {
+                  "key": "month",
+                  "value": "2026-11"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                }
+              ]
+            },
+            "description": "ADMIN (tithe:read). Paid public gifts for a month, newest first, with totals."
+          },
+          "response": []
+        },
+        {
+          "name": "Gifts Without An Account CSV",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/finance/public-gifts.csv?month=2026-11",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "finance",
+                "public-gifts.csv"
+              ],
+              "query": [
+                {
+                  "key": "month",
+                  "value": "2026-11"
+                }
+              ]
+            },
+            "description": "ADMIN (tithe:read). The month as CSV."
+          },
+          "response": []
+        },
+        {
+          "name": "Gift Member Suggestions",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/finance/public-gifts/{{giftId}}/suggestions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "finance",
+                "public-gifts",
+                "{{giftId}}",
+                "suggestions"
+              ]
+            },
+            "description": "ADMIN (tithe:read). Members whose email matches the giver's. Never applied automatically."
+          },
+          "response": []
+        },
+        {
+          "name": "Link Gift To Member",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/finance/public-gifts/{{giftId}}/link",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "finance",
+                "public-gifts",
+                "{{giftId}}",
+                "link"
+              ]
+            },
+            "description": "ADMIN (tithe:write). Moves the gift into the member's giving history.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"memberId\": \"uuid\"\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Unlink Gift",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/finance/public-gifts/{{giftId}}/link",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "finance",
+                "public-gifts",
+                "{{giftId}}",
+                "link"
+              ]
+            },
+            "description": "ADMIN (tithe:write). Undoes a link."
+          },
+          "response": []
+        }
+      ]
     }
   ]
 }

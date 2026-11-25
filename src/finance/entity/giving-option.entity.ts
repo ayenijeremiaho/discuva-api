@@ -34,4 +34,8 @@ export class GivingOption extends BaseEntity {
 
   @Column({ type: 'boolean', default: true, name: 'is_active' })
   isActive: boolean;
+
+  // Offered on the church's public giving page, to people without an account.
+  @Column({ type: 'boolean', default: false, name: 'show_public' })
+  showPublic: boolean;
 }

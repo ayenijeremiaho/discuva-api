@@ -37,4 +37,8 @@ export class UpdateGivingOptionDto {
   @IsOptional()
   @IsBoolean()
   isActive?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  showPublic?: boolean;
 }

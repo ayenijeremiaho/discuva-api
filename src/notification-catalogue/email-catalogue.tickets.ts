@@ -164,4 +164,32 @@ export const TICKETS_EMAIL_CATALOGUE: Record<string, EmailTemplate> = {
       amountPaid: '₦10,000',
     },
   },
+  'public-gift-receipt': {
+    category: null,
+    group: 'Public giving page',
+    label: 'Gift receipt',
+    description:
+      'Sent to someone who gives on your public giving page, without an account.',
+    lockedNote:
+      'The amount, what it was for, the date, the GIV- reference and how to reach you are always included.',
+    subject: 'Thank you for your gift to {{church_name}}',
+    heading: 'Thank you, {{first_name}}',
+    message:
+      '<p>We received your gift. Thank you for your generosity and for supporting the work of {{church_name}}.</p>',
+    closing: '',
+    signoff: 'With gratitude,',
+    signature: '{{church_name}}',
+    preheader: 'We received your gift of {{amount}}.',
+    placeholders: { first_name: 'Tolu', amount: '₦5,000' },
+    toVars: (d) => ({ first_name: s(d.firstName), amount: s(d.amount) }),
+    sampleData: {
+      firstName: 'Tolu',
+      amount: '₦5,000',
+      purpose: 'Offering',
+      giftDate: '26 November 2026',
+      reference: 'GIV-GC-7K4Q',
+      churchName: 'Grace Chapel',
+      contactEmail: 'giving@example.org',
+    },
+  },
 };

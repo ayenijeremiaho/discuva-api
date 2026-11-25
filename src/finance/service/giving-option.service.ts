@@ -96,6 +96,7 @@ export class GivingOptionService {
       name: dto.name ?? givingOption.name,
       description: dto.description ?? givingOption.description,
       isActive: dto.isActive ?? givingOption.isActive,
+      showPublic: dto.showPublic ?? givingOption.showPublic,
       fund,
     });
     const saved = await this.givingOptionRepo.save(givingOption);

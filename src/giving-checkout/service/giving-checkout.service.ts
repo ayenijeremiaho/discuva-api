@@ -52,7 +52,14 @@ export interface ResolvedTicketsAccount {
   healthKind: ConnectionKind;
 }
 
-interface ResolvedGivingConfig {
+export type ReferenceHandler = (
+  tenantId: string,
+  providerId: string,
+  rawBody: Buffer,
+  signature: string,
+) => Promise<void>;
+
+export interface ResolvedGivingConfig {
   providerId: string;
   credentials: Record<string, string>;
 }
@@ -67,6 +74,7 @@ interface ResolvedGivingConfig {
 @Injectable()
 export class GivingCheckoutService {
   private readonly logger = new Logger(GivingCheckoutService.name);
+  private readonly referenceHandlers = new Map<string, ReferenceHandler>();
 
   // Only checks what the provider reported; providers that report nothing are trusted as before.
   static chargeMismatch(
@@ -176,6 +184,17 @@ export class GivingCheckoutService {
         300,
       )
       .then((cached) => cached ?? undefined);
+  }
+
+  // The giving account's own payments: what the public giving page charges through.
+  givingConfig(tenantId: string): Promise<ResolvedGivingConfig | undefined> {
+    return this.resolveActiveConfig(tenantId);
+  }
+
+  // A gateway sends every payment on an account to that account's one webhook address, so ticket and
+  // public-gift payments taken through the giving account arrive here; each module handles its own prefix.
+  onReference(prefix: string, handler: ReferenceHandler): void {
+    this.referenceHandlers.set(prefix, handler);
   }
 
   // A ticket webhook may come from the tickets account or the giving account on the same gateway: both are tried, tickets first.
@@ -421,6 +440,11 @@ export class GivingCheckoutService {
       signature,
       credentials,
     );
+
+    const ref = event.providerReference ?? '';
+    for (const [prefix, handler] of this.referenceHandlers)
+      if (ref.startsWith(prefix))
+        return handler(tenantId, providerId, rawBody, signature);
 
     if (event.type !== 'charge.succeeded' || !event.providerReference) {
       if (event.providerReference) {
