@@ -1,0 +1,16 @@
+{{#if heading}}<h1>{{ heading }}</h1>{{/if}}
+{{{ message_html }}}
+{{#if reason}}<p style="padding: 12px 14px; border-left: 3px solid #c9c4bb; background: #f7f6f2; font-style: italic;">“{{ reason }}”</p>{{/if}}
+<table class="attributes" width="100%" cellpadding="0" cellspacing="0" role="presentation">
+                      <tr>
+                        <td class="attributes_content">
+                          <table width="100%" cellpadding="0" cellspacing="0" role="presentation">
+                            {{#if paid}}<tr><td class="attributes_item"><strong>About your money:</strong> you paid {{ amountPaid }} to {{ churchName }} (ticket code {{ reference }}). {{ churchName }} received this payment and will refund you. Discuva runs the ticket page for the church but doesn't hold or refund ticket money.</td></tr>
+                            {{else}}<tr><td class="attributes_item"><strong>Your free place is cancelled.</strong> Nothing was paid (ticket code {{ reference }}).</td></tr>{{/if}}
+                            <tr><td class="attributes_item"><strong>Questions:</strong> reply to this email{{#if contactEmail}} or write to {{ contactEmail }}{{/if}}.</td></tr>
+                          </table>
+                        </td>
+                      </tr>
+                    </table>
+<p>Your ticket no longer works.{{#if paid}} You'll get another email when {{ churchName }} sends your refund.{{/if}}</p>
+{{{ closing_html }}}

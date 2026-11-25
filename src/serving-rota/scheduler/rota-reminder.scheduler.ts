@@ -85,7 +85,7 @@ export class RotaReminderScheduler {
     const duties = (await this.assignmentRepo.query(
       `SELECT ss.id::text AS slot_id, ss.name, e.name AS event_name, ss.start_time, a.member_id, a.role, d.name AS department_name
        FROM service_slots ss JOIN rota_assignments a ON a.service_slot_id = ss.id
-       JOIN events e ON e.id = ss.event_id JOIN departments d ON d.id = a.department_id
+       JOIN events e ON e.id = ss.event_id AND e.cancelled_at IS NULL JOIN departments d ON d.id = a.department_id
        JOIN members m ON m.id = a.member_id AND m.status = 'ACTIVE'
        WHERE ss.start_time > $1 AND ss.start_time <= $2
        UNION ALL

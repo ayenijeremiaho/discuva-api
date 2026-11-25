@@ -6682,7 +6682,7 @@
                 }
               ]
             },
-            "description": "ADMIN only. Cannot delete past events."
+            "description": "ADMIN only. Cannot delete past events. 409 when tickets, planned visits or adverts are attached: cancel the event instead."
           },
           "response": [
             {
@@ -6696,6 +6696,124 @@
               "status": "Not Found",
               "code": 404,
               "body": "{\n  \"statusCode\": 404,\n  \"message\": \"Event not found\"\n}"
+            },
+            {
+              "name": "409 Conflict",
+              "status": "Conflict",
+              "code": 409,
+              "body": "{\n  \"statusCode\": 409,\n  \"message\": \"This event has 42 ticket orders, 7 planned visits, so it can't be deleted. Cancel it instead: everyone is told and your records stay.\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Cancel Event Preview",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}/cancel-preview?scope=date",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events",
+                "{{eventId}}",
+                "cancel-preview"
+              ],
+              "query": [
+                {
+                  "key": "scope",
+                  "value": "date"
+                }
+              ],
+              "variable": [
+                {
+                  "key": "eventId",
+                  "value": "{{eventId}}"
+                }
+              ]
+            },
+            "description": "ADMIN (events:write). Who cancelling would tell and what happens to ticket money, planned visits and adverts. scope=date (default) or following (this and later dates of a repeating event)."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"event\": {\n    \"id\": \"uuid\",\n    \"name\": \"Youth Conference 2026\",\n    \"startTime\": \"2026-12-13T09:00:00.000Z\",\n    \"repeats\": false,\n    \"onDiscover\": true\n  },\n  \"dates\": 1,\n  \"paidOrders\": 35,\n  \"paidMinor\": 35000000,\n  \"currency\": \"NGN\",\n  \"freeOrders\": 7,\n  \"plannedVisits\": 7,\n  \"adverts\": {\n    \"adverts\": 1,\n    \"credits\": 90\n  },\n  \"members\": 120,\n  \"serving\": 4,\n  \"programme\": 3,\n  \"departments\": 1,\n  \"told\": 169,\n  \"nobodyToTell\": false\n}"
+            }
+          ]
+        },
+        {
+          "name": "Cancel Event",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events",
+                "{{eventId}}",
+                "cancel"
+              ],
+              "variable": [
+                {
+                  "key": "eventId",
+                  "value": "{{eventId}}"
+                }
+              ]
+            },
+            "description": "ADMIN (events:write). Cancels the event (scope following: this and later dates, and stops the series). Ticket holders and planned visitors are emailed, members get a push (and an email with emailMembers), adverts stop with unused credits returned, and every reminder for it stops.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"The venue is no longer available on this date.\",\n  \"scope\": \"date\",\n  \"emailMembers\": false\n}"
+            }
+          },
+          "response": [
+            {
+              "name": "201 Created",
+              "status": "Created",
+              "code": 201,
+              "body": "{\n  \"cancelled\": 1,\n  \"told\": 169,\n  \"toRefund\": 35\n}"
+            },
+            {
+              "name": "400 Already cancelled",
+              "status": "Bad Request",
+              "code": 400,
+              "body": "{\n  \"statusCode\": 400,\n  \"message\": \"This event is already cancelled.\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Cancelled Events With Refunds Due",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/events/cancelled/refunds-due",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events",
+                "cancelled",
+                "refunds-due"
+              ]
+            },
+            "description": "ADMIN (events:read). Cancelled events whose paid ticket orders aren't all marked refunded yet (at most 20)."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "[\n  {\n    \"id\": \"uuid\",\n    \"name\": \"Youth Conference 2026\",\n    \"startTime\": \"2026-12-13T09:00:00.000Z\",\n    \"toRefund\": 23\n  }\n]"
             }
           ]
         },

@@ -58,7 +58,7 @@ import { eventWhen } from '../util/event-when';
 
 type Church = Pick<
   Tenant,
-  'id' | 'schemaName' | 'subdomain' | 'name' | 'timezone'
+  'id' | 'schemaName' | 'subdomain' | 'name' | 'timezone' | 'supportEmail'
 >;
 
 export type SaleBlock =
@@ -119,7 +119,8 @@ export class TicketSaleService implements OnModuleInit {
     const church = await this.church(event.church.address);
     return this.inChurch(church, async () => {
       const settings = await this.settingsRepo.findOneBy({ eventId });
-      if (!settings?.selling) return { selling: false as const };
+      if (!settings?.selling || event.cancelledAt)
+        return { selling: false as const };
       const types = await this.activeTypes(eventId);
       const block = await this.saleBlock(church, types);
       const now = new Date();
@@ -161,6 +162,8 @@ export class TicketSaleService implements OnModuleInit {
   async buy(eventId: string, dto: BuyTicketsDto) {
     if (dto.website) return { reference: null, token: null, checkoutUrl: null };
     const event = await this.discover.event(eventId);
+    if (event.cancelledAt)
+      throw new BadRequestException('This event was cancelled.');
     const church = await this.church(event.church.address);
     const orderId = randomUUID();
     const token = this.links.token(church.subdomain, orderId);
@@ -306,6 +309,11 @@ export class TicketSaleService implements OnModuleInit {
         streetAddress: event.streetAddress,
         timezone: event.timezone,
       },
+      cancelled: event?.cancelledAt
+        ? { at: event.cancelledAt, reason: event.cancelReason }
+        : null,
+      refundedAt: order.refundedAt,
+      contactEmail: church.supportEmail,
       lines: order.items.map((i) => ({
         name: i.ticketType?.name ?? 'Ticket',
         quantity: i.quantity,
@@ -319,7 +327,7 @@ export class TicketSaleService implements OnModuleInit {
       promotions: order.keepInTouch && !order.promoOptOutAt,
       // Self check-in opens an hour before the start, at the venue or with the code shown at the entrance.
       selfCheckIn:
-        selfAllowed && event
+        selfAllowed && event && !event.cancelledAt
           ? {
               opensAt: new Date(new Date(event.startsAt).getTime() - 3_600_000),
               endsAt: event.endsAt,
@@ -493,6 +501,15 @@ export class TicketSaleService implements OnModuleInit {
         relations: ['items', 'items.ticketType'],
       });
       if (!order) return;
+      // Paid after the event was cancelled: the buyer gets the cancellation (with the refund note) instead.
+      const [ev] = (await this.orderRepo.query(
+        `SELECT cancelled_at FROM events WHERE id = $1`,
+        [order.eventId],
+      )) as { cancelled_at: Date | null }[];
+      if (ev?.cancelled_at) {
+        await this.notices.cancelled(order.eventId);
+        return;
+      }
       await this.sendConfirmation(church, order, token);
       await this.notices
         .ensureReminder(order.eventId)
@@ -754,6 +771,7 @@ export class TicketSaleService implements OnModuleInit {
         subdomain: true,
         name: true,
         timezone: true,
+        supportEmail: true,
       },
     });
     if (!church) throw new NotFoundException('This event is not on Discover.');

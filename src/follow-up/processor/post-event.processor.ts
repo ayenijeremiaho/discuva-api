@@ -100,6 +100,7 @@ export class PostEventProcessor {
       this.logger.warn(`Event ${eventId} not found; skipping post-event job`);
       return;
     }
+    if (event.cancelledAt) return;
 
     const attendances = await this.attendanceRepo.find({
       where: { event: { id: eventId } },
@@ -197,7 +198,7 @@ export class PostEventProcessor {
 
   private async sendThankYou(eventId: string): Promise<void> {
     const event = await this.eventRepo.findOne({ where: { id: eventId } });
-    if (!event || event.thankYouSentAt) return;
+    if (!event || event.thankYouSentAt || event.cancelledAt) return;
 
     const attended = await this.attendanceRepo.find({
       where: {

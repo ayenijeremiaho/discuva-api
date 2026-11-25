@@ -78,6 +78,6 @@ import {
     TicketsSubscriber,
     TicketsProcessor,
   ],
-  exports: [TicketSaleService],
+  exports: [TicketSaleService, TicketNoticeService],
 })
 export class TicketsModule {}

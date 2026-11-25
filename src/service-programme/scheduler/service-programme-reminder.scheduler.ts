@@ -85,6 +85,7 @@ export class ServiceProgrammeReminderScheduler {
       })
       .andWhere('programme.publishedAt IS NOT NULL')
       .andWhere('slot.reminder_sent_at IS NULL')
+      .andWhere('event.cancelled_at IS NULL')
       .andWhere(
         '(slot.member_id IS NOT NULL OR slot.department_id IS NOT NULL)',
       )

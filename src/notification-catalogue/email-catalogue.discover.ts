@@ -93,6 +93,39 @@ export const DISCOVER_EMAIL_CATALOGUE: Record<string, EmailTemplate> = {
       listingUrl: 'https://discuva.org/discover/sample',
     },
   },
+  'discover-visit-event-cancelled': {
+    category: null,
+    group: 'Discover',
+    label: 'Event cancelled',
+    description:
+      'Sent to people who planned to attend an event when you cancel it.',
+    lockedNote: 'Your reason and a link to your listing are always included.',
+    subject: 'Cancelled: {{event_title}}',
+    heading: 'Please don’t travel, {{first_name}}',
+    message:
+      '<p>{{church_name}} has cancelled {{event_title}} on {{event_date}}, so please don’t make the trip. We are sorry for the change of plans.</p>',
+    closing: '',
+    signoff: 'With apologies,',
+    signature: '{{church_name}}',
+    preheader: '{{event_title}} on {{event_date}} has been cancelled.',
+    placeholders: {
+      first_name: 'Tolu',
+      event_title: 'Youth Conference',
+      event_date: 'Saturday 13 December · 10:00 am',
+    },
+    toVars: (d) => ({
+      first_name: s(d.firstName),
+      event_title: s(d.eventTitle),
+      event_date: s(d.eventDate),
+    }),
+    sampleData: {
+      firstName: 'Tolu',
+      eventTitle: 'Youth Conference',
+      eventDate: 'Saturday 13 December · 10:00 am',
+      reason: 'The venue is no longer available on this date.',
+      listingUrl: 'https://discuva.org/discover/sample',
+    },
+  },
   'discover-join-approved': {
     category: null,
     group: 'Discover',

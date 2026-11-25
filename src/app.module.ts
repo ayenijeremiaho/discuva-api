@@ -84,6 +84,7 @@ import { NetworkShareModule } from './network-share/network-share.module';
 import { DiscoverModule } from './discover/discover.module';
 import { ConnectionHealthModule } from './connection-health/connection-health.module';
 import { TicketsModule } from './tickets/tickets.module';
+import { EventCancelModule } from './event-cancel/event-cancel.module';
 import { CreditsModule } from './credits/credits.module';
 import { AdvertsModule } from './adverts/adverts.module';
 import { NetworkOverseerModule } from './network-overseer/network-overseer.module';
@@ -270,6 +271,7 @@ import { MemberDirectoryModule } from './member-directory/member-directory.modul
     DiscoverModule,
     ConnectionHealthModule,
     TicketsModule,
+    EventCancelModule,
     CreditsModule,
     AdvertsModule,
     NetworkOverseerModule,

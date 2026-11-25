@@ -19,6 +19,7 @@ import { Tenant } from '../../tenant/entity/tenant.entity';
 import { OrganisationTypeEnum } from '../../tenant/enum/organisation-type.enum';
 import { AppClsStore } from '../../tenant/interface/tenant-cls-store.interface';
 import { runInTenantContext } from '../../tenant/utility/run-in-tenant-context';
+import { afterCommit } from '../../tenant/utility/after-commit';
 import { EventSeries } from '../../event/entity/event-series.entity';
 import { Event } from '../../event/entity/event.entity';
 import { EventAudienceEnum } from '../../event/enums/event-audience.enum';
@@ -361,6 +362,68 @@ export class DiscoverVisitService {
         },
       );
     });
+  }
+
+  // The event was cancelled: each expected visitor is told once, and their reminder and follow-up are dropped.
+  async eventCancelled(eventId: string): Promise<number> {
+    const tenantId = this.cls.get('tenantId');
+    const church = await this.church(undefined, tenantId);
+    const event = await this.eventRepo.findOne({
+      where: { id: eventId },
+      select: { id: true, name: true, startTime: true, cancelReason: true },
+    });
+    if (!event) return 0;
+    const visits = await this.visitRepo
+      .createQueryBuilder('v')
+      .select(['v.id', 'v.name', 'v.email'])
+      .where('v.event_id = :eventId', { eventId })
+      .andWhere('v.status IN (:...open)', {
+        open: [PlannedVisitStatus.EXPECTED, PlannedVisitStatus.REQUESTED],
+      })
+      .getMany();
+    if (!visits.length) return 0;
+    await this.visitRepo.update(
+      visits.map((v) => v.id),
+      { status: PlannedVisitStatus.CANCELLED, decidedAt: new Date() },
+    );
+    const listing = await this.listingRepo.findOne({
+      where: { tenantId },
+      select: { tenantId: true, address: true },
+    });
+    afterCommit(this.cls, () =>
+      this.toldCancelled(visits, event, church, listing),
+    );
+    return visits.length;
+  }
+
+  private async toldCancelled(
+    visits: Pick<PlannedVisit, 'id' | 'name' | 'email'>[],
+    event: Pick<Event, 'name' | 'startTime' | 'cancelReason'>,
+    church: Church,
+    listing: Pick<DiscoverListing, 'address'> | null,
+  ): Promise<void> {
+    for (const v of visits) {
+      await this.unschedule(v.id);
+      this.sendVisitor(
+        v.email,
+        'discover-visit-event-cancelled',
+        `Cancelled: ${event.name}`,
+        {
+          firstName: v.name.split(/\s+/)[0],
+          eventTitle: event.name,
+          eventDate: formatInTimeZone(
+            event.startTime,
+            church.timezone || 'UTC',
+            'EEEE d MMMM · h:mm aaa',
+          ),
+          reason: event.cancelReason ?? '',
+          churchName: church.name,
+          listingUrl: listing
+            ? `${this.webUrl()}/discover/${listing.address}`
+            : null,
+        },
+      );
+    }
   }
 
   // Expired visits drop out of the list; the expiry is a church setting.

@@ -16,6 +16,33 @@ function pick(map: Record<string, string>) {
 }
 
 export const EXTRA_EMAIL_CATALOGUE: Record<string, EmailTemplate> = {
+  'event-cancelled': {
+    category: EmailCategory.EVENT_REMINDER,
+    label: 'Event cancelled',
+    description:
+      'Sent to the people an event is for when you cancel it and tick “Also email them”.',
+    lockedNote: 'Your reason is always included.',
+    subject: 'Cancelled: {{event_name}}',
+    heading: '{{event_name}} is cancelled',
+    message: '<p>{{event_name}} on {{event_date}} has been cancelled.</p>',
+    closing: '',
+    signoff: 'God bless you,',
+    signature: '{{church_name}}',
+    preheader: '{{event_name}} on {{event_date}} has been cancelled.',
+    placeholders: {
+      event_name: "Men's Breakfast",
+      event_date: 'Saturday 6 December · 8:00 am',
+    },
+    toVars: pick({
+      event_name: 'eventName',
+      event_date: 'eventDate',
+    }),
+    sampleData: {
+      eventName: "Men's Breakfast",
+      eventDate: 'Saturday 6 December · 8:00 am',
+      reason: 'Moved to next month because of the end-of-year programme.',
+    },
+  },
   'account-deactivated': {
     category: null,
     label: 'Account deactivated',

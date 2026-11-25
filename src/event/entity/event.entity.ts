@@ -68,6 +68,20 @@ export class Event extends BaseEntity {
   @Column({ name: 'thank_you_sent_at', nullable: true, type: 'timestamptz' })
   thankYouSentAt: Date | null;
 
+  @Column({ name: 'cancelled_at', type: 'timestamptz', nullable: true })
+  cancelledAt: Date | null;
+
+  @Column({
+    name: 'cancel_reason',
+    type: 'varchar',
+    length: 500,
+    nullable: true,
+  })
+  cancelReason: string | null;
+
+  @Column({ name: 'cancelled_by', type: 'uuid', nullable: true })
+  cancelledBy: string | null;
+
   @Column({ nullable: true })
   @Index()
   recurringEventId: string;

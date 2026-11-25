@@ -93,6 +93,7 @@ describe('TicketSaleService', () => {
         findOne: jest.fn(),
         findOneBy: jest.fn(),
         createQueryBuilder: jest.fn(),
+        query: jest.fn().mockResolvedValue([{ cancelled_at: null }]),
       },
       item: { create: jest.fn((v) => v) },
       admin: {},

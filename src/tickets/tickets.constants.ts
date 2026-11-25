@@ -43,6 +43,18 @@ export type TicketJob =
       eventId: string;
     }
   | {
+      kind: 'event-cancelled';
+      tenantId: string;
+      schemaName: string;
+      eventId: string;
+    }
+  | {
+      kind: 'refund-sent';
+      tenantId: string;
+      schemaName: string;
+      orderId: string;
+    }
+  | {
       kind: 'message';
       tenantId: string;
       schemaName: string;

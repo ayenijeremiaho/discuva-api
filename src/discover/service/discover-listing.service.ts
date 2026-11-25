@@ -180,6 +180,8 @@ export class DiscoverListingService {
         startTime: true,
         endTime: true,
         posterUrl: true,
+        cancelledAt: true,
+        cancelReason: true,
         serviceSlots: {
           id: true,
           startTime: true,
@@ -244,6 +246,8 @@ export class DiscoverListingService {
         description: e.description?.slice(0, 2000) || null,
         startsAt: e.startTime,
         endsAt: e.endTime,
+        cancelledAt: e.cancelledAt ?? null,
+        cancelReason: e.cancelledAt ? e.cancelReason : null,
         latitude:
           lat === null || lat === undefined
             ? null

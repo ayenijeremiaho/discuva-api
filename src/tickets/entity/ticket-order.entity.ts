@@ -116,6 +116,20 @@ export class TicketOrder extends BaseEntity {
   })
   checkinMethod: string | null;
 
+  @Column({
+    name: 'cancel_notice_sent_at',
+    type: 'timestamptz',
+    nullable: true,
+  })
+  cancelNoticeSentAt: Date | null;
+
+  @Column({
+    name: 'refund_notice_sent_at',
+    type: 'timestamptz',
+    nullable: true,
+  })
+  refundNoticeSentAt: Date | null;
+
   @Column({ name: 'confirmation_sent_at', type: 'timestamptz', nullable: true })
   confirmationSentAt: Date | null;
 

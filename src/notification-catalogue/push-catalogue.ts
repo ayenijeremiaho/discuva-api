@@ -23,6 +23,7 @@ export enum PushNotificationKey {
   SERVICE_SLOT_TEAM_ASSIGNED = 'SERVICE_SLOT_TEAM_ASSIGNED',
   SERVICE_SLOT_REMINDER = 'SERVICE_SLOT_REMINDER',
   SERVICE_REMINDER = 'SERVICE_REMINDER',
+  EVENT_CANCELLED = 'EVENT_CANCELLED',
   THANK_YOU_ATTENDANCE = 'THANK_YOU_ATTENDANCE',
   CHECKIN_NUDGE_WORKER = 'CHECKIN_NUDGE_WORKER',
   CHECKIN_NUDGE_MEMBER = 'CHECKIN_NUDGE_MEMBER',
@@ -322,6 +323,20 @@ export const PUSH_CATALOGUE: Record<PushNotificationKey, PushTemplate> = {
     body: "Just {{time_until}} to go, and we can't wait to see you! Remember to check in when you arrive.",
     url: '/events',
     placeholders: { service_name: 'Sunday Service', time_until: '1 hour' },
+  },
+  [PushNotificationKey.EVENT_CANCELLED]: {
+    category: EmailCategory.EVENT_REMINDER,
+    label: 'Event cancelled',
+    description:
+      "Sent when you cancel an event, to the people it's for, everyone serving at it and anyone with a part in its programme.",
+    title: '{{event_name}} is cancelled',
+    body: '{{event_date}}. {{reason}}',
+    url: '/events',
+    placeholders: {
+      event_name: "Men's Breakfast",
+      event_date: 'Sat 6 Dec, 8:00 am',
+      reason: 'Moved to next month because of the end-of-year programme.',
+    },
   },
   [PushNotificationKey.THANK_YOU_ATTENDANCE]: {
     category: EmailCategory.FOLLOW_UP,

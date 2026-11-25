@@ -156,4 +156,103 @@ describe('TicketNoticeService', () => {
     });
     expect(email.queueEmailWithTemplate).not.toHaveBeenCalled();
   });
+
+  describe('when the event is cancelled', () => {
+    const cancelledEvent = {
+      id: 'e1',
+      name: 'Night of Worship',
+      startTime: start,
+      cancelledAt: new Date(),
+      cancelReason: 'The venue is no longer available.',
+    };
+    const job = {
+      kind: 'event-cancelled' as const,
+      tenantId: 't1',
+      schemaName: 'grace',
+      eventId: 'e1',
+    };
+
+    beforeEach(() => {
+      repos.event.findOne.mockResolvedValue(cancelledEvent);
+      repos.tenant.findOne.mockResolvedValue({
+        id: 't1',
+        subdomain: 'grace',
+        timezone: 'Africa/Lagos',
+        name: 'Grace Chapel',
+        supportEmail: 'events@example.org',
+      });
+      repos.order.find = jest.fn().mockResolvedValue([
+        {
+          id: 'o1',
+          email: 'ada@example.com',
+          buyerName: 'Ada Okafor',
+          reference: 'TKT-NW-AAAA',
+          status: 'paid',
+          amountMinor: '1000000',
+          currency: 'NGN',
+        },
+        {
+          id: 'o2',
+          email: 'tunde@example.com',
+          buyerName: 'Tunde Bello',
+          reference: 'TKT-NW-BBBB',
+          status: 'free',
+          amountMinor: '0',
+          currency: 'NGN',
+        },
+      ]);
+      repos.order.update = jest.fn().mockResolvedValue({ affected: 1 });
+    });
+
+    it('tells paid buyers the church has their money and will refund it, and free places that nothing was paid', async () => {
+      await svc.sendCancelled(job);
+      const calls = email.queueEmailWithTemplate.mock.calls;
+      expect(calls).toHaveLength(2);
+      const [to, subject, template, data, , , route] = calls[0];
+      expect(to).toBe('ada@example.com');
+      expect(subject).toBe('Cancelled: Night of Worship');
+      expect(template).toBe('ticket-event-cancelled');
+      expect(route).toBe('tenant');
+      expect(data).toEqual(
+        expect.objectContaining({
+          paid: 'yes',
+          churchName: 'Grace Chapel',
+          contactEmail: 'events@example.org',
+          reason: 'The venue is no longer available.',
+        }),
+      );
+      expect(data.amountPaid).toMatch(/10,000/);
+      expect(calls[1][3]).toEqual(
+        expect.objectContaining({ paid: '', amountPaid: '' }),
+      );
+    });
+
+    it('never emails an order twice: each one is claimed first', async () => {
+      repos.order.update.mockResolvedValueOnce({ affected: 0 });
+      await svc.sendCancelled(job);
+      expect(email.queueEmailWithTemplate).toHaveBeenCalledTimes(1);
+      expect(repos.order.update).toHaveBeenCalledWith(
+        { id: 'o1', cancelNoticeSentAt: expect.anything() },
+        { cancelNoticeSentAt: expect.any(Date) },
+      );
+    });
+
+    it('waits while the church email is down, for the recovery hook to send', async () => {
+      health.isUsable.mockResolvedValue(false);
+      await svc.sendCancelled(job);
+      expect(repos.order.update).not.toHaveBeenCalled();
+      expect(email.queueEmailWithTemplate).not.toHaveBeenCalled();
+    });
+
+    it('drops the day-before reminder', async () => {
+      await svc.sendReminder({
+        kind: 'reminder',
+        tenantId: 't1',
+        schemaName: 'grace',
+        eventId: 'e1',
+        startMs: start.getTime(),
+      });
+      expect(email.queueEmailWithTemplate).not.toHaveBeenCalled();
+    });
+  });
 });

@@ -113,6 +113,7 @@ export class CheckinNudgeScheduler {
       .leftJoinAndSelect('slot.config', 'config')
       .where('slot.endTime > :now', { now })
       .andWhere('(config.id IS NULL OR config.sendCheckinReminders = true)')
+      .andWhere('event.cancelled_at IS NULL')
       .andWhere('slot.startTime >= :from', {
         from: new Date(now.getTime() - LOOKBACK_MS),
       })

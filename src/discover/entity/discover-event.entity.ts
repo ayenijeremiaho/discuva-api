@@ -66,6 +66,17 @@ export class DiscoverEvent {
   })
   hiddenReason: string | null;
 
+  @Column({ type: 'timestamptz', name: 'cancelled_at', nullable: true })
+  cancelledAt: Date | null;
+
+  @Column({
+    type: 'varchar',
+    length: 500,
+    name: 'cancel_reason',
+    nullable: true,
+  })
+  cancelReason: string | null;
+
   @UpdateDateColumn({ type: 'timestamptz', name: 'updated_at' })
   updatedAt: Date;
 }

@@ -27,6 +27,10 @@ export class TicketsProcessor {
     if (job.data.kind === 'reminder') await this.notices.sendReminder(job.data);
     if (job.data.kind === 'event-changed')
       await this.notices.sendChange(job.data);
+    if (job.data.kind === 'event-cancelled')
+      await this.notices.sendCancelled(job.data);
+    if (job.data.kind === 'refund-sent')
+      await this.notices.sendRefundSent(job.data);
     if (job.data.kind === 'message')
       await this.messages.deliver(
         job.data.tenantId,

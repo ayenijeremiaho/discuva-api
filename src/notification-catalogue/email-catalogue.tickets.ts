@@ -103,4 +103,65 @@ export const TICKETS_EMAIL_CATALOGUE: Record<string, EmailTemplate> = {
       unsubscribeUrl: '',
     },
   },
+  'ticket-event-cancelled': {
+    category: null,
+    group: 'Event tickets',
+    label: 'Event cancelled',
+    description:
+      'Sent to everyone with a ticket or free place when you cancel the event.',
+    lockedNote:
+      'Your reason, what they paid, that your church received the money and will refund them, and how to reach you are always included.',
+    subject: 'Cancelled: {{event_title}}',
+    heading: 'This event is cancelled',
+    message:
+      '<p>Hi {{first_name}}, {{event_title}} on {{event_date}} has been cancelled. We are sorry for the disappointment.</p>',
+    closing: '',
+    signoff: 'With apologies,',
+    signature: '{{church_name}}',
+    preheader: '{{event_title}} on {{event_date}} has been cancelled.',
+    placeholders: {
+      first_name: 'Ada',
+      event_title: 'Night of Worship',
+      event_date: 'Friday 20 November · 7:00 pm',
+    },
+    toVars: ticketVars,
+    sampleData: {
+      ...ticketSample,
+      reason:
+        "The venue is no longer available on this date. We're sorry, and we hope to see you at a future event.",
+      churchName: 'Grace Chapel',
+      contactEmail: 'events@example.org',
+      amountPaid: '₦10,000',
+      paid: 'yes',
+    },
+  },
+  'ticket-refund-sent': {
+    category: null,
+    group: 'Event tickets',
+    label: 'Refund sent',
+    description:
+      'Sent after a cancelled event, when you mark someone’s order refunded.',
+    lockedNote:
+      'The amount, the ticket code and how to reach you are always included.',
+    subject: 'Your refund for {{event_title}}',
+    heading: 'Your refund is on its way, {{first_name}}',
+    message:
+      '<p>We have sent your refund for {{event_title}}. Depending on your bank, it can take a few days to reach you.</p>',
+    closing: '',
+    signoff: 'Thank you for your patience,',
+    signature: '{{church_name}}',
+    preheader: 'Your refund for {{event_title}} has been sent.',
+    placeholders: {
+      first_name: 'Ada',
+      event_title: 'Night of Worship',
+      event_date: 'Friday 20 November · 7:00 pm',
+    },
+    toVars: ticketVars,
+    sampleData: {
+      ...ticketSample,
+      churchName: 'Grace Chapel',
+      contactEmail: 'events@example.org',
+      amountPaid: '₦10,000',
+    },
+  },
 };

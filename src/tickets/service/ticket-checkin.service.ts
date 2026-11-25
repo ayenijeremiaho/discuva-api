@@ -77,6 +77,7 @@ export class TicketCheckinService {
       )
       .select(['e.id', 'e.name', 'e.startTime', 'e.endTime'])
       .where('e.start_time <= :soon AND e.end_time >= :now', { soon, now })
+      .andWhere('e.cancelled_at IS NULL')
       .orderBy('e.start_time', 'ASC')
       .getMany();
     return Promise.all(
@@ -166,6 +167,8 @@ export class TicketCheckinService {
       relations: ['items', 'items.ticketType'],
     });
     if (!order) throw new NotFoundException('Ticket not found.');
+    if ((await this.event(eventId)).cancelledAt)
+      throw new BadRequestException('This event was cancelled.');
     const problem = this.problemOf(order, eventId);
     if (problem && problem !== 'ALREADY_IN')
       throw new BadRequestException(problemText(problem));
@@ -222,6 +225,8 @@ export class TicketCheckinService {
     if (mode === SelfCheckin.OFF || (mode === SelfCheckin.FREE && !allFree))
       throw new ForbiddenException('Show this ticket at the door.');
     const event = await this.discover.event(order.eventId);
+    if (event.cancelledAt)
+      throw new BadRequestException('This event was cancelled.');
     const now = Date.now();
     const opens =
       new Date(event.startsAt).getTime() - SELF_OPENS_HOURS * 3_600_000;
@@ -312,7 +317,13 @@ export class TicketCheckinService {
   private async event(eventId: string) {
     const event = await this.eventRepo.findOne({
       where: { id: eventId },
-      select: { id: true, name: true, startTime: true, endTime: true },
+      select: {
+        id: true,
+        name: true,
+        startTime: true,
+        endTime: true,
+        cancelledAt: true,
+      },
     });
     if (!event) throw new NotFoundException('Event not found.');
     return event;

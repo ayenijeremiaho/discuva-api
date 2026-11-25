@@ -221,6 +221,7 @@ export class DiscoverPublicService {
           .addSelect('l.name', 'churchName')
           .addSelect('t.timezone', 'timezone')
           .where('e.hidden_at IS NULL')
+          .andWhere('e.cancelled_at IS NULL')
           .andWhere('e.starts_at < :to AND e.ends_at >= :from', { from, to });
         if (scope.ids)
           qb.andWhere('e.tenant_id IN (:...ids)', {
@@ -343,6 +344,8 @@ export class DiscoverPublicService {
         endsAt: e.endsAt,
         posterUrl: e.posterUrl,
         ministers: e.ministers ?? [],
+        cancelledAt: e.cancelledAt,
+        cancelReason: e.cancelReason,
         latitude: e.latitude,
         longitude: e.longitude,
         approximate: e.approximate,
@@ -554,6 +557,7 @@ export class DiscoverPublicService {
           )
           .select(['e.eventId', 'e.updatedAt', 'e.tenantId'])
           .where('e.hidden_at IS NULL')
+          .andWhere('e.cancelled_at IS NULL')
           .andWhere('e.ends_at >= now()')
           .orderBy('e.startsAt', 'ASC')
           .limit(10_000)

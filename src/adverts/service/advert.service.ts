@@ -28,7 +28,8 @@ import {
   ResubmitAdvertDto,
   SubmitAdvertDto,
 } from '../dto/advert.dto';
-import { AdvertStatus, HOLDING } from '../adverts.constants';
+import { AdvertStatus, FEATURED_LIVE_KEY, HOLDING } from '../adverts.constants';
+import { CacheService } from '../../utility/service/cache.service';
 import {
   addDays,
   dayPrice,
@@ -68,6 +69,7 @@ type EventRow = Pick<
   | 'longitude'
   | 'posterUrl'
   | 'hiddenAt'
+  | 'cancelledAt'
 >;
 
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -94,6 +96,7 @@ export class AdvertService {
     private readonly credits: CreditService,
     private readonly settings: PlatformSettingsService,
     private readonly cls: ClsService<AppClsStore>,
+    private readonly cache: CacheService,
   ) {}
 
   // Everything the Promote screen needs: the event, packages priced for it, places, balance, terms and rules.
@@ -348,6 +351,73 @@ export class AdvertService {
     });
   }
 
+  // The event was cancelled: adverts not yet shown give every credit back; a live one stops and its days
+  // from today on come back, the same as a staff stop.
+  async endForEvent(
+    eventId: string,
+  ): Promise<{ adverts: number; returned: number }> {
+    const tenantId = this.tenantId();
+    const ids = await this.advertRepo.find({
+      where: { tenantId, eventId, status: In(HOLDING) },
+      select: { id: true },
+    });
+    if (!ids.length) return { adverts: 0, returned: 0 };
+    const today = formatInTimeZone(
+      new Date(),
+      await this.timezone(tenantId),
+      'yyyy-MM-dd',
+    );
+    let returned = 0;
+    for (const { id } of ids)
+      returned += await this.dataSource.transaction(async (manager) => {
+        const advert = await manager.findOne(Advert, {
+          where: { id, tenantId },
+          relations: ['days'],
+          lock: { mode: 'pessimistic_write', tables: ['adverts'] },
+        });
+        if (!advert || !HOLDING.includes(advert.status)) return 0;
+        const live = advert.status === AdvertStatus.APPROVED;
+        return this.release(
+          manager,
+          advert,
+          live ? AdvertStatus.STOPPED : AdvertStatus.CANCELLED,
+          live ? CreditReason.ADVERT_STOPPED : CreditReason.ADVERT_CANCELLED,
+          live ? today : null,
+        );
+      });
+    this.cache.delGlobal(FEATURED_LIVE_KEY).catch(() => undefined);
+    return { adverts: ids.length, returned };
+  }
+
+  // What endForEvent would give back, for the cancel dialog.
+  async returnableForEvent(
+    eventId: string,
+  ): Promise<{ adverts: number; credits: number }> {
+    const tenantId = this.tenantId();
+    const adverts = await this.advertRepo.find({
+      where: { tenantId, eventId, status: In(HOLDING) },
+      relations: ['days'],
+    });
+    if (!adverts.length) return { adverts: 0, credits: 0 };
+    const today = formatInTimeZone(
+      new Date(),
+      await this.timezone(tenantId),
+      'yyyy-MM-dd',
+    );
+    const credits = adverts.reduce((n, a) => {
+      const live = a.status === AdvertStatus.APPROVED;
+      const days = a.days.filter((d) => d.active && (!live || d.day >= today));
+      return (
+        n +
+        Math.min(
+          days.reduce((c, d) => c + d.credits, 0),
+          a.credits,
+        )
+      );
+    }, 0);
+    return { adverts: adverts.length, credits };
+  }
+
   // After "Needs changes": the fix goes back to review with the same days.
   async resubmit(id: string, dto: ResubmitAdvertDto) {
     const tenantId = this.tenantId();
@@ -486,6 +556,8 @@ export class AdvertService {
       throw new NotFoundException(
         'Show this event on Discover before promoting it.',
       );
+    if (event.cancelledAt)
+      throw new BadRequestException('This event was cancelled.');
     if (new Date(event.startsAt) <= new Date())
       throw new BadRequestException('This event has already started.');
     const tenant = await this.tenantRepo.findOne({

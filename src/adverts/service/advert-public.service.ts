@@ -188,7 +188,7 @@ export class AdvertPublicService {
          FROM advert_days d
          JOIN adverts a ON a.id = d.advert_id AND a.status = $1 AND a.latitude IS NOT NULL
          JOIN tenants t ON t.id = a.tenant_id AND t.is_active = true AND t.archived_at IS NULL AND t.closed_at IS NULL
-         JOIN discover_events e ON e.tenant_id = a.tenant_id AND e.event_id = a.event_id AND e.hidden_at IS NULL AND e.ends_at > now()
+         JOIN discover_events e ON e.tenant_id = a.tenant_id AND e.event_id = a.event_id AND e.hidden_at IS NULL AND e.cancelled_at IS NULL AND e.ends_at > now()
          JOIN discover_listings l ON l.tenant_id = a.tenant_id AND l.hidden_at IS NULL
          LEFT JOIN ad_places p ON p.code = d.place_code
         WHERE d.active

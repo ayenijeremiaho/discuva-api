@@ -13,6 +13,7 @@ import {
 import { CheckinCloseModeEnum } from '../enums/checkin-close-mode.enum';
 import {
   BadRequestException,
+  ConflictException,
   Inject,
   Injectable,
   Logger,
@@ -179,6 +180,10 @@ export class EventService {
     actorId: string,
   ): Promise<ScheduledEvent> {
     const event = await this.getById(id);
+    if (event.cancelledAt)
+      throw new BadRequestException(
+        "A cancelled event can't be changed. Use Reuse configuration to make a new one.",
+      );
     let notes: string[] = [];
 
     if (dto.name) event.name = dto.name;
@@ -391,6 +396,12 @@ export class EventService {
       );
     }
 
+    const attached = await this.attachments([eventId]);
+    if (attached)
+      throw new ConflictException(
+        `This event has ${attached}, so it can't be deleted. Cancel it instead: everyone is told and your records stay.`,
+      );
+
     const { name } = event;
     await this.eventRepository.remove(event);
     this.auditLogService.log('EVENT_DELETED', {
@@ -416,6 +427,11 @@ export class EventService {
       .where('event.recurringEventId = :recurringEventId', { recurringEventId })
       .andWhere('event.startTime >= :now', { now: new Date() })
       .andWhere('event.attendanceMarked = false')
+      .andWhere(
+        `NOT EXISTS (SELECT 1 FROM ticket_orders o WHERE o.event_id = event.id)
+         AND NOT EXISTS (SELECT 1 FROM planned_visits v WHERE v.event_id = event.id AND v.status IN ('EXPECTED', 'REQUESTED'))
+         AND NOT EXISTS (SELECT 1 FROM adverts a WHERE a.event_id = event.id AND a.status IN ('submitted', 'needs_changes', 'approved'))`,
+      )
       .getMany();
 
     if (!events.length)
@@ -437,12 +453,33 @@ export class EventService {
     });
   }
 
+  // What would stop a delete: ticket orders, people planning to come, adverts. Empty when nothing is attached.
+  private async attachments(ids: string[]): Promise<string> {
+    const [row] = (await this.eventRepository.query(
+      `SELECT
+         (SELECT count(*) FROM ticket_orders WHERE event_id = ANY($1))::int AS orders,
+         (SELECT count(*) FROM planned_visits WHERE event_id = ANY($1) AND status IN ('EXPECTED', 'REQUESTED'))::int AS visits,
+         (SELECT count(*) FROM adverts WHERE event_id = ANY($1) AND status IN ('submitted', 'needs_changes', 'approved'))::int AS adverts`,
+      [ids],
+    )) as { orders: number; visits: number; adverts: number }[];
+    const plural = (n: number, one: string, many: string) =>
+      `${n} ${n === 1 ? one : many}`;
+    return [
+      row.orders && plural(row.orders, 'ticket order', 'ticket orders'),
+      row.visits && plural(row.visits, 'planned visit', 'planned visits'),
+      row.adverts && plural(row.adverts, 'advert', 'adverts'),
+    ]
+      .filter(Boolean)
+      .join(', ');
+  }
+
   async findEventsReadyForAbsenceMarking(): Promise<Event[]> {
     return this.eventRepository
       .createQueryBuilder('event')
       .leftJoinAndSelect('event.serviceSlots', 'slot')
       .where('event.attendanceMarked = false')
       .andWhere('event.endTime < :now', { now: new Date() })
+      .andWhere('event.cancelled_at IS NULL')
       .andWhere(
         'EXISTS (SELECT 1 FROM service_slots s WHERE s.event_id = event.id)',
       )
@@ -456,6 +493,7 @@ export class EventService {
       .select('MIN(event.end_time)', 'next')
       .where('event.attendance_marked = false')
       .andWhere('event.end_time >= :now', { now: new Date() })
+      .andWhere('event.cancelled_at IS NULL')
       .andWhere(
         'EXISTS (SELECT 1 FROM service_slots s WHERE s.event_id = event.id)',
       )

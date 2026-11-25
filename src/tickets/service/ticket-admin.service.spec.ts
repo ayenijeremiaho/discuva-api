@@ -4,6 +4,8 @@ import { TicketOrderStatus, SelfCheckin } from '../tickets.constants';
 import { ConnectionKind } from '../../connection-health/connection-health.constants';
 import { mockConnectionHealth } from '../../connection-health/connection-health.testing';
 
+let notices: { refundSent: jest.Mock };
+
 describe('TicketAdminService', () => {
   let svc: TicketAdminService;
   let repos: Record<string, any>;
@@ -70,12 +72,14 @@ describe('TicketAdminService', () => {
         healthKind: ConnectionKind.PAYMENT_TICKETS,
       }),
     };
+    notices = { refundSent: jest.fn().mockResolvedValue(undefined) };
     svc = new TicketAdminService(
       repos.event,
       repos.settings,
       repos.type,
       repos.order,
       giving,
+      notices as any,
       health as any,
       {
         resolveConfig: jest.fn().mockResolvedValue({ providerId: 'gmail' }),
@@ -158,6 +162,28 @@ describe('TicketAdminService', () => {
       expect.stringContaining('GREATEST(sold - $2, 0)'),
       ['ty1', 2],
     );
+  });
+
+  it('tells the buyer their refund was sent only when the event was cancelled', async () => {
+    const paidOrder = {
+      id: 'o1',
+      eventId: 'e1',
+      status: TicketOrderStatus.PAID,
+      items: [{ ticketTypeId: 'ty1', quantity: 1 }],
+    };
+    repos.order.findOne.mockResolvedValue(paidOrder);
+    await svc.markRefunded('e1', 'o1');
+    expect(notices.refundSent).not.toHaveBeenCalled();
+
+    repos.event.findOne.mockResolvedValue({
+      id: 'e1',
+      name: 'Night of Worship',
+      startTime: new Date(),
+      showOnDiscover: true,
+      cancelledAt: new Date(),
+    });
+    await svc.markRefunded('e1', 'o1');
+    expect(notices.refundSent).toHaveBeenCalledWith('o1');
   });
 
   it('keeps buyer text that looks like a formula as text in the CSV', async () => {

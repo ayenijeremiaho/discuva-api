@@ -134,6 +134,7 @@ describe('AdvertService', () => {
       credits,
       settings,
       { get: () => 't1' } as any,
+      { delGlobal: jest.fn().mockResolvedValue(1) } as any,
     );
   });
 
@@ -262,6 +263,59 @@ describe('AdvertService', () => {
       days: [],
     });
     await expect(svc.cancel('ad1')).rejects.toThrow(BadRequestException);
+  });
+
+  it('ends every advert for a cancelled event: all credits back before it runs, unused days once live', async () => {
+    const day = (offset: number) =>
+      new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+    const waiting = {
+      id: 'ad1',
+      tenantId: 't1',
+      status: AdvertStatus.SUBMITTED,
+      credits: 60,
+      days: [
+        { id: 'd1', day: day(3), credits: 30, active: true },
+        { id: 'd2', day: day(4), credits: 30, active: true },
+      ],
+    };
+    const live = {
+      id: 'ad2',
+      tenantId: 't1',
+      status: AdvertStatus.APPROVED,
+      credits: 90,
+      days: [
+        { id: 'd3', day: day(-1), credits: 30, active: true },
+        { id: 'd4', day: day(2), credits: 30, active: true },
+        { id: 'd5', day: day(3), credits: 30, active: true },
+      ],
+    };
+    repos.advert.find
+      .mockResolvedValueOnce([waiting, live])
+      .mockResolvedValueOnce([{ id: 'ad1' }, { id: 'ad2' }]);
+    expect(await svc.returnableForEvent('e1')).toEqual({
+      adverts: 2,
+      credits: 120,
+    });
+
+    manager.findOne.mockResolvedValueOnce(waiting).mockResolvedValueOnce(live);
+    credits.giveBack.mockImplementation(
+      async (_m: unknown, _t: string, n: number) => n,
+    );
+    expect(await svc.endForEvent('e1')).toEqual({ adverts: 2, returned: 120 });
+    expect(credits.giveBack).toHaveBeenCalledWith(
+      manager,
+      't1',
+      60,
+      { type: 'advert', id: 'ad1' },
+      CreditReason.ADVERT_CANCELLED,
+    );
+    expect(credits.giveBack).toHaveBeenCalledWith(
+      manager,
+      't1',
+      60,
+      { type: 'advert', id: 'ad2' },
+      CreditReason.ADVERT_STOPPED,
+    );
   });
 
   it('resubmits only from "needs changes", even if the deadline declined it after it was read', async () => {

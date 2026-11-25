@@ -10,6 +10,7 @@ import { Brackets, Repository } from 'typeorm';
 import { randomInt } from 'crypto';
 import { AppClsStore } from '../../tenant/interface/tenant-cls-store.interface';
 import { Event } from '../../event/entity/event.entity';
+import { TicketNoticeService } from './ticket-notice.service';
 import { GivingCheckoutService } from '../../giving-checkout/service/giving-checkout.service';
 import { ConnectionHealthService } from '../../connection-health/service/connection-health.service';
 import { ConnectionKind } from '../../connection-health/connection-health.constants';
@@ -49,6 +50,7 @@ export class TicketAdminService {
     @InjectRepository(TicketOrder)
     private readonly orderRepo: Repository<TicketOrder>,
     private readonly giving: GivingCheckoutService,
+    private readonly notices: TicketNoticeService,
     private readonly health: ConnectionHealthService,
     private readonly emailConfig: EmailCredentialResolverService,
     private readonly smsConfig: SmsCredentialResolverService,
@@ -127,6 +129,8 @@ export class TicketAdminService {
         name: event.name,
         startTime: event.startTime,
         showOnDiscover: event.showOnDiscover,
+        cancelledAt: event.cancelledAt,
+        cancelReason: event.cancelReason,
       },
       currency: this.currency(),
       settings: settings ?? this.defaultSettings(eventId),
@@ -152,6 +156,9 @@ export class TicketAdminService {
             quantity: r.qty,
           })),
         orders: ISSUED.reduce((n, s) => n + sum(s, 'orders'), 0),
+        toRefund: sum(TicketOrderStatus.PAID, 'orders'),
+        toRefundMinor: sum(TicketOrderStatus.PAID, 'amount'),
+        refundedOrders: sum(TicketOrderStatus.REFUNDED, 'orders'),
       },
       latest: latest.map((o) => ({
         id: o.id,
@@ -356,6 +363,9 @@ export class TicketAdminService {
         `UPDATE event_ticket_types SET sold = GREATEST(sold - $2, 0), updated_at = now() WHERE id = $1`,
         [item.ticketTypeId, item.quantity],
       );
+    // After a cancellation the buyer was promised word when their refund goes.
+    if ((await this.event(eventId)).cancelledAt)
+      await this.notices.refundSent(order.id);
     return { status: TicketOrderStatus.REFUNDED };
   }
 
@@ -418,7 +428,14 @@ export class TicketAdminService {
   private async event(eventId: string): Promise<Event> {
     const event = await this.eventRepo.findOne({
       where: { id: eventId },
-      select: { id: true, name: true, startTime: true, showOnDiscover: true },
+      select: {
+        id: true,
+        name: true,
+        startTime: true,
+        showOnDiscover: true,
+        cancelledAt: true,
+        cancelReason: true,
+      },
     });
     if (!event) throw new NotFoundException('Event not found.');
     return event;
