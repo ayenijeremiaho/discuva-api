@@ -222,6 +222,9 @@ describe('SchedulerGateService', () => {
 
     it('runs every church if the batch read fails', async () => {
       cache.getManyGlobal.mockRejectedValueOnce(new Error('redis down'));
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
       const fn = jest.fn().mockResolvedValue(null);
       const result = await gate.forEachDueTenant(
         'event-reminders',
@@ -230,6 +233,9 @@ describe('SchedulerGateService', () => {
         fn,
       );
       expect(result).toEqual({ succeeded: 2, failed: 0, skipped: 0 });
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining('Could not read event-reminders markers'),
+      );
     });
 
     it("a failing church isn't put to sleep, so it's retried next tick, and the rest still run", async () => {

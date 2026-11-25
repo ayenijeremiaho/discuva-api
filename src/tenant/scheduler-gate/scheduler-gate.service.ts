@@ -142,7 +142,10 @@ export class SchedulerGateService {
           (_, i) => marks[i] === undefined || now.getTime() >= marks[i],
         ),
       );
-    } catch {
+    } catch (err) {
+      this.logger.warn(
+        `Could not read ${job} markers, running every church: ${(err as Error).message}`,
+      );
       return new Set(tenantIds);
     }
   }
