@@ -1,3 +1,4 @@
+import { CheckoutService } from '../../billing/service/checkout.service';
 import { TenantRollup } from '../../branch/entity/tenant-rollup.entity';
 import { ChurchDeletionService } from './church-deletion.service';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -74,6 +75,10 @@ const baseTenant = {
 
 const mockChurchDeletion = { delete: jest.fn().mockResolvedValue(undefined) };
 
+const mockBilling = {
+  stopBillingForPlanChange: jest.fn().mockResolvedValue(undefined),
+};
+
 describe('PlatformTenantService', () => {
   let service: PlatformTenantService;
 
@@ -98,6 +103,7 @@ describe('PlatformTenantService', () => {
           useValue: mockOnboardingEventRepo,
         },
         { provide: ChurchDeletionService, useValue: mockChurchDeletion },
+        { provide: CheckoutService, useValue: mockBilling },
         {
           provide: ChurchRequestService,
           useValue: {

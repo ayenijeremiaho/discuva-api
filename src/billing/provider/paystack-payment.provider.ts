@@ -209,6 +209,36 @@ export class PaystackPaymentProvider implements IPaymentProvider {
     });
   }
 
+  // The customer record lists its subscriptions; each one is read on its own (which always carries
+  // its plan and email token) and disabled if still live and not on `keepPlanCode`.
+  async cancelCustomerSubscriptions(
+    providerCustomerId: string,
+    keepPlanCode?: string,
+  ): Promise<number> {
+    const customer = await this.request(
+      'GET',
+      `/customer/${encodeURIComponent(providerCustomerId)}`,
+    );
+    const codes = (
+      (customer?.subscriptions ?? []) as { subscription_code?: string }[]
+    )
+      .map((s) => s.subscription_code)
+      .filter((c): c is string => !!c);
+    let stopped = 0;
+    for (const code of codes) {
+      const sub = await this.request('GET', `/subscription/${code}`);
+      if (!['active', 'non-renewing', 'attention'].includes(sub?.status))
+        continue;
+      if (keepPlanCode && sub?.plan?.plan_code === keepPlanCode) continue;
+      await this.request('POST', '/subscription/disable', {
+        code,
+        token: sub.email_token,
+      });
+      stopped++;
+    }
+    return stopped;
+  }
+
   // Paystack refunds by transaction reference directly — no separate
   // lookup needed (contrast Flutterwave, which requires resolving tx_ref to
   // a numeric transaction id first).
@@ -247,6 +277,13 @@ export class PaystackPaymentProvider implements IPaymentProvider {
       return {
         type: 'charge.succeeded',
         providerReference: data.reference,
+        providerCustomerId: data.customer?.customer_code,
+        tenantId: data.customer?.metadata?.tenantId,
+        // Present on a subscription's charges, including the renewals Paystack makes itself.
+        providerPlanCode:
+          data.plan && typeof data.plan === 'object'
+            ? data.plan.plan_code || undefined
+            : undefined,
         raw: payload,
       };
     }
@@ -264,6 +301,7 @@ export class PaystackPaymentProvider implements IPaymentProvider {
       return {
         type: 'subscription.canceled',
         providerSubscriptionId: data.subscription_code,
+        providerCustomerId: data.customer?.customer_code,
         raw: payload,
       };
     }

@@ -2241,8 +2241,8 @@ channels are enabled on the account with no way from this codebase to restrict a
 only. Rather than depend on the customer happening to pick a channel that supports it, `FlutterwavePaymentProvider`
 was changed to match `KoraPaymentProvider` exactly: `createSubscriptionCheckout` is a single charge for the plan's
 price (no `payment_plan` attached), not an auto-renewing subscription, and `Plan.billingProviderPriceId` is never
-set by either provider. Concretely: a tenant on Paystack may be silently re-charged by Paystack's own recurring
-engine when their period ends (see `SubscriptionLapseScheduler` below); a tenant on Flutterwave or Kora never will
+set by either provider. Concretely: a tenant on Paystack is re-charged by Paystack's own recurring engine when their
+period ends, and that renewal now extends their period (see **Stopping and renewing** below); a tenant on Flutterwave or Kora never will
 be — they always fall through to the normal failed-renewal flow (`PAST_DUE` email → grace period → downgrade) and
 must complete a fresh checkout to renew. Both `FlutterwavePaymentProvider.cancelSubscription` and
 `KoraPaymentProvider.cancelSubscription` are correspondingly documented no-ops (nothing server-side to cancel).
@@ -2271,6 +2271,11 @@ period they already paid for. No active period left: downgrades immediately. Bes
 local downgrade — the tenant's stated intent to stop wins regardless. Throws `400` if the tenant has no paid
 subscription, or if the plan is sponsored by a parent tenant (see Branch Hierarchy below — a sponsored plan isn't
 the branch's own to cancel).
+
+**Stopping and renewing the provider's own billing (Paystack, 2026-11):** a Paystack plan checkout creates a subscription Paystack charges by itself, so Discuva must be able to stop it and to recognise its renewals.
+- `billing_checkout_sessions.provider_customer_id` (root migration `1808937600000-AddCheckoutCustomerId`) records the customer at checkout; it's copied to `Subscription.billingProviderCustomerId` when the checkout is paid. Partial index `idx_subscriptions_provider_customer`.
+- `CheckoutService.stopProviderBilling` is used by self-cancel, branch closure, platform staff changing a plan (`PlatformTenantService.changeTenantPlan` → `stopBillingForPlanChange`, which also clears the provider fields) and a paid move to another plan. It cancels by `billingProviderSubscriptionId`; failing that (the code never arrived, e.g. `subscription.create` came before the charge) it calls `IPaymentProvider.cancelCustomerSubscriptions(customer, keepPlanCode)`, which for Paystack reads `GET /customer/:code`, then each `GET /subscription/:code`, and disables every active, non-renewing or attention one not on the plan being kept. It never throws; when nothing can be stopped it logs an error naming the tenant ("Cancel it in the provider's dashboard").
+- Renewals: Paystack's `charge.success` now carries `providerPlanCode` (`data.plan.plan_code`), `providerCustomerId` and `tenantId` (customer metadata). A charge on a plan whose reference isn't ours goes to `applyRenewal`: the church is found by tenant (else by customer), the plan by `billingProviderPriceId`, the charge confirmed with `verifyCharge` (paid, plan price; provider down → 503 so Paystack retries), then recorded once as a completed `subscription` session keyed by the provider's reference (`INSERT … ON CONFLICT DO NOTHING`). Only a first record extends `currentPeriodEnd` by one interval from the later of now and the current end, and sets `ACTIVE`. A church charged after asking to stop (`cancelAtPeriodEnd`, `CANCELED`, or on another plan) isn't extended: billing is stopped again and an error flags the charge for a refund.
 
 **Failed-renewal safety net (`SubscriptionLapseScheduler`, daily 04:00, distributed-lock guarded):** finds every
 `ACTIVE` subscription whose `currentPeriodEnd` has passed with no new `charge.succeeded` webhook extending it.
@@ -17114,8 +17119,8 @@ channels are enabled on the account with no way from this codebase to restrict a
 only. Rather than depend on the customer happening to pick a channel that supports it, `FlutterwavePaymentProvider`
 was changed to match `KoraPaymentProvider` exactly: `createSubscriptionCheckout` is a single charge for the plan's
 price (no `payment_plan` attached), not an auto-renewing subscription, and `Plan.billingProviderPriceId` is never
-set by either provider. Concretely: a tenant on Paystack may be silently re-charged by Paystack's own recurring
-engine when their period ends (see `SubscriptionLapseScheduler` below); a tenant on Flutterwave or Kora never will
+set by either provider. Concretely: a tenant on Paystack is re-charged by Paystack's own recurring engine when their
+period ends, and that renewal now extends their period (see **Stopping and renewing** below); a tenant on Flutterwave or Kora never will
 be — they always fall through to the normal failed-renewal flow (`PAST_DUE` email → grace period → downgrade) and
 must complete a fresh checkout to renew. Both `FlutterwavePaymentProvider.cancelSubscription` and
 `KoraPaymentProvider.cancelSubscription` are correspondingly documented no-ops (nothing server-side to cancel).
@@ -17144,6 +17149,11 @@ period they already paid for. No active period left: downgrades immediately. Bes
 local downgrade — the tenant's stated intent to stop wins regardless. Throws `400` if the tenant has no paid
 subscription, or if the plan is sponsored by a parent tenant (see Branch Hierarchy below — a sponsored plan isn't
 the branch's own to cancel).
+
+**Stopping and renewing the provider's own billing (Paystack, 2026-11):** a Paystack plan checkout creates a subscription Paystack charges by itself, so Discuva must be able to stop it and to recognise its renewals.
+- `billing_checkout_sessions.provider_customer_id` (root migration `1808937600000-AddCheckoutCustomerId`) records the customer at checkout; it's copied to `Subscription.billingProviderCustomerId` when the checkout is paid. Partial index `idx_subscriptions_provider_customer`.
+- `CheckoutService.stopProviderBilling` is used by self-cancel, branch closure, platform staff changing a plan (`PlatformTenantService.changeTenantPlan` → `stopBillingForPlanChange`, which also clears the provider fields) and a paid move to another plan. It cancels by `billingProviderSubscriptionId`; failing that (the code never arrived, e.g. `subscription.create` came before the charge) it calls `IPaymentProvider.cancelCustomerSubscriptions(customer, keepPlanCode)`, which for Paystack reads `GET /customer/:code`, then each `GET /subscription/:code`, and disables every active, non-renewing or attention one not on the plan being kept. It never throws; when nothing can be stopped it logs an error naming the tenant ("Cancel it in the provider's dashboard").
+- Renewals: Paystack's `charge.success` now carries `providerPlanCode` (`data.plan.plan_code`), `providerCustomerId` and `tenantId` (customer metadata). A charge on a plan whose reference isn't ours goes to `applyRenewal`: the church is found by tenant (else by customer), the plan by `billingProviderPriceId`, the charge confirmed with `verifyCharge` (paid, plan price; provider down → 503 so Paystack retries), then recorded once as a completed `subscription` session keyed by the provider's reference (`INSERT … ON CONFLICT DO NOTHING`). Only a first record extends `currentPeriodEnd` by one interval from the later of now and the current end, and sets `ACTIVE`. A church charged after asking to stop (`cancelAtPeriodEnd`, `CANCELED`, or on another plan) isn't extended: billing is stopped again and an error flags the charge for a refund.
 
 **Failed-renewal safety net (`SubscriptionLapseScheduler`, daily 04:00, distributed-lock guarded):** finds every
 `ACTIVE` subscription whose `currentPeriodEnd` has passed with no new `charge.succeeded` webhook extending it.

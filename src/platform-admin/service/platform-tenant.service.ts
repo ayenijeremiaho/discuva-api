@@ -29,6 +29,7 @@ import { TenantProvisioningService } from '../../tenant/service/tenant-provision
 import { TenantOnboardingStatus } from '../../tenant/enum/tenant-onboarding-status.enum';
 import { TenantOnboardingActorType } from '../../tenant/enum/tenant-onboarding-actor-type.enum';
 import { TenantOnboardingEvent } from '../../tenant/entity/tenant-onboarding-event.entity';
+import { CheckoutService } from '../../billing/service/checkout.service';
 import { CacheService } from '../../utility/service/cache.service';
 import { SessionSurface } from '../../auth/enum/session-surface.enum';
 import { JwtPayload } from '../../auth/interface/auth.interface';
@@ -139,6 +140,7 @@ export class PlatformTenantService {
     private readonly churchRequests: ChurchRequestService,
     private readonly churchDeletion: ChurchDeletionService,
     private readonly cacheService: CacheService,
+    private readonly billing: CheckoutService,
     private readonly configService: ConfigService,
     private readonly cls: ClsService<AppClsStore>,
     private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
@@ -401,6 +403,8 @@ export class PlatformTenantService {
       );
     }
 
+    // The old plan's recurring billing at the payment provider stops with the change.
+    await this.billing.stopBillingForPlanChange(tenant.id, dto.planId);
     let subscription = await this.subscriptionRepo.findOneBy({
       tenantId: tenant.id,
     });

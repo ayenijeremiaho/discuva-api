@@ -53,6 +53,10 @@ export class BillingCheckoutSession extends BaseEntity {
   @Column({ type: 'int', nullable: true })
   refundedAmountCents: number | null;
 
+  // The provider's customer for a subscription checkout; copied onto the Subscription when it's paid.
+  @Column({ type: 'varchar', length: 100, nullable: true })
+  providerCustomerId: string | null;
+
   @Column({ default: 'NGN' })
   currency: string;
 

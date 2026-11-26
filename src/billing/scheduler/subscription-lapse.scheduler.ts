@@ -46,15 +46,9 @@ export class SubscriptionLapseScheduler {
     private readonly platformSettingsService: PlatformSettingsService,
   ) {}
 
-  // KNOWN LIMITATION, not silently swept under the rug: this scheduler
-  // treats "currentPeriodEnd has passed with no new charge.succeeded
-  // webhook" as a failed renewal. That's only fully correct once
-  // Subscription.billingProviderSubscriptionId capture is wired up
-  // (docs/MULTI_TENANT_MIGRATION.md §9 Phase 3, deferred pending live
-  // sandbox testing) — until then, a genuinely-still-paying tenant whose
-  // provider auto-renewal webhook this codebase doesn't yet recognize will
-  // also lapse here. This is the documented, accepted cost of shipping a
-  // safety net now rather than waiting on that separate, larger piece.
+  // Treats "currentPeriodEnd has passed with no renewal" as a failed renewal. Renewals the provider makes on
+  // its own are recognised by CheckoutService.applyRenewal (Paystack: the plan and customer on charge.success),
+  // so a church still paying stays active; providers without that wiring rely on this grace period.
   @Cron('0 4 * * *')
   async processLapsedSubscriptions(): Promise<void> {
     const acquired = await this.cacheService.acquireLock(LOCK_KEY, 1800);
