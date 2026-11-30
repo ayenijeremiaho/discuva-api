@@ -12,6 +12,7 @@ import { Plan } from '../entity/plan.entity';
 import { BillingInterval } from '../enum/billing-interval.enum';
 import {
   CheckoutSession,
+  CustomerSubscriptionKeep,
   IPaymentProvider,
   VerifiedCharge,
   NormalizedPaymentEvent,
@@ -210,10 +211,10 @@ export class PaystackPaymentProvider implements IPaymentProvider {
   }
 
   // The customer record lists its subscriptions; each one is read on its own (which always carries
-  // its plan and email token) and disabled if still live and not on `keepPlanCode`.
+  // its plan and email token) and disabled if still live and not kept by code or plan.
   async cancelCustomerSubscriptions(
     providerCustomerId: string,
-    keepPlanCode?: string,
+    keep: CustomerSubscriptionKeep = {},
   ): Promise<number> {
     const customer = await this.request(
       'GET',
@@ -229,7 +230,11 @@ export class PaystackPaymentProvider implements IPaymentProvider {
       const sub = await this.request('GET', `/subscription/${code}`);
       if (!['active', 'non-renewing', 'attention'].includes(sub?.status))
         continue;
-      if (keepPlanCode && sub?.plan?.plan_code === keepPlanCode) continue;
+      if (
+        keep.codes?.includes(code) ||
+        keep.planCodes?.includes(sub?.plan?.plan_code)
+      )
+        continue;
       await this.request('POST', '/subscription/disable', {
         code,
         token: sub.email_token,
@@ -314,6 +319,10 @@ export class PaystackPaymentProvider implements IPaymentProvider {
         type: 'subscription.created',
         providerSubscriptionId: data.subscription_code,
         tenantId: data.customer?.metadata?.tenantId,
+        providerPlanCode:
+          data.plan && typeof data.plan === 'object'
+            ? data.plan.plan_code || undefined
+            : undefined,
         nextPaymentDate: data.next_payment_date
           ? new Date(data.next_payment_date)
           : undefined,

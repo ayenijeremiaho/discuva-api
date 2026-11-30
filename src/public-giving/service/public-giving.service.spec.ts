@@ -42,6 +42,7 @@ describe('PublicGivingService', () => {
       gift: {
         create: jest.fn((v) => v),
         save: jest.fn(async (v) => ({ id: 'g1', ...v })),
+        exists: jest.fn().mockResolvedValue(false),
         findOneBy: jest.fn(),
         findOne: jest.fn(),
         update: jest.fn().mockResolvedValue({ affected: 1 }),

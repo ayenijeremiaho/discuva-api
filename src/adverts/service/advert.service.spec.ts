@@ -3,7 +3,7 @@ import {
   ConflictException,
   ForbiddenException,
 } from '@nestjs/common';
-import { AdvertService } from './advert.service';
+import { AdvertService, creditsOwed } from './advert.service';
 import { AdvertStatus } from '../adverts.constants';
 import { CreditReason } from '../../credits/credits.constants';
 
@@ -263,6 +263,17 @@ describe('AdvertService', () => {
       days: [],
     });
     await expect(svc.cancel('ad1')).rejects.toThrow(BadRequestException);
+  });
+
+  it('gives back a discounted advert in proportion to the days not shown', () => {
+    const days = [10, 10, 10, 10].map((credits, i) => ({
+      id: `d${i}`,
+      credits,
+    }));
+    const advert = { credits: 20, days } as never;
+    expect(creditsOwed(advert, days.slice(2))).toBe(10);
+    expect(creditsOwed(advert, days)).toBe(20);
+    expect(creditsOwed(advert, [])).toBe(0);
   });
 
   it('ends every advert for a cancelled event: all credits back before it runs, unused days once live', async () => {

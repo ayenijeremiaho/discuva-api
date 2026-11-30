@@ -57,6 +57,10 @@ export class BillingCheckoutSession extends BaseEntity {
   @Column({ type: 'varchar', length: 100, nullable: true })
   providerCustomerId: string | null;
 
+  // The provider's subscription when it was announced before this checkout's payment landed.
+  @Column({ type: 'varchar', length: 100, nullable: true })
+  providerSubscriptionId: string | null;
+
   @Column({ default: 'NGN' })
   currency: string;
 

@@ -46,6 +46,18 @@ describe('TicketAdminService', () => {
         update: jest.fn(),
         delete: jest.fn(),
         query: jest.fn(),
+        findOneByOrFail: jest.fn(),
+        createQueryBuilder: jest.fn(() => {
+          const qb: any = {
+            update: () => qb,
+            set: jest.fn((v) => ((qb.patch = v), qb)),
+            where: () => qb,
+            andWhere: () => qb,
+            execute: jest.fn(async () => ({ affected: 1 })),
+          };
+          repos.type.lastQb = qb;
+          return qb;
+        }),
       },
       order: {
         query: jest
@@ -61,7 +73,7 @@ describe('TicketAdminService', () => {
           ]),
         find: jest.fn().mockResolvedValue([]),
         findOne: jest.fn(),
-        update: jest.fn(),
+        update: jest.fn().mockResolvedValue({ affected: 1 }),
       },
     };
     health = mockConnectionHealth();
@@ -135,8 +147,25 @@ describe('TicketAdminService', () => {
   });
 
   it('lets the running-low alert go out again after more places are added', async () => {
-    const saved = await svc.updateType('e1', 'ty1', { quantity: 300 });
-    expect(saved.lowNotifiedAt).toBeNull();
+    await svc.updateType('e1', 'ty1', { quantity: 300 });
+    expect(repos.type.lastQb.patch.lowNotifiedAt).toBeNull();
+    expect(repos.type.lastQb.patch).not.toHaveProperty('sold');
+  });
+
+  it('refuses an edit when tickets sold past the new number meanwhile', async () => {
+    repos.type.createQueryBuilder.mockImplementationOnce(() => {
+      const qb: any = {
+        update: () => qb,
+        set: () => qb,
+        where: () => qb,
+        andWhere: () => qb,
+        execute: async () => ({ affected: 0 }),
+      };
+      return qb;
+    });
+    await expect(
+      svc.updateType('e1', 'ty1', { quantity: 120 }),
+    ).rejects.toThrow('Tickets sold while you were editing');
   });
 
   it('only takes sold ticket types off sale', async () => {
@@ -154,14 +183,25 @@ describe('TicketAdminService', () => {
       items: [{ ticketTypeId: 'ty1', quantity: 2 }],
     });
     await svc.markRefunded('e1', 'o1');
-    expect(repos.order.update).toHaveBeenCalledWith('o1', {
-      status: TicketOrderStatus.REFUNDED,
-      refundedAt: expect.any(Date),
-    });
+    expect(repos.order.update).toHaveBeenCalledWith(
+      { id: 'o1', status: TicketOrderStatus.PAID },
+      { status: TicketOrderStatus.REFUNDED, refundedAt: expect.any(Date) },
+    );
     expect(repos.type.query).toHaveBeenCalledWith(
       expect.stringContaining('GREATEST(sold - $2, 0)'),
       ['ty1', 2],
     );
+  });
+
+  it('a second refund click hands the places back only once', async () => {
+    repos.order.findOne.mockResolvedValue({
+      id: 'o1',
+      status: TicketOrderStatus.PAID,
+      items: [{ ticketTypeId: 'ty1', quantity: 2 }],
+    });
+    repos.order.update.mockResolvedValueOnce({ affected: 0 });
+    await svc.markRefunded('e1', 'o1');
+    expect(repos.type.query).not.toHaveBeenCalled();
   });
 
   it('tells the buyer their refund was sent only when the event was cancelled', async () => {

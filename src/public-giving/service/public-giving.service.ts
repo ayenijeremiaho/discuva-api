@@ -1,4 +1,8 @@
 import {
+  conflictOnDuplicate,
+  uniqueReference,
+} from '../../utility/unique-reference';
+import {
   BadRequestException,
   Injectable,
   Logger,
@@ -154,23 +158,27 @@ export class PublicGivingService implements OnModuleInit {
     const currency = this.currency();
     const secret = randomBytes(24).toString('base64url');
     const token = `${church.subdomain}.${secret}`;
-    const reference = giftReference(church.name);
     const option = setup.options.find((o) => o.id === dto.givingOptionId)!;
-    const gift = await this.inChurch(church, () =>
-      this.giftRepo.save(
-        this.giftRepo.create({
-          reference,
-          accessHash: hashToken(token),
-          giverName: dto.name,
-          giverEmail: dto.email.toLowerCase(),
-          keepInTouch: !!dto.keepInTouch,
-          givingOptionId: option.id,
-          amount: (dto.amountMinor / 100).toFixed(2),
-          amountMinor: String(dto.amountMinor),
-          currency,
-          status: PublicGiftStatus.PENDING,
-          provider: config.providerId,
-        }),
+    const gift = await this.inChurch(church, async () =>
+      conflictOnDuplicate(
+        this.giftRepo.save(
+          this.giftRepo.create({
+            reference: await uniqueReference(
+              () => giftReference(church.name),
+              (r) => this.giftRepo.exists({ where: { reference: r } }),
+            ),
+            accessHash: hashToken(token),
+            giverName: dto.name,
+            giverEmail: dto.email.toLowerCase(),
+            keepInTouch: !!dto.keepInTouch,
+            givingOptionId: option.id,
+            amount: (dto.amountMinor / 100).toFixed(2),
+            amountMinor: String(dto.amountMinor),
+            currency,
+            status: PublicGiftStatus.PENDING,
+            provider: config.providerId,
+          }),
+        ),
       ),
     );
 
@@ -183,7 +191,7 @@ export class PublicGivingService implements OnModuleInit {
         currency,
         payerEmail: gift.giverEmail,
         payerName: gift.giverName,
-        reference,
+        reference: gift.reference,
         successUrl: `${web}/give/${church.subdomain}/thanks/${encodeURIComponent(token)}`,
         cancelUrl: `${web}/give/${church.subdomain}`,
         credentials: config.credentials,
@@ -196,7 +204,11 @@ export class PublicGivingService implements OnModuleInit {
         );
       });
     this.health.succeeded(ConnectionKind.PAYMENT_GIVING, target);
-    return { checkoutUrl: session.checkoutUrl, reference, token };
+    return {
+      checkoutUrl: session.checkoutUrl,
+      reference: gift.reference,
+      token,
+    };
   }
 
   // The thank-you page after paying.

@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -240,15 +241,31 @@ export class TicketAdminService {
     const resetLow =
       (dto.lowAt !== undefined && dto.lowAt !== type.lowAt) ||
       (dto.quantity !== undefined && dto.quantity > type.quantity);
-    Object.assign(type, {
-      ...dto,
-      name: dto.name?.trim() ?? type.name,
-      note: dto.note !== undefined ? dto.note?.trim() || null : type.note,
-      priceMinor:
-        dto.priceMinor !== undefined ? String(dto.priceMinor) : type.priceMinor,
-      lowNotifiedAt: resetLow ? null : type.lowNotifiedAt,
-    });
-    return this.typeRepo.save(type);
+    const priceChanges =
+      dto.priceMinor !== undefined &&
+      String(dto.priceMinor) !== type.priceMinor;
+    // Only the edited columns are written, guarded on the live sold count: sales carry on while this runs.
+    const { affected } = await this.typeRepo
+      .createQueryBuilder()
+      .update()
+      .set({
+        ...dto,
+        ...(dto.name !== undefined && { name: dto.name.trim() }),
+        ...(dto.note !== undefined && { note: dto.note?.trim() || null }),
+        ...(dto.priceMinor !== undefined && {
+          priceMinor: String(dto.priceMinor),
+        }),
+        ...(resetLow && { lowNotifiedAt: null }),
+      })
+      .where('id = :id', { id: type.id })
+      .andWhere('sold <= :quantity', { quantity })
+      .andWhere(priceChanges ? 'sold = 0' : 'TRUE')
+      .execute();
+    if (!affected)
+      throw new ConflictException(
+        'Tickets sold while you were editing. Reload and try again.',
+      );
+    return this.typeRepo.findOneByOrFail({ id: type.id });
   }
 
   // Unsold types go; sold ones are only taken off sale, so past orders keep their names.
@@ -354,10 +371,12 @@ export class TicketAdminService {
     if (!order) throw new NotFoundException('Order not found.');
     if (order.status !== TicketOrderStatus.PAID)
       throw new BadRequestException('Only paid orders can be marked refunded.');
-    await this.orderRepo.update(order.id, {
-      status: TicketOrderStatus.REFUNDED,
-      refundedAt: new Date(),
-    });
+    // Conditional on PAID: a double click hands the places back once.
+    const { affected } = await this.orderRepo.update(
+      { id: order.id, status: TicketOrderStatus.PAID },
+      { status: TicketOrderStatus.REFUNDED, refundedAt: new Date() },
+    );
+    if (!affected) return { status: TicketOrderStatus.REFUNDED };
     for (const item of order.items)
       await this.typeRepo.query(
         `UPDATE event_ticket_types SET sold = GREATEST(sold - $2, 0), updated_at = now() WHERE id = $1`,

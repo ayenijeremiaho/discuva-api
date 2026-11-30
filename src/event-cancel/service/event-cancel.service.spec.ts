@@ -38,7 +38,7 @@ describe('EventCancelService', () => {
     eventRepo = {
       findOne: jest.fn().mockResolvedValue(event),
       find: jest.fn(),
-      update: jest.fn(),
+      update: jest.fn().mockResolvedValue({ affected: 1 }),
       query: jest.fn(async (sql: string) =>
         sql.includes('rota_assignments')
           ? [

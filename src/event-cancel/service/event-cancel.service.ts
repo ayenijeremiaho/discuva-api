@@ -129,10 +129,13 @@ export class EventCancelService {
       this.people(events),
     ]);
 
-    await this.eventRepo.update(
+    const { affected } = await this.eventRepo.update(
       { id: In(ids), cancelledAt: IsNull() },
       { cancelledAt: new Date(), cancelReason: reason, cancelledBy: actorId },
     );
+    // Another request cancelled it first: everyone has already been told.
+    if (!affected)
+      throw new BadRequestException('This event is already cancelled.');
     if (scope === 'following' && first.recurringEventId)
       await this.series.deactivate(first.recurringEventId);
 

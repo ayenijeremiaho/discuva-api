@@ -351,7 +351,9 @@ describe('PaystackPaymentProvider', () => {
     });
 
     expect(
-      await provider.cancelCustomerSubscriptions('CUS_123', 'PLN_pro'),
+      await provider.cancelCustomerSubscriptions('CUS_123', {
+        planCodes: ['PLN_pro'],
+      }),
     ).toBe(1);
     const calls = (global.fetch as jest.Mock).mock.calls.map((c) => [
       c[0],

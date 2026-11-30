@@ -77,6 +77,17 @@ const reference = () =>
   `ADV-${Array.from({ length: 6 }, () => ALPHABET[randomInt(ALPHABET.length)]).join('')}`;
 
 // A church promoting its own Discover event: quote, submit (credits spent at once), cancel, fix and resubmit.
+// A first-advert discount means fewer credits were spent than the day prices add up to: give back in proportion.
+export function creditsOwed(
+  advert: Pick<Advert, 'credits' | 'days'>,
+  freed: Pick<AdvertDay, 'credits'>[],
+): number {
+  if (freed.length === advert.days.length) return advert.credits;
+  const listed = advert.days.reduce((n, d) => n + d.credits, 0);
+  const days = freed.reduce((n, d) => n + d.credits, 0);
+  return listed > 0 ? Math.floor((days * advert.credits) / listed) : 0;
+}
+
 @Injectable()
 export class AdvertService {
   constructor(
@@ -407,13 +418,7 @@ export class AdvertService {
     const credits = adverts.reduce((n, a) => {
       const live = a.status === AdvertStatus.APPROVED;
       const days = a.days.filter((d) => d.active && (!live || d.day >= today));
-      return (
-        n +
-        Math.min(
-          days.reduce((c, d) => c + d.credits, 0),
-          a.credits,
-        )
-      );
+      return n + creditsOwed(a, days);
     }, 0);
     return { adverts: adverts.length, credits };
   }
@@ -466,13 +471,10 @@ export class AdvertService {
       status,
       ...(status === AdvertStatus.STOPPED && { stoppedAt: new Date() }),
     });
-    const credits = freed.reduce((n, d) => n + d.credits, 0);
-    // A first-advert discount means fewer credits were spent than the day prices add up to.
-    const owed = Math.min(credits, advert.credits);
     return this.credits.giveBack(
       manager,
       advert.tenantId,
-      owed,
+      creditsOwed(advert, freed),
       { type: CreditSource.ADVERT, id: advert.id },
       reason,
     );

@@ -14,7 +14,6 @@ import { ClsService } from 'nestjs-cls';
 import { TransactionHost } from '@nestjs-cls/transactional';
 import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 import { In, Repository } from 'typeorm';
-import { formatInTimeZone } from 'date-fns-tz';
 import { randomUUID } from 'crypto';
 import { Tenant } from '../../tenant/entity/tenant.entity';
 import { AppClsStore } from '../../tenant/interface/tenant-cls-store.interface';
@@ -53,6 +52,10 @@ import {
   TicketJob,
   TicketOrderStatus,
 } from '../tickets.constants';
+import {
+  conflictOnDuplicate,
+  uniqueReference,
+} from '../../utility/unique-reference';
 import { formatMoney, hashToken, ticketReference } from '../util/ticket-code';
 import { eventWhen } from '../util/event-when';
 
@@ -175,6 +178,9 @@ export class TicketSaleService implements OnModuleInit {
     const advertId = await this.adverts.creditFor(church.id, dto.advertId);
 
     const created = await this.inChurch(church, async () => {
+      // The Discover copy can lag a cancellation by up to a minute; the church's own row can't.
+      if (await this.cancelled(eventId))
+        throw new BadRequestException('This event was cancelled.');
       const settings = await this.settingsRepo.findOneBy({ eventId });
       if (!settings?.selling)
         throw new BadRequestException(
@@ -192,12 +198,16 @@ export class TicketSaleService implements OnModuleInit {
         ? await this.giving.resolveTicketsAccount(church.id)
         : null;
 
+      const reference = await uniqueReference(
+        () => ticketReference(event.title),
+        (r) => this.orderRepo.exists({ where: { reference: r } }),
+      );
       const order = await this.hold(eventId, settings, wanted, async () =>
         this.orderRepo.save(
           this.orderRepo.create({
             id: orderId,
             eventId,
-            reference: ticketReference(event.title),
+            reference,
             accessHash: hashToken(token),
             buyerName: dto.name.trim(),
             email: dto.email.trim().toLowerCase(),
@@ -414,6 +424,7 @@ export class TicketSaleService implements OnModuleInit {
     }
 
     const paidId = await this.inChurch(church, async () => {
+      await this.lockOrder('reference', event.providerReference!);
       const order = await this.orderRepo.findOne({
         where: { reference: event.providerReference },
         relations: ['items'],
@@ -484,7 +495,10 @@ export class TicketSaleService implements OnModuleInit {
           })
           .andWhere('o.created_at >= :cutoff', { cutoff })
           .andWhere(
-            '(o.confirmation_sent_at IS NULL OR o.confirmation_sent_at >= :from)',
+            // No known outage start (e.g. leaving a warning): only orders whose email never went.
+            since
+              ? '(o.confirmation_sent_at IS NULL OR o.confirmation_sent_at >= :from)'
+              : 'o.confirmation_sent_at IS NULL',
             { from },
           )
           .getRawMany<{ id: string }>()
@@ -507,11 +521,7 @@ export class TicketSaleService implements OnModuleInit {
       });
       if (!order) return;
       // Paid after the event was cancelled: the buyer gets the cancellation (with the refund note) instead.
-      const [ev] = (await this.orderRepo.query(
-        `SELECT cancelled_at FROM events WHERE id = $1`,
-        [order.eventId],
-      )) as { cancelled_at: Date | null }[];
-      if (ev?.cancelled_at) {
+      if (await this.cancelled(order.eventId)) {
         await this.notices.cancelled(order.eventId);
         return;
       }
@@ -633,20 +643,27 @@ export class TicketSaleService implements OnModuleInit {
           `Sorry, there aren't enough ${w.type.name} tickets left.`,
         );
     }
-    for (let attempt = 0; ; attempt++) {
-      try {
-        return await save();
-      } catch (err) {
-        if (
-          attempt >= 3 ||
-          !String((err as Error).message).includes('reference')
-        )
-          throw err;
-      }
-    }
+    return conflictOnDuplicate(save());
+  }
+
+  // Row lock: a payment, an expiring hold and a repeated webhook for one order run one after another.
+  private async lockOrder(by: 'id' | 'reference', value: string) {
+    await this.orderRepo.query(
+      `SELECT id FROM ticket_orders WHERE ${by} = $1 FOR UPDATE`,
+      [value],
+    );
+  }
+
+  private async cancelled(eventId: string): Promise<boolean> {
+    const [ev] = (await this.orderRepo.query(
+      `SELECT cancelled_at FROM events WHERE id = $1`,
+      [eventId],
+    )) as { cancelled_at: Date | null }[];
+    return !!ev?.cancelled_at;
   }
 
   private async fail(orderId: string): Promise<void> {
+    await this.lockOrder('id', orderId);
     const order = await this.orderRepo.findOne({
       where: { id: orderId },
       relations: ['items'],

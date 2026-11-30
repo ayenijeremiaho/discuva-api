@@ -10,6 +10,12 @@ export interface PaymentCustomer {
   providerCustomerId: string;
 }
 
+// Subscriptions on a shared customer to leave running: another church's, or the plan being moved to.
+export interface CustomerSubscriptionKeep {
+  codes?: string[];
+  planCodes?: string[];
+}
+
 export interface CheckoutSession {
   checkoutUrl: string;
   providerSessionId: string;
@@ -108,7 +114,7 @@ export interface IPaymentProvider {
   // that can't look subscriptions up by customer leave this out.
   cancelCustomerSubscriptions?(
     providerCustomerId: string,
-    keepPlanCode?: string,
+    keep?: CustomerSubscriptionKeep,
   ): Promise<number>;
 
   // `providerReference` is the same checkout reference used throughout this

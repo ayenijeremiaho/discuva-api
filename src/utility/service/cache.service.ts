@@ -325,6 +325,29 @@ export class CacheService implements OnModuleInit, OnApplicationShutdown {
     return this.redis.hgetall(this.globalKey(rawKey));
   }
 
+  // Moves a counter hash into `holdKey` (adding to anything a failed run left there) and returns the held total.
+  // Counts that land after the move start a fresh hash, so none are lost between reading and deleting.
+  async hashTakeGlobal(
+    rawKey: string,
+    holdKey: string,
+    ttlSeconds: number,
+  ): Promise<Record<string, string>> {
+    const flat = (await this.redis.eval(
+      `local v = redis.call('HGETALL', KEYS[1])
+       for i = 1, #v, 2 do redis.call('HINCRBY', KEYS[2], v[i], v[i + 1]) end
+       redis.call('DEL', KEYS[1])
+       redis.call('EXPIRE', KEYS[2], ARGV[1])
+       return redis.call('HGETALL', KEYS[2])`,
+      2,
+      this.globalKey(rawKey),
+      this.globalKey(holdKey),
+      ttlSeconds,
+    )) as string[];
+    const out: Record<string, string> = {};
+    for (let i = 0; i < flat.length; i += 2) out[flat[i]] = flat[i + 1];
+    return out;
+  }
+
   async membersGlobal(rawKey: string): Promise<string[]> {
     return this.redis.smembers(this.globalKey(rawKey));
   }

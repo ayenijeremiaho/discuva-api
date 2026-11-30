@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { InjectQueue } from '@nestjs/bull';
 import { Queue } from 'bull';
@@ -44,6 +44,8 @@ const weekOf = (day: number) => Math.min(WEEKS - 1, Math.floor((day - 1) / 7));
 // row per church when the month closes. The insights page adds visits, tickets and advert results from the database.
 @Injectable()
 export class DiscoverInsightsService {
+  private readonly logger = new Logger(DiscoverInsightsService.name);
+
   constructor(
     @InjectRepository(DiscoverListing)
     private readonly listingRepo: Repository<DiscoverListing>,
@@ -108,6 +110,8 @@ export class DiscoverInsightsService {
         {
           delay: Math.max(0, closeAt - Date.now()),
           jobId: `insights-close:${month}`,
+          attempts: 6,
+          backoff: { type: 'exponential', delay: 60_000 },
           removeOnComplete: true,
           removeOnFail: true,
         },
@@ -115,25 +119,45 @@ export class DiscoverInsightsService {
     }
   }
 
-  // Delayed job: every church counted this month gets its row, then the Redis hashes go.
+  // Delayed job: every church counted this month gets its row. Each church's counts move to a holding key first,
+  // so late views aren't lost; one church failing doesn't stop the rest, and the job retries what's left.
   async closeMonth(month: string): Promise<void> {
     const churches = await this.cache.membersGlobal(monthIndex(month));
+    let failed = 0;
     for (const tenantId of churches) {
-      const t = this.fromHash(
-        await this.cache.hashGetAllGlobal(monthKey(month, tenantId)),
-      );
-      await this.dataSource.query(
-        `INSERT INTO discover_insights_monthly (tenant_id, month, listing_views, event_views, weeks)
-         VALUES ($1, $2, $3, $4, $5)
-         ON CONFLICT (tenant_id, month) DO UPDATE SET
-           listing_views = discover_insights_monthly.listing_views + EXCLUDED.listing_views,
-           event_views = discover_insights_monthly.event_views + EXCLUDED.event_views,
-           weeks = ARRAY(SELECT a + b FROM unnest(discover_insights_monthly.weeks, EXCLUDED.weeks) AS x(a, b))`,
-        [tenantId, `${month}-01`, t.listingViews, t.eventViews, t.weeks],
-      );
-      await this.cache.delGlobal(monthKey(month, tenantId));
+      const held = `${monthKey(month, tenantId)}:closing`;
+      try {
+        await this.closeChurch(month, tenantId, held);
+      } catch (err) {
+        failed++;
+        this.logger.error(
+          `Discover insights for ${tenantId} (${month}) not saved yet: ${(err as Error).message}`,
+        );
+      }
     }
+    if (failed)
+      throw new Error(`${failed} church(es) not saved for ${month}; retrying.`);
     await this.cache.delGlobal(monthIndex(month));
+  }
+
+  private async closeChurch(month: string, tenantId: string, held: string) {
+    const t = this.fromHash(
+      await this.cache.hashTakeGlobal(
+        monthKey(month, tenantId),
+        held,
+        MONTH_TTL_SECONDS,
+      ),
+    );
+    await this.dataSource.query(
+      `INSERT INTO discover_insights_monthly (tenant_id, month, listing_views, event_views, weeks)
+       VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (tenant_id, month) DO UPDATE SET
+         listing_views = discover_insights_monthly.listing_views + EXCLUDED.listing_views,
+         event_views = discover_insights_monthly.event_views + EXCLUDED.event_views,
+         weeks = ARRAY(SELECT a + b FROM unnest(discover_insights_monthly.weeks, EXCLUDED.weeks) AS x(a, b))`,
+      [tenantId, `${month}-01`, t.listingViews, t.eventViews, t.weeks],
+    );
+    await this.cache.delGlobal(held);
   }
 
   // The admin page. Free plans get this month's totals only; paid plans pick a month and see weeks and adverts.
@@ -182,11 +206,18 @@ export class DiscoverInsightsService {
   }
 
   private async views(tenantId: string, month: string): Promise<Totals> {
-    const [row, live] = await Promise.all([
+    const [row, live, closing] = await Promise.all([
       this.monthRepo.findOne({ where: { tenantId, month: `${month}-01` } }),
       this.cache.hashGetAllGlobal(monthKey(month, tenantId)),
+      this.cache.hashGetAllGlobal(`${monthKey(month, tenantId)}:closing`),
     ]);
+    // Counts mid-close (moved to the holding key, not yet written) still show.
     const t = this.fromHash(live);
+    const held = this.fromHash(closing);
+    t.listingViews += held.listingViews;
+    t.eventViews += held.eventViews;
+    t.weeks = t.weeks.map((n, i) => n + held.weeks[i]);
+    t.views = t.listingViews + t.eventViews;
     if (row) {
       t.listingViews += row.listingViews;
       t.eventViews += row.eventViews;

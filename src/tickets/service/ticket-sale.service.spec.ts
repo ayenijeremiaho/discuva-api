@@ -93,6 +93,7 @@ describe('TicketSaleService', () => {
         findOne: jest.fn(),
         findOneBy: jest.fn(),
         createQueryBuilder: jest.fn(),
+        exists: jest.fn().mockResolvedValue(false),
         query: jest.fn().mockResolvedValue([{ cancelled_at: null }]),
       },
       item: { create: jest.fn((v) => v) },
@@ -273,6 +274,27 @@ describe('TicketSaleService', () => {
           items: [{ ticketTypeId: 'ty1', quantity: 11 }],
         }),
       ).rejects.toThrow(BadRequestException);
+    });
+
+    it("refuses a sale the moment the church cancels, before Discover's copy catches up", async () => {
+      repos.order.query.mockResolvedValueOnce([{ cancelled_at: new Date() }]);
+      await expect(
+        svc.buy('e1', {
+          ...buyer,
+          items: [{ ticketTypeId: 'ty1', quantity: 1 }],
+        }),
+      ).rejects.toThrow('This event was cancelled.');
+      expect(repos.order.save).not.toHaveBeenCalled();
+    });
+
+    it('picks a fresh reference when one is already taken', async () => {
+      repos.order.exists.mockResolvedValueOnce(true);
+      await svc.buy('e1', {
+        ...buyer,
+        items: [{ ticketTypeId: 'ty1', quantity: 1 }],
+      });
+      expect(repos.order.exists).toHaveBeenCalledTimes(2);
+      expect(repos.order.save).toHaveBeenCalledTimes(1);
     });
 
     it('says sold out when the last places are gone', async () => {
