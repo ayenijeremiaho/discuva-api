@@ -86,6 +86,7 @@ export class DiscoverSettingsService {
       town: settings?.town ?? null,
       region: settings?.region ?? null,
       visitExpiryDays: settings?.visitExpiryDays ?? 7,
+      posterStyle: settings?.posterStyle ?? null,
       preview: preview.row,
     };
   }
@@ -129,6 +130,7 @@ export class DiscoverSettingsService {
       ...(dto.pageId !== undefined && { pageId: dto.pageId }),
       ...(dto.town !== undefined && { town: dto.town?.trim() || null }),
       ...(dto.region !== undefined && { region: dto.region?.trim() || null }),
+      ...(dto.posterStyle !== undefined && { posterStyle: dto.posterStyle }),
       ...(dto.visitExpiryDays !== undefined && {
         visitExpiryDays: dto.visitExpiryDays,
       }),

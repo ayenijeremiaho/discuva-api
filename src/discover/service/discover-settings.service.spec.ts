@@ -60,6 +60,7 @@ describe('DiscoverSettingsService', () => {
       listed: true,
       notListedReason: null,
       visitExpiryDays: 7,
+      posterStyle: null,
       pages: [{ id: 'p1', title: 'Welcome', slug: 'welcome' }],
       preview: { name: 'Grace' },
     });
@@ -113,6 +114,14 @@ describe('DiscoverSettingsService', () => {
     ).toHaveLength(120);
     expect(saved.town).toBe('Opebi');
     expect(queue.rebuildNow).toHaveBeenCalledWith('t1');
+  });
+
+  it('saves the event poster colour and rebuilds, or Mixed with null', async () => {
+    await service.update('t1', false, { posterStyle: 'plum' });
+    expect(settingsRepo.save.mock.calls[0][0].posterStyle).toBe('plum');
+    expect(queue.rebuildNow).toHaveBeenCalledWith('t1');
+    await service.update('t1', false, { posterStyle: null });
+    expect(settingsRepo.save.mock.calls[1][0].posterStyle).toBeNull();
   });
 
   it('refuses a page that is not published', async () => {

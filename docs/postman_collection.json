@@ -31770,7 +31770,7 @@
             "description": "Admin (CHURCH_PROFILE_WRITE). Any field is optional. `listed` is owners only (403 otherwise). `pageId` must be a published page (400 otherwise). Notes are trimmed to 120 characters. visitExpiryDays 1–30. Rebuilds the listing straight away and returns the same view as GET.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"listed\": true,\n  \"hiddenSeries\": [\n    \"{{seriesId}}\"\n  ],\n  \"seriesNotes\": {\n    \"{{seriesId}}\": \"Interpreted in Yoruba\"\n  },\n  \"pageId\": \"{{pageId}}\",\n  \"town\": \"Opebi\",\n  \"region\": \"Lagos\",\n  \"visitExpiryDays\": 7\n}",
+              "raw": "{\n  \"listed\": true,\n  \"hiddenSeries\": [\n    \"{{seriesId}}\"\n  ],\n  \"seriesNotes\": {\n    \"{{seriesId}}\": \"Interpreted in Yoruba\"\n  },\n  \"pageId\": \"{{pageId}}\",\n  \"town\": \"Opebi\",\n  \"region\": \"Lagos\",\n  \"visitExpiryDays\": 7,\n  \"posterStyle\": \"plum\"\n}",
               "options": {
                 "raw": {
                   "language": "json"

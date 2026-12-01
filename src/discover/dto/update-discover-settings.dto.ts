@@ -2,6 +2,7 @@ import {
   ArrayMaxSize,
   IsArray,
   IsBoolean,
+  IsIn,
   IsInt,
   IsObject,
   IsOptional,
@@ -11,6 +12,7 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
+import { POSTER_STYLES } from '../discover.constants';
 
 export class UpdateDiscoverSettingsDto {
   @IsOptional()
@@ -47,4 +49,9 @@ export class UpdateDiscoverSettingsDto {
   @Min(1)
   @Max(30)
   visitExpiryDays?: number;
+
+  // null switches back to Mixed.
+  @IsOptional()
+  @IsIn(POSTER_STYLES)
+  posterStyle?: string | null;
 }

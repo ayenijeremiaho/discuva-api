@@ -95,6 +95,7 @@ export interface ListingEvent {
   startsAt: Date;
   endsAt: Date;
   posterUrl: string | null;
+  posterStyle: string | null;
   venueName: string | null;
   town: string | null;
   tickets: boolean;
@@ -230,6 +231,7 @@ export class DiscoverPublicService {
             'e.startsAt',
             'e.endsAt',
             'e.posterUrl',
+            'e.posterStyle',
             'e.ministers',
             'e.latitude',
             'e.longitude',
@@ -280,6 +282,7 @@ export class DiscoverPublicService {
               startsAt: e.startsAt,
               endsAt: e.endsAt,
               posterUrl: e.posterUrl,
+              posterStyle: e.posterStyle,
               ministers: (e.ministers ?? [])
                 .slice(0, 3)
                 .map((m) => ({ name: m.name, role: m.role })),
@@ -364,6 +367,7 @@ export class DiscoverPublicService {
         startsAt: e.startsAt,
         endsAt: e.endsAt,
         posterUrl: e.posterUrl,
+        posterStyle: e.posterStyle,
         ministers: e.ministers ?? [],
         cancelledAt: e.cancelledAt,
         cancelReason: e.cancelReason,
@@ -562,6 +566,7 @@ export class DiscoverPublicService {
           'e.startsAt',
           'e.endsAt',
           'e.posterUrl',
+          'e.posterStyle',
           'e.venueName',
           'e.town',
         ])
@@ -585,6 +590,7 @@ export class DiscoverPublicService {
         startsAt: r.startsAt,
         endsAt: r.endsAt,
         posterUrl: r.posterUrl,
+        posterStyle: r.posterStyle,
         venueName: r.venueName,
         town: r.town,
         tickets: selling.has(r.eventId),

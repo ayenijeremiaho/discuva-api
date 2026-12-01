@@ -164,6 +164,13 @@ export class DiscoverListingService {
     row: ListingRow,
   ): Promise<EventRow[]> {
     const now = new Date();
+    const posterStyle =
+      (
+        await this.settingsRepo.findOne({
+          where: { id: DISCOVER_SETTINGS_ID },
+          select: { id: true, posterStyle: true },
+        })
+      )?.posterStyle ?? null;
     const events = await this.eventRepo.find({
       where: {
         showOnDiscover: true,
@@ -251,6 +258,7 @@ export class DiscoverListingService {
         endsAt: e.endTime,
         cancelledAt: e.cancelledAt ?? null,
         cancelReason: e.cancelledAt ? e.cancelReason : null,
+        posterStyle,
         latitude:
           lat === null || lat === undefined
             ? null

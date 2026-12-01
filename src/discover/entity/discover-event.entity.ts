@@ -50,6 +50,9 @@ export class DiscoverEvent extends BaseEntity {
   @Column({ type: 'varchar', name: 'poster_url', nullable: true })
   posterUrl: string | null;
 
+  @Column({ type: 'varchar', length: 12, name: 'poster_style', nullable: true })
+  posterStyle: string | null;
+
   @Column({ type: 'jsonb', default: () => "'[]'" })
   ministers: DiscoverMinister[];
 

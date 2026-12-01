@@ -15,3 +15,16 @@ export interface DiscoverJob {
 export const DISCOVER_REBUILD_DELAY_MS = 60_000;
 export const DISCOVER_MAX_MEETING_TIMES = 6;
 export const DISCOVER_DATES_PER_SERVICE = 8;
+
+// Colours for events on Discover without a poster; null on the church's settings means Mixed (one per event).
+export const POSTER_STYLES = [
+  'forest',
+  'plum',
+  'ocean',
+  'clay',
+  'gold',
+  'rose',
+  'slate',
+  'midnight',
+] as const;
+export type PosterStyle = (typeof POSTER_STYLES)[number];

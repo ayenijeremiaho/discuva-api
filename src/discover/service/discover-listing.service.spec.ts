@@ -374,6 +374,7 @@ describe('DiscoverListingService', () => {
           hiddenReason: 'Spam',
         },
       ]);
+      settingsRepo.findOne.mockResolvedValue({ posterStyle: 'ocean' });
       await service.rebuild('t1');
       expect(eventCopyRepo.delete).toHaveBeenCalledWith({ tenantId: 't1' });
       const [rows] = eventCopyRepo.insert.mock.calls[0];
@@ -381,6 +382,7 @@ describe('DiscoverListingService', () => {
         tenantId: 't1',
         eventId: 'e1',
         title: 'Night of Worship',
+        posterStyle: 'ocean',
         venueName: 'Main auditorium',
         latitude: 6.601234,
         ministers: [

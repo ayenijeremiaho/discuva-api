@@ -35,4 +35,7 @@ export class DiscoverSettings extends BaseEntity {
 
   @Column({ type: 'int', name: 'visit_expiry_days', default: 7 })
   visitExpiryDays: number;
+
+  @Column({ type: 'varchar', length: 12, name: 'poster_style', nullable: true })
+  posterStyle: string | null;
 }
