@@ -60,6 +60,7 @@ const mockCacheService = {
   get: jest.fn().mockResolvedValue(undefined),
   set: jest.fn().mockResolvedValue(undefined),
   del: jest.fn().mockResolvedValue(1),
+  delForTenant: jest.fn().mockResolvedValue(1),
 };
 
 const mockProvider = {
@@ -537,7 +538,8 @@ describe('CheckoutService', () => {
           (24 * 60 * 60 * 1000),
       );
       expect(expectedDays).toBe(30); // default SUBSCRIPTION_PERIOD_DAYS
-      expect(mockCacheService.del).toHaveBeenCalledWith(
+      expect(mockCacheService.delForTenant).toHaveBeenCalledWith(
+        'tenant-1',
         'plan-features:tenant-1',
       );
     });

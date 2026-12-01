@@ -131,7 +131,10 @@ export class SubscriptionLapseScheduler {
     sub.canceledAt = new Date();
     sub.cancelAtPeriodEnd = false;
     await this.subscriptionRepo.save(sub);
-    this.cacheService.del(`plan-features:${sub.tenantId}`);
+    this.cacheService.delForTenant(
+      sub.tenantId,
+      `plan-features:${sub.tenantId}`,
+    );
     this.logger.log(
       `Subscription for tenant ${sub.tenantId} downgraded to free (${reason})`,
     );

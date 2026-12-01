@@ -360,6 +360,11 @@ export class CacheService implements OnModuleInit, OnApplicationShutdown {
     return this.delByKey(this.scopedKey(rawKey));
   }
 
+  // For code with no church on the request (webhooks, schedulers, console): clears that church's key.
+  async delForTenant(tenantId: string, rawKey: string): Promise<number> {
+    return this.delByKey(`tenant:${tenantId}:${rawKey}`);
+  }
+
   async has(rawKey: string): Promise<boolean> {
     return (await this.redis.exists(this.scopedKey(rawKey))) > 0;
   }

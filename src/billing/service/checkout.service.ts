@@ -273,7 +273,7 @@ export class CheckoutService {
       subscription.canceledAt = new Date();
       subscription.cancelAtPeriodEnd = false;
       await this.subscriptionRepo.save(subscription);
-      this.cacheService.del(`plan-features:${tenantId}`);
+      this.cacheService.delForTenant(tenantId, `plan-features:${tenantId}`);
     }
 
     return this.getBillingSummary();
@@ -291,7 +291,7 @@ export class CheckoutService {
     subscription.cancelAtPeriodEnd = false;
     subscription.sponsoredByTenantId = null;
     await this.subscriptionRepo.save(subscription);
-    this.cacheService.del(`plan-features:${tenantId}`);
+    this.cacheService.delForTenant(tenantId, `plan-features:${tenantId}`);
   }
 
   async initiateSubscriptionCheckout(
@@ -504,7 +504,10 @@ export class CheckoutService {
     // the upgrade visible on the tenant's very next request instead of
     // after PlanGuard's 300s TTL.
     if (affectedTenantId) {
-      this.cacheService.del(`plan-features:${affectedTenantId}`);
+      this.cacheService.delForTenant(
+        affectedTenantId,
+        `plan-features:${affectedTenantId}`,
+      );
     }
     if (replaced) await this.stopProviderBilling(replaced);
   }
@@ -608,7 +611,10 @@ export class CheckoutService {
       event.providerCustomerId ??
       null;
     await this.subscriptionRepo.save(subscription);
-    this.cacheService.del(`plan-features:${subscription.tenantId}`);
+    this.cacheService.delForTenant(
+      subscription.tenantId,
+      `plan-features:${subscription.tenantId}`,
+    );
   }
 
   // Churches whose owners share an email share one provider customer, and its metadata names whichever church
@@ -800,7 +806,10 @@ export class CheckoutService {
     subscription.status = SubscriptionStatus.CANCELED;
     subscription.canceledAt = new Date();
     await this.subscriptionRepo.save(subscription);
-    this.cacheService.del(`plan-features:${subscription.tenantId}`);
+    this.cacheService.delForTenant(
+      subscription.tenantId,
+      `plan-features:${subscription.tenantId}`,
+    );
   }
 
   // Captures the provider's own subscription id — needed by

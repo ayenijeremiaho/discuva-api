@@ -24,6 +24,12 @@ describe('CacheService', () => {
     await expect(cache.del('k')).resolves.toBe(0);
   });
 
+  it("clears the named church's key, not the one on the request", async () => {
+    redis.del.mockResolvedValueOnce(1);
+    await cache.delForTenant('t2', 'plan-features:t2');
+    expect(redis.del).toHaveBeenCalledWith('tenant:t2:plan-features:t2');
+  });
+
   it('keeps getOrSet working when caching the value fails', async () => {
     redis.get.mockResolvedValueOnce(null);
     redis.set.mockRejectedValueOnce(new Error('Connection is closed.'));

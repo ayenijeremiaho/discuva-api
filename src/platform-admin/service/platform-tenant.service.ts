@@ -585,9 +585,7 @@ export class PlatformTenantService {
   // duration of the del() call is the fix; every cache invalidation in this
   // file must go through this rather than calling cacheService.del() bare.
   private async delTenantCache(tenantId: string, key: string): Promise<void> {
-    await this.cls.runWith({ tenantId } as AppClsStore, () =>
-      this.cacheService.del(key),
-    );
+    await this.cacheService.delForTenant(tenantId, key);
   }
 
   private async getModuleRollout(moduleKey: string): Promise<{
