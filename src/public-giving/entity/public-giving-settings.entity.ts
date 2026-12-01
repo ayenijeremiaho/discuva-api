@@ -1,7 +1,8 @@
-import { Column, Entity, PrimaryColumn, UpdateDateColumn } from 'typeorm';
+import { Column, Entity, PrimaryColumn } from 'typeorm';
+import { BaseEntity } from '../../utility/entity/base.entity';
 
 @Entity({ name: 'public_giving_settings' })
-export class PublicGivingSettings {
+export class PublicGivingSettings extends BaseEntity {
   @PrimaryColumn({ type: 'smallint', default: 1 })
   id: number;
 
@@ -10,7 +11,4 @@ export class PublicGivingSettings {
 
   @Column({ name: 'min_minor', type: 'bigint', default: 50000 })
   minMinor: string;
-
-  @UpdateDateColumn({ type: 'timestamptz', name: 'updated_at' })
-  updatedAt: Date;
 }

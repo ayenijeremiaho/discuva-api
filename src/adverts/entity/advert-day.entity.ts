@@ -5,11 +5,12 @@ import {
   ManyToOne,
   PrimaryGeneratedColumn,
 } from 'typeorm';
+import { BaseEntity } from '../../utility/entity/base.entity';
 import { Advert } from './advert.entity';
 
 // One place on one day in one area; inactive once released (rejected, cancelled, stopped).
 @Entity('advert_days')
-export class AdvertDay {
+export class AdvertDay extends BaseEntity {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 

@@ -154,7 +154,8 @@ export class DiscoverInsightsService {
        ON CONFLICT (tenant_id, month) DO UPDATE SET
          listing_views = discover_insights_monthly.listing_views + EXCLUDED.listing_views,
          event_views = discover_insights_monthly.event_views + EXCLUDED.event_views,
-         weeks = ARRAY(SELECT a + b FROM unnest(discover_insights_monthly.weeks, EXCLUDED.weeks) AS x(a, b))`,
+         weeks = ARRAY(SELECT a + b FROM unnest(discover_insights_monthly.weeks, EXCLUDED.weeks) AS x(a, b)),
+         updated_at = now()`,
       [tenantId, `${month}-01`, t.listingViews, t.eventViews, t.weeks],
     );
     await this.cache.delGlobal(held);

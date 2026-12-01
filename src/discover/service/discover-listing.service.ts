@@ -35,11 +35,14 @@ import { DiscoverQueueService, LISTABLE_TYPES } from './discover-queue.service';
 import { CacheService } from '../../utility/service/cache.service';
 import { eventPageCacheKey, listingCacheKey } from './discover-public.service';
 
-type EventRow = Omit<DiscoverEvent, 'hiddenAt' | 'hiddenReason' | 'updatedAt'>;
+type EventRow = Omit<
+  DiscoverEvent,
+  'hiddenAt' | 'hiddenReason' | 'createdAt' | 'updatedAt'
+>;
 
 type ListingRow = Omit<
   DiscoverListing,
-  'hiddenAt' | 'hiddenReason' | 'updatedAt'
+  'hiddenAt' | 'hiddenReason' | 'createdAt' | 'updatedAt'
 >;
 
 export type NotListedReason =

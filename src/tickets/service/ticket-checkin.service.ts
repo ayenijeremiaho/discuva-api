@@ -185,7 +185,7 @@ export class TicketCheckinService {
       if (!take) continue;
       // The WHERE keeps two ushers scanning the same code at once from letting in more than were bought.
       const rows = await this.itemRepo.query(
-        `UPDATE ticket_order_items SET checked_in = checked_in + $2
+        `UPDATE ticket_order_items SET checked_in = checked_in + $2, updated_at = now()
          WHERE id = $1 AND checked_in + $2 <= quantity RETURNING id`,
         [item.id, take],
       );

@@ -1,14 +1,10 @@
-import {
-  Column,
-  CreateDateColumn,
-  Entity,
-  PrimaryGeneratedColumn,
-} from 'typeorm';
+import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+import { BaseEntity } from '../../utility/entity/base.entity';
 import { CreditKind, CreditReason, CreditSource } from '../credits.constants';
 
 // Append-only: a database trigger refuses updates and deletes. The balance is the sum of amounts.
 @Entity('credit_ledger')
-export class CreditLedger {
+export class CreditLedger extends BaseEntity {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
@@ -35,7 +31,4 @@ export class CreditLedger {
 
   @Column({ name: 'platform_admin_id', type: 'uuid', nullable: true })
   platformAdminId: string | null;
-
-  @CreateDateColumn({ type: 'timestamptz', name: 'created_at' })
-  createdAt: Date;
 }

@@ -1,7 +1,8 @@
 import { Column, Entity, PrimaryColumn } from 'typeorm';
+import { BaseEntity } from '../../utility/entity/base.entity';
 
 @Entity('discover_terms')
-export class DiscoverTerms {
+export class DiscoverTerms extends BaseEntity {
   @PrimaryColumn({ type: 'int' })
   version: number;
 

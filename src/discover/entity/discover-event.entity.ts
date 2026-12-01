@@ -1,4 +1,5 @@
-import { Column, Entity, PrimaryColumn, UpdateDateColumn } from 'typeorm';
+import { Column, Entity, PrimaryColumn } from 'typeorm';
+import { BaseEntity } from '../../utility/entity/base.entity';
 
 export interface DiscoverMinister {
   name: string;
@@ -9,7 +10,7 @@ export interface DiscoverMinister {
 
 // A public, upcoming event shown on Discover; a church's rows are replaced whenever its listing is rebuilt.
 @Entity({ name: 'discover_events' })
-export class DiscoverEvent {
+export class DiscoverEvent extends BaseEntity {
   @PrimaryColumn({ type: 'uuid', name: 'tenant_id' })
   tenantId: string;
 
@@ -76,7 +77,4 @@ export class DiscoverEvent {
     nullable: true,
   })
   cancelReason: string | null;
-
-  @UpdateDateColumn({ type: 'timestamptz', name: 'updated_at' })
-  updatedAt: Date;
 }

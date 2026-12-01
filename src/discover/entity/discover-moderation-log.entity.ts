@@ -1,9 +1,5 @@
-import {
-  Column,
-  CreateDateColumn,
-  Entity,
-  PrimaryGeneratedColumn,
-} from 'typeorm';
+import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+import { BaseEntity } from '../../utility/entity/base.entity';
 
 export enum DiscoverModerationAction {
   HIDE_LISTING = 'HIDE_LISTING',
@@ -13,7 +9,7 @@ export enum DiscoverModerationAction {
 }
 
 @Entity({ name: 'discover_moderation_log' })
-export class DiscoverModerationLog {
+export class DiscoverModerationLog extends BaseEntity {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
@@ -31,7 +27,4 @@ export class DiscoverModerationLog {
 
   @Column({ type: 'uuid', name: 'platform_admin_id', nullable: true })
   platformAdminId: string | null;
-
-  @CreateDateColumn({ type: 'timestamptz', name: 'created_at' })
-  createdAt: Date;
 }

@@ -5,11 +5,12 @@ import {
   ManyToOne,
   PrimaryGeneratedColumn,
 } from 'typeorm';
+import { BaseEntity } from '../../utility/entity/base.entity';
 import { TicketOrder } from './ticket-order.entity';
 import { EventTicketType } from './event-ticket-type.entity';
 
 @Entity('ticket_order_items')
-export class TicketOrderItem {
+export class TicketOrderItem extends BaseEntity {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 

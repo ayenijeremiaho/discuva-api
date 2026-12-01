@@ -1,4 +1,5 @@
-import { Column, Entity, PrimaryColumn, UpdateDateColumn } from 'typeorm';
+import { Column, Entity, PrimaryColumn } from 'typeorm';
+import { BaseEntity } from '../../utility/entity/base.entity';
 
 export interface MeetingSlot {
   name: string | null;
@@ -20,7 +21,7 @@ export interface MeetingTime {
 
 // One row per listed church or group, rebuilt from its own data after changes; Discover never reads a church's schema per request.
 @Entity({ name: 'discover_listings' })
-export class DiscoverListing {
+export class DiscoverListing extends BaseEntity {
   @PrimaryColumn({ type: 'uuid', name: 'tenant_id' })
   tenantId: string;
 
@@ -83,7 +84,4 @@ export class DiscoverListing {
     nullable: true,
   })
   hiddenReason: string | null;
-
-  @UpdateDateColumn({ type: 'timestamptz', name: 'updated_at' })
-  updatedAt: Date;
 }
