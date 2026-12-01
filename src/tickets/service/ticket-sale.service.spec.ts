@@ -177,6 +177,14 @@ describe('TicketSaleService', () => {
       );
     });
 
+    it("prices tickets in the church's own currency", async () => {
+      repos.tenant.findOne.mockResolvedValueOnce({
+        ...church,
+        currency: 'GHS',
+      });
+      expect(((await svc.publicView('e1')) as any).currency).toBe('GHS');
+    });
+
     it('pauses sales while the church email is broken', async () => {
       health.isUsable.mockImplementation(
         async (kind) => kind !== ConnectionKind.EMAIL,

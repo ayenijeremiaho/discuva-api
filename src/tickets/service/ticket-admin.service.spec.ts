@@ -98,8 +98,8 @@ describe('TicketAdminService', () => {
       } as any,
       { resolveConfig: jest.fn().mockResolvedValue(null) } as any,
       { gateReason: jest.fn().mockResolvedValue(null) } as any,
-      { get: (_k: string, d: string) => d } as any,
       { get: () => 't1' } as any,
+      { resolveCurrencyCode: jest.fn().mockResolvedValue('NGN') } as any,
     );
   });
 

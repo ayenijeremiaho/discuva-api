@@ -26,6 +26,7 @@ import {
   PublicGivingSettingsDto,
 } from '../dto/public-giving.dto';
 import { PublicGiftStatus, settingsCacheKey } from '../public-giving.constants';
+import { TenantCurrencyService } from '../../utility/service/tenant-currency.service';
 
 const monthRange = (month?: string) => {
   const m = /^\d{4}-\d{2}$/.test(month ?? '')
@@ -61,6 +62,7 @@ export class PublicGiftAdminService {
     private readonly cache: CacheService,
     private readonly config: ConfigService,
     private readonly cls: ClsService<AppClsStore>,
+    private readonly tenantCurrency: TenantCurrencyService,
   ) {}
 
   async settings() {
@@ -84,7 +86,7 @@ export class PublicGiftAdminService {
     return {
       isOn: !!row?.isOn,
       minMinor: Number(row?.minMinor ?? 50000),
-      currency: this.currency(),
+      currency: await this.currency(),
       link: church ? `${this.webUrl()}/give/${church.subdomain}` : null,
       options,
       ready: {
@@ -153,7 +155,7 @@ export class PublicGiftAdminService {
     ]);
     return {
       month,
-      currency: this.currency(),
+      currency: await this.currency(),
       totals: { gifts: totals.gifts, amountMinor: Number(totals.amountMinor) },
       items: items.map((g) => this.row(g)),
       total,
@@ -315,8 +317,8 @@ export class PublicGiftAdminService {
     };
   }
 
-  private currency(): string {
-    return this.config.get<string>('CURRENCY_CODE', 'NGN');
+  private currency(): Promise<string> {
+    return this.tenantCurrency.resolveCurrencyCode();
   }
 
   private webUrl(): string {

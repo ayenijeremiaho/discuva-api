@@ -76,6 +76,7 @@ describe('PublicGiftAdminService', () => {
       cache as any,
       { get: (_k: string, d?: string) => d } as any,
       { get: () => 't1' } as any,
+      { resolveCurrencyCode: jest.fn().mockResolvedValue('NGN') } as any,
     );
   });
 

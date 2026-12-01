@@ -5,7 +5,6 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { ConfigService } from '@nestjs/config';
 import { ClsService } from 'nestjs-cls';
 import { Brackets, Repository } from 'typeorm';
 import { randomInt } from 'crypto';
@@ -33,6 +32,7 @@ import {
   UpdateTicketSettingsDto,
   UpdateTicketTypeDto,
 } from '../dto/ticket-admin.dto';
+import { TenantCurrencyService } from '../../utility/service/tenant-currency.service';
 
 type Ready = 'working' | 'not_working' | 'not_connected';
 
@@ -56,8 +56,8 @@ export class TicketAdminService {
     private readonly emailConfig: EmailCredentialResolverService,
     private readonly smsConfig: SmsCredentialResolverService,
     private readonly plans: PlanFeatureResolverService,
-    private readonly config: ConfigService,
     private readonly cls: ClsService<AppClsStore>,
+    private readonly tenantCurrency: TenantCurrencyService,
   ) {}
 
   async view(eventId: string) {
@@ -133,7 +133,7 @@ export class TicketAdminService {
         cancelledAt: event.cancelledAt,
         cancelReason: event.cancelReason,
       },
-      currency: this.currency(),
+      currency: await this.currency(),
       settings: settings ?? this.defaultSettings(eventId),
       types: types.map((t) => ({
         ...t,
@@ -466,8 +466,8 @@ export class TicketAdminService {
     return type;
   }
 
-  private currency(): string {
-    return this.config.get<string>('CURRENCY_CODE', 'NGN');
+  private currency(): Promise<string> {
+    return this.tenantCurrency.resolveCurrencyCode();
   }
 }
 

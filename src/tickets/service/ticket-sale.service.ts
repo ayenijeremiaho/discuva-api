@@ -61,7 +61,13 @@ import { eventWhen } from '../util/event-when';
 
 type Church = Pick<
   Tenant,
-  'id' | 'schemaName' | 'subdomain' | 'name' | 'timezone' | 'supportEmail'
+  | 'id'
+  | 'schemaName'
+  | 'subdomain'
+  | 'name'
+  | 'timezone'
+  | 'supportEmail'
+  | 'currency'
 >;
 
 export type SaleBlock =
@@ -138,7 +144,7 @@ export class TicketSaleService implements OnModuleInit {
         open: !block,
         block,
         churchName: church.name,
-        currency: this.currency(),
+        currency: this.currency(church),
         refundPolicy: settings.refundPolicy,
         types: types.map((t) => {
           const left = Math.max(
@@ -221,7 +227,7 @@ export class TicketSaleService implements OnModuleInit {
                 0,
               ),
             ),
-            currency: this.currency(),
+            currency: this.currency(church),
             provider: account?.providerId ?? null,
             paymentPurpose: account?.purpose ?? null,
             holdExpiresAt: paid
@@ -794,6 +800,7 @@ export class TicketSaleService implements OnModuleInit {
         name: true,
         timezone: true,
         supportEmail: true,
+        currency: true,
       },
     });
     if (!church) throw new NotFoundException('This event is not on Discover.');
@@ -811,8 +818,8 @@ export class TicketSaleService implements OnModuleInit {
     );
   }
 
-  private currency(): string {
-    return this.config.get<string>('CURRENCY_CODE', 'NGN');
+  private currency(church: Church): string {
+    return church.currency || this.config.get<string>('CURRENCY_CODE', 'NGN');
   }
 }
 

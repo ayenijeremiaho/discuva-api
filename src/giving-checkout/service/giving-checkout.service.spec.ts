@@ -1,7 +1,6 @@
 import { TenantVerificationService } from '../../utility/service/tenant-verification.service';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getDataSourceToken, getRepositoryToken } from '@nestjs/typeorm';
-import { ConfigService } from '@nestjs/config';
 import { ClsService } from 'nestjs-cls';
 import { TransactionHost } from '@nestjs-cls/transactional';
 import {
@@ -27,6 +26,7 @@ import { PledgeService } from '../../finance/service/pledge.service';
 import { EncryptionService } from '../../utility/service/encryption.service';
 import { CacheService } from '../../utility/service/cache.service';
 import { connectionHealthTestProvider } from '../../connection-health/connection-health.testing';
+import { TenantCurrencyService } from '../../utility/service/tenant-currency.service';
 
 jest.mock('../../tenant/utility/run-in-tenant-context', () => ({
   runInTenantContext: jest.fn((_cls, _txHost, _envelope, fn) => fn()),
@@ -106,7 +106,10 @@ describe('GivingCheckoutService', () => {
         },
         GivingCheckoutService,
         { provide: ClsService, useValue: mockCls },
-        { provide: ConfigService, useValue: { get: jest.fn(() => 'NGN') } },
+        {
+          provide: TenantCurrencyService,
+          useValue: { resolveCurrencyCode: jest.fn().mockResolvedValue('NGN') },
+        },
         { provide: EncryptionService, useValue: mockEncryptionService },
         { provide: CacheService, useValue: mockCacheService },
         { provide: GivingProviderRegistryService, useValue: mockRegistry },

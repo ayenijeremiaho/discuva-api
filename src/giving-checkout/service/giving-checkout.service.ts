@@ -6,7 +6,6 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { ClsService } from 'nestjs-cls';
@@ -39,6 +38,7 @@ import { runInTenantContext } from '../../tenant/utility/run-in-tenant-context';
 import { InitiateGivingCheckoutDto } from '../dto/initiate-giving-checkout.dto';
 import { ConnectionHealthService } from '../../connection-health/service/connection-health.service';
 import { ConnectionKind } from '../../connection-health/connection-health.constants';
+import { TenantCurrencyService } from '../../utility/service/tenant-currency.service';
 
 export interface ActiveGivingProvider {
   providerId: string;
@@ -100,7 +100,6 @@ export class GivingCheckoutService {
   constructor(
     private readonly verification: TenantVerificationService,
     private readonly cls: ClsService<AppClsStore>,
-    private readonly configService: ConfigService,
     private readonly encryptionService: EncryptionService,
     private readonly cacheService: CacheService,
     private readonly givingProviderRegistry: GivingProviderRegistryService,
@@ -122,6 +121,7 @@ export class GivingCheckoutService {
     private readonly pledgeRepo: Repository<Pledge>,
     private readonly pledgeService: PledgeService,
     private readonly health: ConnectionHealthService,
+    private readonly tenantCurrency: TenantCurrencyService,
   ) {}
 
   private currentTenantId(): string {
@@ -340,7 +340,7 @@ export class GivingCheckoutService {
 
     const member = await this.memberRepo.findOneByOrFail({ id: memberId });
 
-    const currency = this.configService.get<string>('CURRENCY_CODE', 'NGN');
+    const currency = await this.tenantCurrency.resolveCurrencyCode();
 
     if (dto.givingOptionId) {
       const exists = await this.givingOptionRepo.exists({

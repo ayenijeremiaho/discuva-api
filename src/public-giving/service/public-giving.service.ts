@@ -49,6 +49,7 @@ type Church = Pick<
   | 'timezone'
   | 'supportEmail'
   | 'verifiedAt'
+  | 'currency'
 >;
 
 interface PageSetup {
@@ -129,7 +130,7 @@ export class PublicGivingService implements OnModuleInit {
     return {
       ...base,
       on: true as const,
-      currency: this.currency(),
+      currency: this.currency(church),
       minMinor: setup.minMinor,
       options: setup.options,
       paused,
@@ -147,7 +148,7 @@ export class PublicGivingService implements OnModuleInit {
       throw new BadRequestException('Choose what your gift is for.');
     if (dto.amountMinor < setup.minMinor)
       throw new BadRequestException(
-        `The smallest gift is ${formatMoney(setup.minMinor, this.currency())}.`,
+        `The smallest gift is ${formatMoney(setup.minMinor, this.currency(church))}.`,
       );
     const config = await this.giving.givingConfig(church.id);
     if (!config || !(await this.ready(church.id)))
@@ -155,7 +156,7 @@ export class PublicGivingService implements OnModuleInit {
         'Online giving is paused for now. Please give by bank transfer.',
       );
 
-    const currency = this.currency();
+    const currency = this.currency(church);
     const secret = randomBytes(24).toString('base64url');
     const token = `${church.subdomain}.${secret}`;
     const option = setup.options.find((o) => o.id === dto.givingOptionId)!;
@@ -442,6 +443,7 @@ export class PublicGivingService implements OnModuleInit {
         timezone: true,
         supportEmail: true,
         verifiedAt: true,
+        currency: true,
       },
     });
     if (!church)
@@ -460,8 +462,8 @@ export class PublicGivingService implements OnModuleInit {
     );
   }
 
-  private currency(): string {
-    return this.config.get<string>('CURRENCY_CODE', 'NGN');
+  private currency(church: Church): string {
+    return church.currency || this.config.get<string>('CURRENCY_CODE', 'NGN');
   }
 
   private webUrl(): string {
