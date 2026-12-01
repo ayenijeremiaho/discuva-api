@@ -89,6 +89,7 @@ describe('DiscoverPublicService', () => {
   const accounts = { testTenantIds: jest.fn() };
   let qb: any;
   let eqb: any;
+  const eventQuery = jest.fn().mockResolvedValue([]);
   let service: DiscoverPublicService;
 
   beforeEach(() => {
@@ -111,7 +112,7 @@ describe('DiscoverPublicService', () => {
     );
     service = new DiscoverPublicService(
       { createQueryBuilder: () => qb } as any,
-      { createQueryBuilder: () => eqb } as any,
+      { createQueryBuilder: () => eqb, query: eventQuery } as any,
       cache as any,
       settings as any,
       accounts as any,
@@ -145,6 +146,43 @@ describe('DiscoverPublicService', () => {
       raw: [{ timezone: 'Africa/Lagos' }],
     });
     expect((await service.listing('grace')).timezone).toBe('Africa/Lagos');
+  });
+
+  it("gives the church's events that haven't ended, with which are selling tickets", async () => {
+    const soon = Date.now() + 86_400_000;
+    const ahead = {
+      ...nightOfWorship,
+      startsAt: new Date(soon),
+      endsAt: new Date(soon + 3 * 3_600_000),
+    };
+    const ended = {
+      ...nightOfWorship,
+      eventId: 'e0',
+      startsAt: new Date(Date.now() - 7_200_000),
+      endsAt: new Date(Date.now() - 60_000),
+    };
+    qb.getRawAndEntities.mockResolvedValue({
+      entities: [listing],
+      raw: [{ schemaName: 'church_grace' }],
+    });
+    eqb.getMany.mockResolvedValue([ended, ahead]);
+    eqb.getCount.mockResolvedValue(2);
+    eventQuery.mockResolvedValueOnce([{ event_id: 'e1' }]);
+    const one = await service.listing('grace');
+    expect(one.events).toEqual([
+      expect.objectContaining({ eventId: 'e1', tickets: true }),
+    ]);
+    expect(one.eventCount).toBe(1);
+    expect(eventQuery.mock.calls[0][0]).toContain(
+      '"church_grace".event_ticket_settings',
+    );
+  });
+
+  it("filters event search to one church's address", async () => {
+    await service.events({ church: 'grace' });
+    expect(eqb.andWhere).toHaveBeenCalledWith('l.address = :church', {
+      church: 'grace',
+    });
   });
 
   it('shows only test churches in Test', async () => {

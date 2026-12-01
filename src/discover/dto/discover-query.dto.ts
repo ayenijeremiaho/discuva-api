@@ -108,6 +108,12 @@ export class DiscoverEventsDto {
   @Min(1)
   @Max(50)
   page?: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(63)
+  @Matches(/^[a-z0-9-]+$/)
+  church?: string;
 }
 
 export class DiscoverFeaturedDto {

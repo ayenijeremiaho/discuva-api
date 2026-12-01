@@ -43,6 +43,8 @@ export interface DiscoverEventSearch {
   to?: Date;
   includeServices?: boolean;
   page?: number;
+  // A church's address: only its events.
+  church?: string;
 }
 
 const DAY_MS = 86_400_000;
@@ -82,8 +84,25 @@ type CachedListing =
   | (ReturnType<DiscoverPublicService['full']> & {
       timezone: string;
       network: NetworkSibling[];
+      events: ListingEvent[];
+      eventCount: number;
     })
   | { missing: true };
+
+export interface ListingEvent {
+  eventId: string;
+  title: string;
+  startsAt: Date;
+  endsAt: Date;
+  posterUrl: string | null;
+  venueName: string | null;
+  town: string | null;
+  tickets: boolean;
+}
+
+// The church page's poster row; a few spare so events ending within the cache hour don't empty it.
+const LISTING_EVENTS = 8;
+const LISTING_EVENTS_SPARE = 4;
 
 export const listingCacheKey = (address: string) =>
   `discover:listing:${address}`;
@@ -189,6 +208,7 @@ export class DiscoverPublicService {
         to: hour(to),
         services: !!s.includeServices,
         page,
+        church: s.church ?? null,
         scope: scope.key,
       },
       async () => {
@@ -229,6 +249,7 @@ export class DiscoverPublicService {
               ? [...scope.ids]
               : ['00000000-0000-0000-0000-000000000000'],
           });
+        if (s.church) qb.andWhere('l.address = :church', { church: s.church });
         if (q)
           qb.andWhere('e.search_text ILIKE :p', {
             p: `%${q.toLowerCase().replace(/[\\%_]/g, (c) => `\\${c}`)}%`,
@@ -481,6 +502,7 @@ export class DiscoverPublicService {
       const row = await this.base(null)
         .addSelect('t.network_root_id', 'networkRootId')
         .addSelect('t.timezone', 'timezone')
+        .addSelect('t.schema_name', 'schemaName')
         .andWhere('l.address = :address', { address: address.toLowerCase() })
         .getRawAndEntities();
       const listing = row.entities[0];
@@ -492,6 +514,10 @@ export class DiscoverPublicService {
               listing.tenantId,
               row.raw[0]?.networkRootId ?? null,
             ),
+            ...(await this.listingEvents(
+              listing.tenantId,
+              row.raw[0]?.schemaName ?? null,
+            )),
           }
         : { missing: true };
       this.cache.setGlobal(key, found, PAGE_CACHE_SECONDS);
@@ -500,9 +526,70 @@ export class DiscoverPublicService {
       throw new NotFoundException('This listing is not on Discover.');
     }
     const { tenantId: _t, ...listing } = found;
+    const now = Date.now();
+    const live = (listing.events ?? []).filter(
+      (e) => new Date(e.endsAt).getTime() >= now,
+    );
     return {
       ...listing,
+      events: live.slice(0, LISTING_EVENTS),
+      eventCount: Math.max(
+        live.length,
+        (listing.eventCount ?? 0) -
+          ((listing.events?.length ?? 0) - live.length),
+      ),
       network: this.publicNetwork(listing.network, scope.ids),
+    };
+  }
+
+  // The church's events that haven't ended, soonest first, with whether tickets are on sale.
+  private async listingEvents(
+    tenantId: string,
+    schemaName: string | null,
+  ): Promise<{ events: ListingEvent[]; eventCount: number }> {
+    const qb = this.eventRepo
+      .createQueryBuilder('e')
+      .where('e.tenant_id = :tenantId', { tenantId })
+      .andWhere('e.hidden_at IS NULL')
+      .andWhere('e.cancelled_at IS NULL')
+      .andWhere('e.ends_at >= now()');
+    const [rows, eventCount] = await Promise.all([
+      qb
+        .clone()
+        .select([
+          'e.eventId',
+          'e.title',
+          'e.startsAt',
+          'e.endsAt',
+          'e.posterUrl',
+          'e.venueName',
+          'e.town',
+        ])
+        .orderBy('e.startsAt', 'ASC')
+        .limit(LISTING_EVENTS + LISTING_EVENTS_SPARE)
+        .getMany(),
+      qb.getCount(),
+    ]);
+    const selling = new Set<string>();
+    if (rows.length && schemaName && /^[a-z0-9_]+$/.test(schemaName)) {
+      const sold = (await this.eventRepo.query(
+        `SELECT event_id FROM "${schemaName}".event_ticket_settings WHERE selling AND event_id = ANY($1::uuid[])`,
+        [rows.map((r) => r.eventId)],
+      )) as { event_id: string }[];
+      sold.forEach((r) => selling.add(r.event_id));
+    }
+    return {
+      events: rows.map((r) => ({
+        eventId: r.eventId,
+        title: r.title,
+        startsAt: r.startsAt,
+        endsAt: r.endsAt,
+        posterUrl: r.posterUrl,
+        venueName: r.venueName,
+        town: r.town,
+        tickets: selling.has(r.eventId),
+      })),
+      eventCount,
     };
   }
 

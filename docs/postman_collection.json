@@ -32182,6 +32182,12 @@
                 {
                   "key": "includeServices",
                   "value": "true"
+                },
+                {
+                  "key": "church",
+                  "value": "grace",
+                  "description": "Optional: a church's address; only its events (the church page's See all).",
+                  "disabled": true
                 }
               ]
             },
