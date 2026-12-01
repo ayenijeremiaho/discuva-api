@@ -97,7 +97,10 @@ export interface ListingEvent {
   posterUrl: string | null;
   posterStyle: string | null;
   venueName: string | null;
+  streetAddress: string | null;
   town: string | null;
+  // The start of the description, for the wide card when a church has only one or two events.
+  summary: string | null;
   tickets: boolean;
 }
 
@@ -568,7 +571,9 @@ export class DiscoverPublicService {
           'e.posterUrl',
           'e.posterStyle',
           'e.venueName',
+          'e.streetAddress',
           'e.town',
+          'e.description',
         ])
         .orderBy('e.startsAt', 'ASC')
         .limit(LISTING_EVENTS + LISTING_EVENTS_SPARE)
@@ -592,7 +597,9 @@ export class DiscoverPublicService {
         posterUrl: r.posterUrl,
         posterStyle: r.posterStyle,
         venueName: r.venueName,
+        streetAddress: r.streetAddress,
         town: r.town,
+        summary: r.description ? r.description.slice(0, 240) : null,
         tickets: selling.has(r.eventId),
       })),
       eventCount,
