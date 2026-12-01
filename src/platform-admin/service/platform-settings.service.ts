@@ -168,12 +168,12 @@ export class PlatformSettingsService {
       const label = KNOWN_PLATFORM_SETTINGS[other].label;
       if (i < at && current < value) {
         throw new BadRequestException(
-          `Set ${label} to ${value} or more first: ${KNOWN_PLATFORM_SETTINGS[key].label} builds on it.`,
+          `Set ${label} to ${value >= 2 ? 'All organisations' : 'Test organisations only or All organisations'} first: ${KNOWN_PLATFORM_SETTINGS[key].label} builds on it.`,
         );
       }
       if (i > at && current > value) {
         throw new BadRequestException(
-          `Set ${label} to ${value} or less first: it builds on ${KNOWN_PLATFORM_SETTINGS[key].label}.`,
+          `Set ${label} to ${value <= 0 ? 'Off' : 'Test organisations only or Off'} first: it builds on ${KNOWN_PLATFORM_SETTINGS[key].label}.`,
         );
       }
     }

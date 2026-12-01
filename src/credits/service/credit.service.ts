@@ -133,9 +133,9 @@ export class CreditService {
     if (!tenant?.verifiedAt) return;
     await this.dataSource.query(
       `INSERT INTO credit_ledger (tenant_id, kind, amount, reason, source_type, source_id)
-       VALUES ($1, 'promo', $2, 'welcome', 'welcome', $1)
+       VALUES ($1, 'promo', $2, 'welcome', 'welcome', $3)
        ON CONFLICT ON CONSTRAINT uq_credit_ledger_source DO NOTHING`,
-      [tenantId, amount],
+      [tenantId, amount, tenantId],
     );
   }
 

@@ -53,9 +53,9 @@ describe('CreditService', () => {
     await svc.ensureWelcome('t1');
     expect(ds.query).toHaveBeenCalledWith(
       expect.stringContaining(
-        "VALUES ($1, 'promo', $2, 'welcome', 'welcome', $1)",
+        "VALUES ($1, 'promo', $2, 'welcome', 'welcome', $3)",
       ),
-      ['t1', 10],
+      ['t1', 10, 't1'],
     );
     expect(ds.query.mock.calls[0][0]).toContain('DO NOTHING');
     ds.query.mockClear();
