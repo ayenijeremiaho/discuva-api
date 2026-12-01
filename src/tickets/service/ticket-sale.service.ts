@@ -321,6 +321,7 @@ export class TicketSaleService implements OnModuleInit {
       status: order.status,
       buyerName: order.buyerName,
       churchName: church.name,
+      churchAddress: church.subdomain,
       event: event && {
         eventId: event.eventId,
         title: event.title,
