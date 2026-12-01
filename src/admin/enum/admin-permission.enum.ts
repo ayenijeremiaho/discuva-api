@@ -413,6 +413,7 @@ export const AdminPermissionGroups: AdminPermissionGroup[] = [
   buildGroup('Events & Venues', [
     AdminPermission.EVENTS_READ,
     AdminPermission.EVENTS_WRITE,
+    AdminPermission.TICKETS_CHECK_IN,
     AdminPermission.VENUES_READ,
     AdminPermission.VENUES_WRITE,
   ]),
