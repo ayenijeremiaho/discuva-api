@@ -249,21 +249,41 @@ export class ConnectionViewService {
   }
 
   // Totals and any provider that's failing for many churches at once.
+  // Working counts every connection churches have set up that isn't failing or warning, used yet or not.
+  // Social accounts live in each church's own schema, so only ones already checked are counted.
   async consoleSummary() {
-    const [counts, outages] = await Promise.all([
+    const [counts, setUp, outages] = await Promise.all([
       this.repo.query(
-        `SELECT status, count(*)::int AS n FROM connection_health GROUP BY status`,
-      ) as Promise<{ status: string; n: number }[]>,
+        `SELECT status, count(*)::int AS n, count(*) FILTER (WHERE kind = 'social')::int AS social
+         FROM connection_health GROUP BY status`,
+      ) as Promise<{ status: string; n: number; social: number }[]>,
+      this.repo.query(
+        `WITH setup AS (
+           SELECT tenant_id, CASE WHEN purpose = 'tickets' THEN 'payment_tickets' ELSE 'payment_giving' END AS kind
+           FROM tenant_giving_provider_configs WHERE is_active
+           UNION
+           SELECT c.tenant_id, p.channel FROM tenant_communication_provider_configs c
+           JOIN communication_providers p ON p.id = c.provider_id
+           WHERE c.is_active AND p.channel IN ('email', 'sms')
+           UNION
+           SELECT tenant_id, 'youtube' FROM tenant_youtube_integrations WHERE is_active
+         )
+         SELECT count(*)::int AS n FROM setup s
+         WHERE NOT EXISTS (
+           SELECT 1 FROM connection_health h
+           WHERE h.tenant_id = s.tenant_id AND h.kind = s.kind AND h.ref = '' AND h.status <> 'working'
+         )`,
+      ) as Promise<{ n: number }[]>,
       this.repo.query(
         `SELECT provider, count(*)::int AS churches, max(last_failure_at) AS since
          FROM connection_health WHERE status = 'failing' AND provider_down GROUP BY provider`,
       ) as Promise<{ provider: string; churches: number; since: Date }[]>,
     ]);
-    const n = (s: string) => counts.find((c) => c.status === s)?.n ?? 0;
+    const row = (s: string) => counts.find((c) => c.status === s);
     return {
-      working: n('working'),
-      failing: n('failing'),
-      warnings: n('warning'),
+      working: (setUp[0]?.n ?? 0) + (row('working')?.social ?? 0),
+      failing: row('failing')?.n ?? 0,
+      warnings: row('warning')?.n ?? 0,
       outages,
     };
   }
