@@ -94,6 +94,16 @@ export class TicketOrder extends BaseEntity {
   @Column({ name: 'refunded_at', type: 'timestamptz', nullable: true })
   refundedAt: Date | null;
 
+  // Reported by the payment provider: a refund on its way, one that failed, and how much has gone back.
+  @Column({ name: 'refund_started_at', type: 'timestamptz', nullable: true })
+  refundStartedAt: Date | null;
+
+  @Column({ name: 'refund_failed_at', type: 'timestamptz', nullable: true })
+  refundFailedAt: Date | null;
+
+  @Column({ name: 'refunded_minor', type: 'bigint', nullable: true })
+  refundedMinor: string | null;
+
   @Column({ name: 'hold_expires_at', type: 'timestamptz', nullable: true })
   holdExpiresAt: Date | null;
 

@@ -185,11 +185,21 @@ describe('MonnifyGivingProvider', () => {
       expect(
         parse(
           event(
-            { paymentReference: 'giving_abc123', paymentStatus: 'REFUNDED' },
+            { transactionReference: 'MNFY|123', refundAmount: 5000 },
             'SUCCESSFUL_REFUND',
           ),
         ),
-      ).toMatchObject({ type: 'charge.failed', providerReference: undefined });
+      ).toMatchObject({
+        type: 'refund.processed',
+        providerTransactionId: 'MNFY|123',
+        refundedMinor: 500000,
+      });
+      expect(
+        parse(event({ transactionReference: 'MNFY|123' }, 'FAILED_REFUND')),
+      ).toMatchObject({
+        type: 'refund.failed',
+        providerTransactionId: 'MNFY|123',
+      });
     });
   });
 });

@@ -12,6 +12,7 @@ import {
   GivingProviderCredentials,
   IGivingProvider,
   NormalizedGivingEvent,
+  GivingEventType,
   PAYSTACK_GIVING_PROVIDER_NAME,
 } from '../interface/giving-provider.interface';
 
@@ -21,6 +22,13 @@ import {
 // the tenant's own decrypted credentials on every call, never from
 // ConfigService — this is the church's own Paystack account, not the
 // platform's merchant account.
+const PAYSTACK_REFUNDS: Record<string, GivingEventType> = {
+  'refund.pending': 'refund.started',
+  'refund.processing': 'refund.started',
+  'refund.processed': 'refund.processed',
+  'refund.failed': 'refund.failed',
+};
+
 @Injectable()
 export class PaystackGivingProvider implements IGivingProvider {
   readonly providerName = PAYSTACK_GIVING_PROVIDER_NAME;
@@ -130,9 +138,10 @@ export class PaystackGivingProvider implements IGivingProvider {
       };
     }
     // Refund notices carry the original charge as transaction_reference; their own reference is the refund's.
-    if (event === 'refund.processed') {
+    const refund = PAYSTACK_REFUNDS[event];
+    if (refund) {
       return {
-        type: 'refund.processed',
+        type: refund,
         providerReference:
           data.transaction_reference ?? data.transaction?.reference,
         refundedMinor: Number(data.amount) || 0,

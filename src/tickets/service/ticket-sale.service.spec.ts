@@ -440,6 +440,56 @@ describe('TicketSaleService', () => {
       expect(admin.markRefunded).not.toHaveBeenCalled();
     });
 
+    it('notes a refund the provider says is on its way, and clears it if it fails', async () => {
+      admin.markRefunded.mockClear();
+      repos.order.findOneBy.mockResolvedValue({
+        ...pending,
+        status: TicketOrderStatus.PAID,
+        refundStartedAt: null,
+      });
+      gateway.verifyAndParseWebhook.mockReturnValue({
+        type: 'refund.started',
+        providerReference: 'TKT-NW-AAAA',
+        refundedMinor: 1000000,
+      });
+      await svc.handleWebhook('t1', 'paystack', Buffer.from('{}'), 'sig');
+      expect(repos.order.update).toHaveBeenCalledWith(
+        { id: 'o1', status: TicketOrderStatus.PAID },
+        expect.objectContaining({
+          refundStartedAt: expect.any(Date),
+          refundFailedAt: null,
+        }),
+      );
+      gateway.verifyAndParseWebhook.mockReturnValue({
+        type: 'refund.failed',
+        providerReference: 'TKT-NW-AAAA',
+      });
+      await svc.handleWebhook('t1', 'paystack', Buffer.from('{}'), 'sig');
+      expect(repos.order.update).toHaveBeenLastCalledWith(
+        { id: 'o1', status: TicketOrderStatus.PAID },
+        { refundStartedAt: null, refundFailedAt: expect.any(Date) },
+      );
+      expect(admin.markRefunded).not.toHaveBeenCalled();
+    });
+
+    it('finds the order by the provider payment id when the refund carries no reference of ours', async () => {
+      admin.markRefunded.mockClear();
+      repos.order.findOneBy.mockResolvedValue({
+        ...pending,
+        status: TicketOrderStatus.PAID,
+      });
+      gateway.verifyAndParseWebhook.mockReturnValue({
+        type: 'refund.processed',
+        providerTransactionId: 'MNFY|123',
+        refundedMinor: 1000000,
+      });
+      await svc.handleWebhook('t1', 'monnify', Buffer.from('{}'), 'sig');
+      expect(repos.order.findOneBy).toHaveBeenLastCalledWith({
+        providerTransactionId: 'MNFY|123',
+      });
+      expect(admin.markRefunded).toHaveBeenCalledWith('e1', 'o1');
+    });
+
     it('leaves giving payments alone', async () => {
       gateway.verifyAndParseWebhook.mockReturnValue({
         type: 'charge.succeeded',

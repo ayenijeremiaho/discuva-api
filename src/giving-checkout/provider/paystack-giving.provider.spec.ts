@@ -118,12 +118,13 @@ describe('PaystackGivingProvider', () => {
       });
     });
 
-    it('ignores refunds still on their way, without a reference to act on', () => {
+    it('reads a refund on its way as started, against the original charge', () => {
       const payload = JSON.stringify({
         event: 'refund.pending',
         data: {
           reference: 'refund-uuid',
           transaction_reference: 'TKT-BX-7M2J',
+          amount: 200000,
         },
       });
       const result = provider.verifyAndParseWebhook(
@@ -131,7 +132,11 @@ describe('PaystackGivingProvider', () => {
         sign(payload),
         credentials,
       );
-      expect(result.providerReference).toBeUndefined();
+      expect(result).toMatchObject({
+        type: 'refund.started',
+        providerReference: 'TKT-BX-7M2J',
+        refundedMinor: 200000,
+      });
     });
 
     it('extracts the transaction id, channel, amounts and card summary', () => {

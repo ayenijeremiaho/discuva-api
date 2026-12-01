@@ -9,7 +9,10 @@ import {
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { ClsService } from 'nestjs-cls';
-import { GivingPaymentDetails } from '../interface/giving-provider.interface';
+import {
+  GivingPaymentDetails,
+  isRefundEvent,
+} from '../interface/giving-provider.interface';
 import { TransactionHost } from '@nestjs-cls/transactional';
 import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 import { randomUUID } from 'node:crypto';
@@ -446,7 +449,13 @@ export class GivingCheckoutService {
       if (ref.startsWith(prefix))
         return handler(tenantId, providerId, rawBody, signature);
 
-    if (event.type === 'refund.processed') return;
+    // A refund that names only the provider's own payment id may be for a ticket: tickets look it up.
+    if (isRefundEvent(event.type)) {
+      const tickets = this.referenceHandlers.get('TKT-');
+      if (!ref && event.providerTransactionId && tickets)
+        return tickets(tenantId, providerId, rawBody, signature);
+      return;
+    }
     if (event.type !== 'charge.succeeded' || !event.providerReference) {
       if (event.providerReference) {
         await this.checkoutRepo.update(

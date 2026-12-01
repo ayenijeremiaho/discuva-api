@@ -149,16 +149,20 @@ export class UpdateTicketTypeDto {
   lowShowBuyers?: boolean;
 }
 
+// Not a stored status: paid orders whose refund the payment provider says has started.
+export const REFUND_IN_PROGRESS = 'refund_in_progress';
+
 export class TicketOrdersQueryDto {
   @IsOptional()
   @IsIn([
+    REFUND_IN_PROGRESS,
     TicketOrderStatus.PAID,
     TicketOrderStatus.FREE,
     TicketOrderStatus.REFUNDED,
     TicketOrderStatus.FAILED,
     TicketOrderStatus.PENDING,
   ])
-  status?: TicketOrderStatus;
+  status?: TicketOrderStatus | typeof REFUND_IN_PROGRESS;
 
   @IsOptional()
   @IsUUID()

@@ -33,6 +33,7 @@ import {
   UpdateTicketTypeDto,
 } from '../dto/ticket-admin.dto';
 import { TenantCurrencyService } from '../../utility/service/tenant-currency.service';
+import { REFUND_IN_PROGRESS } from '../dto/ticket-admin.dto';
 
 type Ready = 'working' | 'not_working' | 'not_connected';
 
@@ -81,11 +82,18 @@ export class TicketAdminService {
       }),
       this.orderRepo.query(
         `SELECT status, count(*)::int AS orders, COALESCE(sum(amount_minor), 0)::bigint AS amount,
-                  COALESCE(sum(fee_minor), 0)::bigint AS fees
+                  COALESCE(sum(fee_minor), 0)::bigint AS fees,
+                  count(*) FILTER (WHERE refund_started_at IS NOT NULL)::int AS started
            FROM ticket_orders WHERE event_id = $1 GROUP BY status`,
         [eventId],
       ) as Promise<
-        { status: string; orders: number; amount: string; fees: string }[]
+        {
+          status: string;
+          orders: number;
+          amount: string;
+          fees: string;
+          started: number;
+        }[]
       >,
       this.orderRepo.query(
         `SELECT o.status, i.ticket_type_id AS "typeId", sum(i.quantity)::int AS qty,
@@ -160,6 +168,9 @@ export class TicketAdminService {
         toRefund: sum(TicketOrderStatus.PAID, 'orders'),
         toRefundMinor: sum(TicketOrderStatus.PAID, 'amount'),
         refundedOrders: sum(TicketOrderStatus.REFUNDED, 'orders'),
+        refundsInProgress:
+          byStatus.find((r) => r.status === TicketOrderStatus.PAID)?.started ??
+          0,
       },
       latest: latest.map((o) => ({
         id: o.id,
@@ -288,7 +299,11 @@ export class TicketAdminService {
       .leftJoinAndSelect('o.items', 'i')
       .leftJoinAndSelect('i.ticketType', 't')
       .where('o.event_id = :eventId', { eventId });
-    if (q.status) qb.andWhere('o.status = :status', { status: q.status });
+    if (q.status === REFUND_IN_PROGRESS)
+      qb.andWhere('o.status = :status AND o.refund_started_at IS NOT NULL', {
+        status: TicketOrderStatus.PAID,
+      });
+    else if (q.status) qb.andWhere('o.status = :status', { status: q.status });
     if (q.typeId)
       qb.andWhere(
         'EXISTS (SELECT 1 FROM ticket_order_items x WHERE x.order_id = o.id AND x.ticket_type_id = :typeId)',
@@ -415,6 +430,9 @@ export class TicketAdminService {
       checkedInBy: o.checkedInBy,
       keepInTouch: o.keepInTouch && !o.promoOptOutAt,
       refundedAt: o.refundedAt,
+      refundStartedAt: o.refundStartedAt,
+      refundFailedAt: o.refundFailedAt,
+      refundedMinor: o.refundedMinor === null ? null : Number(o.refundedMinor),
     };
   }
 

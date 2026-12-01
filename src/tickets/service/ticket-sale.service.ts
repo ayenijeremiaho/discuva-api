@@ -59,6 +59,7 @@ import {
 import { formatMoney, hashToken, ticketReference } from '../util/ticket-code';
 import { eventWhen } from '../util/event-when';
 import { TicketAdminService } from './ticket-admin.service';
+import { isRefundEvent } from '../../giving-checkout/interface/giving-provider.interface';
 
 type Church = Pick<
   Tenant,
@@ -415,27 +416,19 @@ export class TicketSaleService implements OnModuleInit {
     }
     if (!parsed) throw new NotFoundException('Unknown ticket webhook.');
     const { event, purpose } = parsed;
-    if (!event.providerReference?.startsWith('TKT-')) return;
+    const refund = isRefundEvent(event.type);
+    if (
+      !event.providerReference?.startsWith('TKT-') &&
+      !(refund && event.providerTransactionId)
+    )
+      return;
     const kind =
       purpose === PaymentPurpose.TICKETS
         ? ConnectionKind.PAYMENT_TICKETS
         : ConnectionKind.PAYMENT_GIVING;
 
-    // The church refunded in its gateway: record it as staff would with Mark refunded.
-    if (event.type === 'refund.processed') {
-      await this.inChurch(church, async () => {
-        const order = await this.orderRepo.findOneBy({
-          reference: event.providerReference,
-        });
-        if (order?.status !== TicketOrderStatus.PAID) return;
-        if ((event.refundedMinor ?? 0) < Number(order.amountMinor)) {
-          this.logger.warn(
-            `Part refund on ${order.reference}: left for staff to record.`,
-          );
-          return;
-        }
-        await this.admin.markRefunded(order.eventId, order.id);
-      });
+    if (refund) {
+      await this.inChurch(church, () => this.applyRefund(event));
       return;
     }
 
@@ -826,6 +819,47 @@ export class TicketSaleService implements OnModuleInit {
     });
     if (!church) throw new NotFoundException('This event is not on Discover.');
     return church;
+  }
+
+  // The church refunded in its payment provider: on its way, done (as Mark refunded) or failed. Part refunds are left for staff.
+  private async applyRefund(event: NormalizedGivingEvent): Promise<void> {
+    const order = await this.orderRepo.findOneBy(
+      event.providerReference?.startsWith('TKT-')
+        ? { reference: event.providerReference }
+        : { providerTransactionId: event.providerTransactionId },
+    );
+    if (order?.status !== TicketOrderStatus.PAID) return;
+    const amount = event.refundedMinor ?? 0;
+    if (event.type === 'refund.started') {
+      await this.orderRepo.update(
+        { id: order.id, status: TicketOrderStatus.PAID },
+        {
+          refundStartedAt: order.refundStartedAt ?? new Date(),
+          refundFailedAt: null,
+          refundedMinor: amount ? String(amount) : order.refundedMinor,
+        },
+      );
+      return;
+    }
+    if (event.type === 'refund.failed') {
+      await this.orderRepo.update(
+        { id: order.id, status: TicketOrderStatus.PAID },
+        { refundStartedAt: null, refundFailedAt: new Date() },
+      );
+      return;
+    }
+    if (amount < Number(order.amountMinor)) {
+      await this.orderRepo.update(
+        { id: order.id, status: TicketOrderStatus.PAID },
+        { refundStartedAt: null, refundedMinor: String(amount) },
+      );
+      this.logger.warn(
+        `Part refund on ${order.reference}: left for staff to finish.`,
+      );
+      return;
+    }
+    await this.orderRepo.update(order.id, { refundedMinor: String(amount) });
+    await this.admin.markRefunded(order.eventId, order.id);
   }
 
   private inChurch<T>(church: Church, fn: () => Promise<T>): Promise<T> {

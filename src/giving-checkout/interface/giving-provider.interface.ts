@@ -26,9 +26,16 @@ export interface GivingCheckoutResult {
   checkoutUrl: string;
 }
 
-// refund.processed: money went back to the payer; providerReference is the original charge's.
+// Refunds: started (on its way), processed (money went back), failed. providerReference is the original charge's.
 export type GivingEventType =
-  'charge.succeeded' | 'charge.failed' | 'refund.processed';
+  | 'charge.succeeded'
+  | 'charge.failed'
+  | 'refund.started'
+  | 'refund.processed'
+  | 'refund.failed';
+
+export const isRefundEvent = (type: GivingEventType) =>
+  type.startsWith('refund.');
 
 export interface NormalizedGivingEvent {
   type: GivingEventType;
@@ -39,8 +46,9 @@ export interface NormalizedGivingEvent {
   providerReference?: string;
   // Filled by providers that report it; used to check the charge against the session and shown on statements.
   payment?: GivingPaymentDetails;
-  // refund.processed only: how much went back, in minor units.
+  // Refunds only: how much, in minor units, and the provider's own id for the original payment when the notice has no reference of ours.
   refundedMinor?: number;
+  providerTransactionId?: string;
   raw: unknown;
 }
 

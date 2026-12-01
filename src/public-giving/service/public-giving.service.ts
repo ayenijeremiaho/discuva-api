@@ -38,6 +38,7 @@ import {
   RECEIPT_WAIT_HOURS,
   settingsCacheKey,
 } from '../public-giving.constants';
+import { isRefundEvent } from '../../giving-checkout/interface/giving-provider.interface';
 
 type Church = Pick<
   Tenant,
@@ -255,10 +256,7 @@ export class PublicGivingService implements OnModuleInit {
       .get(providerId)
       .verifyAndParseWebhook(rawBody, signature, config.credentials);
     const reference = event.providerReference;
-    if (
-      !reference?.startsWith(GIFT_PREFIX) ||
-      event.type === 'refund.processed'
-    )
+    if (!reference?.startsWith(GIFT_PREFIX) || isRefundEvent(event.type))
       return;
 
     const paidId = await this.inChurch(church, async () => {

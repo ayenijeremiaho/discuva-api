@@ -74,7 +74,25 @@ export class MonnifyGivingProvider implements IGivingProvider {
         raw: payload,
       };
     }
-    // Only an explicit failure ends a pending checkout; other events (refunds, settlements) are ignored.
+    // Refunds name the payment by Monnify's own transactionReference (stored on the order when it was paid).
+    if (
+      payload.eventType === 'SUCCESSFUL_REFUND' ||
+      payload.eventType === 'FAILED_REFUND'
+    ) {
+      const amount = Number(data.refundAmount);
+      return {
+        type:
+          payload.eventType === 'SUCCESSFUL_REFUND'
+            ? 'refund.processed'
+            : 'refund.failed',
+        providerTransactionId: data.transactionReference
+          ? String(data.transactionReference)
+          : undefined,
+        refundedMinor: Number.isFinite(amount) ? Math.round(amount * 100) : 0,
+        raw: payload,
+      };
+    }
+    // Only an explicit failure ends a pending checkout; other events (settlements) are ignored.
     const failed = ['FAILED', 'EXPIRED', 'CANCELLED', 'ABANDONED'].includes(
       status,
     );
