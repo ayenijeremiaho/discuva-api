@@ -129,6 +129,19 @@ export class PaystackGivingProvider implements IGivingProvider {
         raw: payload,
       };
     }
+    // Refund notices carry the original charge as transaction_reference; their own reference is the refund's.
+    if (event === 'refund.processed') {
+      return {
+        type: 'refund.processed',
+        providerReference:
+          data.transaction_reference ?? data.transaction?.reference,
+        refundedMinor: Number(data.amount) || 0,
+        raw: payload,
+      };
+    }
+    if (event?.startsWith('refund.')) {
+      return { type: 'charge.failed', raw: payload };
+    }
     return {
       type: 'charge.failed',
       providerReference: data.reference,

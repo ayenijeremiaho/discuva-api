@@ -64,6 +64,9 @@ describe('TicketSaleService', () => {
   let adverts: any;
   let svc: TicketSaleService;
   let repos: Record<string, any>;
+  const admin = {
+    markRefunded: jest.fn().mockResolvedValue({ status: 'refunded' }),
+  };
   let queue: any;
   let giving: any;
   let gateway: any;
@@ -162,6 +165,7 @@ describe('TicketSaleService', () => {
       { isActive: () => true, get: () => 't1' } as any,
       {} as any,
       adverts,
+      admin as any,
     );
   });
 
@@ -403,6 +407,37 @@ describe('TicketSaleService', () => {
       repos.order.findOne.mockResolvedValue(pending);
       await svc.handleWebhook('t1', 'paystack', Buffer.from('{}'), 'sig');
       expect(repos.order.update).not.toHaveBeenCalled();
+    });
+
+    it('records a full refund made in the gateway, as Mark refunded does', async () => {
+      gateway.verifyAndParseWebhook.mockReturnValue({
+        type: 'refund.processed',
+        providerReference: 'TKT-NW-AAAA',
+        refundedMinor: 1000000,
+      });
+      repos.order.findOneBy.mockResolvedValue({
+        ...pending,
+        status: TicketOrderStatus.PAID,
+      });
+      await svc.handleWebhook('t1', 'paystack', Buffer.from('{}'), 'sig');
+      expect(admin.markRefunded).toHaveBeenCalledWith('e1', 'o1');
+    });
+
+    it('leaves a part refund, or an order that is not paid, for staff', async () => {
+      admin.markRefunded.mockClear();
+      gateway.verifyAndParseWebhook.mockReturnValue({
+        type: 'refund.processed',
+        providerReference: 'TKT-NW-AAAA',
+        refundedMinor: 500000,
+      });
+      repos.order.findOneBy.mockResolvedValue({
+        ...pending,
+        status: TicketOrderStatus.PAID,
+      });
+      await svc.handleWebhook('t1', 'paystack', Buffer.from('{}'), 'sig');
+      repos.order.findOneBy.mockResolvedValue(pending);
+      await svc.handleWebhook('t1', 'paystack', Buffer.from('{}'), 'sig');
+      expect(admin.markRefunded).not.toHaveBeenCalled();
     });
 
     it('leaves giving payments alone', async () => {

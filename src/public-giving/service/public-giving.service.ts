@@ -255,7 +255,11 @@ export class PublicGivingService implements OnModuleInit {
       .get(providerId)
       .verifyAndParseWebhook(rawBody, signature, config.credentials);
     const reference = event.providerReference;
-    if (!reference?.startsWith(GIFT_PREFIX)) return;
+    if (
+      !reference?.startsWith(GIFT_PREFIX) ||
+      event.type === 'refund.processed'
+    )
+      return;
 
     const paidId = await this.inChurch(church, async () => {
       const gift = await this.giftRepo.findOneBy({ reference });

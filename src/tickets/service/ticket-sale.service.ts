@@ -58,6 +58,7 @@ import {
 } from '../../utility/unique-reference';
 import { formatMoney, hashToken, ticketReference } from '../util/ticket-code';
 import { eventWhen } from '../util/event-when';
+import { TicketAdminService } from './ticket-admin.service';
 
 type Church = Pick<
   Tenant,
@@ -111,6 +112,7 @@ export class TicketSaleService implements OnModuleInit {
     private readonly cls: ClsService<AppClsStore>,
     private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
     private readonly adverts: AdvertPublicService,
+    private readonly admin: TicketAdminService,
   ) {}
 
   onModuleInit(): void {
@@ -418,6 +420,24 @@ export class TicketSaleService implements OnModuleInit {
       purpose === PaymentPurpose.TICKETS
         ? ConnectionKind.PAYMENT_TICKETS
         : ConnectionKind.PAYMENT_GIVING;
+
+    // The church refunded in its gateway: record it as staff would with Mark refunded.
+    if (event.type === 'refund.processed') {
+      await this.inChurch(church, async () => {
+        const order = await this.orderRepo.findOneBy({
+          reference: event.providerReference,
+        });
+        if (order?.status !== TicketOrderStatus.PAID) return;
+        if ((event.refundedMinor ?? 0) < Number(order.amountMinor)) {
+          this.logger.warn(
+            `Part refund on ${order.reference}: left for staff to record.`,
+          );
+          return;
+        }
+        await this.admin.markRefunded(order.eventId, order.id);
+      });
+      return;
+    }
 
     if (event.type === 'charge.failed') {
       await this.inChurch(church, async () => {

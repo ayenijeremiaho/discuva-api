@@ -446,6 +446,7 @@ export class GivingCheckoutService {
       if (ref.startsWith(prefix))
         return handler(tenantId, providerId, rawBody, signature);
 
+    if (event.type === 'refund.processed') return;
     if (event.type !== 'charge.succeeded' || !event.providerReference) {
       if (event.providerReference) {
         await this.checkoutRepo.update(

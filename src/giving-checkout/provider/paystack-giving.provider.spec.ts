@@ -97,6 +97,43 @@ describe('PaystackGivingProvider', () => {
       });
     });
 
+    it("reads a processed refund against the original charge's reference", () => {
+      const payload = JSON.stringify({
+        event: 'refund.processed',
+        data: {
+          reference: 'refund-uuid',
+          transaction_reference: 'TKT-BX-7M2J',
+          amount: 200000,
+        },
+      });
+      const result = provider.verifyAndParseWebhook(
+        Buffer.from(payload),
+        sign(payload),
+        credentials,
+      );
+      expect(result).toMatchObject({
+        type: 'refund.processed',
+        providerReference: 'TKT-BX-7M2J',
+        refundedMinor: 200000,
+      });
+    });
+
+    it('ignores refunds still on their way, without a reference to act on', () => {
+      const payload = JSON.stringify({
+        event: 'refund.pending',
+        data: {
+          reference: 'refund-uuid',
+          transaction_reference: 'TKT-BX-7M2J',
+        },
+      });
+      const result = provider.verifyAndParseWebhook(
+        Buffer.from(payload),
+        sign(payload),
+        credentials,
+      );
+      expect(result.providerReference).toBeUndefined();
+    });
+
     it('extracts the transaction id, channel, amounts and card summary', () => {
       const payload = JSON.stringify({
         event: 'charge.success',
