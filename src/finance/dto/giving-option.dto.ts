@@ -32,7 +32,7 @@ export class UpdateGivingOptionDto {
 
   @IsOptional()
   @IsUUID()
-  fundId?: string;
+  fundId?: string | null;
 
   @IsOptional()
   @IsBoolean()
