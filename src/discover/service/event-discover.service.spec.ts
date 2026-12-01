@@ -22,19 +22,31 @@ describe('EventDiscoverService', () => {
     posterPublicId: 'old-poster',
   };
 
+  const copyRepo = { findOne: jest.fn() };
+
   beforeEach(() => {
     jest.clearAllMocks();
+    copyRepo.findOne.mockResolvedValue(null);
     eventRepo.findOne.mockResolvedValue(event);
     ministerRepo.find.mockResolvedValue([]);
     service = new EventDiscoverService(
       eventRepo as any,
       ministerRepo as any,
-      { findOne: jest.fn().mockResolvedValue(null) } as any,
+      copyRepo as any,
       cloudinary as any,
       queue as any,
       cls as any,
       { tx: manager } as any,
     );
+  });
+
+  it('says the public page is live only once copied and not hidden', async () => {
+    queue.isOnFor.mockResolvedValue(true);
+    expect((await service.get('e1')).live).toBe(false);
+    copyRepo.findOne.mockResolvedValue({ eventId: 'e1', hiddenAt: null });
+    expect((await service.get('e1')).live).toBe(true);
+    copyRepo.findOne.mockResolvedValue({ eventId: 'e1', hiddenAt: new Date() });
+    expect((await service.get('e1')).live).toBe(false);
   });
 
   it('switches an event on with its ministers in order', async () => {

@@ -41,12 +41,15 @@ export class EventDiscoverService {
         order: { sortOrder: 'ASC' },
       }),
       this.copyRepo.findOne({
-        where: { eventId },
+        where: { tenantId: this.cls.get('tenantId'), eventId },
         select: { eventId: true, hiddenAt: true, hiddenReason: true },
       }),
     ]);
+    const discoverOn = await this.queue.isOnFor(this.cls.get('tenantId'));
     return {
-      discoverOn: await this.queue.isOnFor(this.cls.get('tenantId')),
+      discoverOn,
+      // The public page exists only once the listing rebuild has copied the event and staff haven't hidden it.
+      live: discoverOn && !!copy && !copy.hiddenAt,
       openToEveryone: event.audience === EventAudienceEnum.EVERYONE,
       showOnDiscover: event.showOnDiscover,
       posterUrl: event.posterUrl,
