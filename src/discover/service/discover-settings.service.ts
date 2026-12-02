@@ -16,6 +16,7 @@ import { DiscoverListing } from '../entity/discover-listing.entity';
 import { UpdateDiscoverSettingsDto } from '../dto/update-discover-settings.dto';
 import { DiscoverListingService } from './discover-listing.service';
 import { DiscoverQueueService } from './discover-queue.service';
+import { DiscoverTermsService } from '../../discover-terms/service/discover-terms.service';
 
 const NOTE_MAX = 120;
 
@@ -33,10 +34,11 @@ export class DiscoverSettingsService {
     private readonly pageRepo: Repository<Page>,
     private readonly listings: DiscoverListingService,
     private readonly queue: DiscoverQueueService,
+    private readonly terms: DiscoverTermsService,
   ) {}
 
   async view(tenantId: string) {
-    const [settings, series, pages, preview, live] = await Promise.all([
+    const [settings, series, pages, preview, live, terms] = await Promise.all([
       this.settingsRepo.findOne({ where: { id: DISCOVER_SETTINGS_ID } }),
       this.seriesRepo.find({
         where: { isActive: true, audience: EventAudienceEnum.EVERYONE },
@@ -63,6 +65,7 @@ export class DiscoverSettingsService {
           updatedAt: true,
         },
       }),
+      this.terms.status(tenantId),
     ]);
     const hidden = new Set(settings?.hiddenSeries ?? []);
     return {
@@ -88,6 +91,7 @@ export class DiscoverSettingsService {
       visitExpiryDays: settings?.visitExpiryDays ?? 7,
       posterStyle: settings?.posterStyle ?? null,
       preview: preview.row,
+      terms,
     };
   }
 
@@ -123,6 +127,8 @@ export class DiscoverSettingsService {
       (await this.settingsRepo.findOne({
         where: { id: DISCOVER_SETTINGS_ID },
       })) ?? this.settingsRepo.create({ id: DISCOVER_SETTINGS_ID });
+    if (dto.listed === true && current.listed !== true)
+      await this.terms.require(tenantId);
     Object.assign(current, {
       ...(dto.listed !== undefined && { listed: dto.listed }),
       ...(dto.hiddenSeries && { hiddenSeries: [...new Set(dto.hiddenSeries)] }),

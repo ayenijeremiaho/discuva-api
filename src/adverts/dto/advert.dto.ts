@@ -62,13 +62,15 @@ export class SubmitAdvertDto extends AdvertQuoteDto {
   @MaxLength(500)
   imageUrl?: string;
 
-  // The Discover terms the advertiser ticked; must be the current version.
+  // Needed only when the church hasn't accepted the current Discover terms yet.
+  @IsOptional()
   @IsInt()
   @Min(1)
-  termsVersion: number;
+  termsVersion?: number;
 
+  @IsOptional()
   @Equals(true)
-  acceptTerms: boolean;
+  acceptTerms?: boolean;
 }
 
 export class ResubmitAdvertDto {

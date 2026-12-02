@@ -31655,7 +31655,7 @@
                 "adverts"
               ]
             },
-            "description": "billing:write. Spends credits at once; needs the current terms version.",
+            "description": "billing:write. Spends credits at once; needs the current terms version. `termsVersion` and `acceptTerms` are needed only until the church has accepted the current Discover terms; sending them records the acceptance.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"eventId\": \"{{eventId}}\",\n  \"packageKey\": \"standard\",\n  \"headline\": \"An evening of praise\",\n  \"termsVersion\": 1,\n  \"acceptTerms\": true\n}"
@@ -31745,7 +31745,7 @@
                 "discover-listing"
               ]
             },
-            "description": "Admin (CHURCH_PROFILE_WRITE). Whether Discover is on, whether the church is listed and why not (notListedReason: DISCOVER_OFF, NOT_VERIFIED, NOT_ACTIVE, TYPE_NOT_LISTED, SWITCHED_OFF), staff hide, open repeating services with their tick and note, published pages, chosen page, town, region, visit expiry days, and a live preview of the listing row."
+            "description": "Admin (CHURCH_PROFILE_WRITE). Whether Discover is on, whether the church is listed and why not (notListedReason: DISCOVER_OFF, NOT_VERIFIED, NOT_ACTIVE, TYPE_NOT_LISTED, SWITCHED_OFF), staff hide, open repeating services with their tick and note, published pages, chosen page, town, region, visit expiry days, and a live preview of the listing row. Also `terms` ({ version, url, accepted, needed }) for the Discover terms banner."
           }
         },
         {
@@ -31933,6 +31933,50 @@
               ]
             },
             "description": "church_profile:write. Views, planned visits, came, tickets, weekly views and advert results; free plans get this month's totals only."
+          }
+        },
+        {
+          "name": "Discover terms status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/discover-terms",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "discover-terms"
+              ]
+            },
+            "description": "Any admin. The current Discover terms ({ version, url }), the church's latest acceptance ({ version, acceptedAt, acceptedByName } or null) and `needed` (false until the console publishes terms)."
+          }
+        },
+        {
+          "name": "Accept Discover terms",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/discover-terms/accept",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "discover-terms",
+                "accept"
+              ]
+            },
+            "description": "Accept the current Discover terms for the church, once per version. `via`: listing (owners only), tickets (events:write), giving (tithe:write), advert (billing:write), banner (church_profile:write); owners may always accept. Old version → 409 DISCOVER_TERMS_REQUIRED. Showing the listing, starting ticket sales and switching on public giving return the same 409 until accepted.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": 1,\n  \"via\": \"tickets\"\n}"
+            }
           }
         }
       ]

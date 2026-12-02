@@ -21,6 +21,8 @@ import { TenantOnboardingEvent } from '../../tenant/entity/tenant-onboarding-eve
 import { TenantOnboardingStatus } from '../../tenant/enum/tenant-onboarding-status.enum';
 import { TenantOnboardingActorType } from '../../tenant/enum/tenant-onboarding-actor-type.enum';
 import { CacheService } from '../../utility/service/cache.service';
+import { mockDiscoverTerms } from '../../discover-terms/testing/discover-terms.mock';
+import { DiscoverTermsService } from '../../discover-terms/service/discover-terms.service';
 
 const mockTenantRepo = {
   find: jest.fn(),
@@ -117,6 +119,7 @@ describe('PlatformTenantService', () => {
           useValue: mockProvisioningService,
         },
         { provide: CacheService, useValue: mockCacheService },
+        { provide: DiscoverTermsService, useValue: mockDiscoverTerms() },
         {
           provide: ConfigService,
           useValue: { get: jest.fn().mockReturnValue('secret') },
@@ -192,6 +195,7 @@ describe('PlatformTenantService', () => {
         membersActiveLast30Days: 4,
         lastEventOn: '2026-10-11',
         lastActiveAt: null,
+        discoverTerms: expect.objectContaining({ version: 1, needed: false }),
       });
       expect(mockDataSource.query).toHaveBeenCalledWith(
         expect.stringContaining('"church_test_church".member_sessions'),

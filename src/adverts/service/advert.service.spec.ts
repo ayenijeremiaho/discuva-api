@@ -6,6 +6,9 @@ import {
 import { AdvertService, creditsOwed } from './advert.service';
 import { AdvertStatus } from '../adverts.constants';
 import { CreditReason } from '../../credits/credits.constants';
+import { mockDiscoverTerms } from '../../discover-terms/testing/discover-terms.mock';
+
+let terms: ReturnType<typeof mockDiscoverTerms>;
 
 const places = [
   {
@@ -123,6 +126,7 @@ describe('AdvertService', () => {
           })[k] ?? 0,
       ),
     };
+    terms = mockDiscoverTerms();
     svc = new AdvertService(
       repos.advert,
       repos.place,
@@ -135,6 +139,7 @@ describe('AdvertService', () => {
       settings,
       { get: () => 't1' } as any,
       { delGlobal: jest.fn().mockResolvedValue(1) } as any,
+      terms as any,
     );
   });
 
@@ -197,7 +202,41 @@ describe('AdvertService', () => {
     expect(res.reference).toMatch(/^ADV-[A-Z2-9]{6}$/);
   });
 
+  it('records the church accepting the terms with its first advert', async () => {
+    terms.status.mockResolvedValue({ version: 2, needed: true } as any);
+    await svc.submit(
+      {
+        eventId: 'e1',
+        packageKey: 'standard',
+        headline: 'An evening of praise',
+        termsVersion: 2,
+        acceptTerms: true,
+      },
+      { id: 'a1', member: { firstname: 'Grace', lastname: 'Ade' } } as any,
+    );
+    expect(terms.accept).toHaveBeenCalledWith(
+      2,
+      { id: 'a1', name: 'Grace Ade' },
+      'advert',
+      't1',
+    );
+  });
+
+  it('skips the tick once the church has accepted this version', async () => {
+    const res = await svc.submit(
+      {
+        eventId: 'e1',
+        packageKey: 'standard',
+        headline: 'An evening of praise',
+      },
+      { id: 'a1' } as any,
+    );
+    expect(res.reference).toMatch(/^ADV-/);
+    expect(terms.accept).not.toHaveBeenCalled();
+  });
+
   it('asks again when the terms changed since the page was opened', async () => {
+    terms.status.mockResolvedValue({ version: 2, needed: true } as any);
     await expect(
       svc.submit(
         {

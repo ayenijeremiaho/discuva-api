@@ -1,4 +1,5 @@
 import { TenantVerificationStatus } from '../../tenant/enum/tenant-verification-status.enum';
+import { DiscoverTermsService } from '../../discover-terms/service/discover-terms.service';
 import {
   ChurchRequestReview,
   ChurchRequestService,
@@ -55,6 +56,7 @@ export interface TenantAdminContact {
 
 export interface TenantWithHealth {
   id: string;
+  discoverTerms?: Awaited<ReturnType<DiscoverTermsService['status']>>;
   verificationStatus: TenantVerificationStatus;
   archivedAt: Date | null;
   subdomain: string;
@@ -144,6 +146,7 @@ export class PlatformTenantService {
     private readonly configService: ConfigService,
     private readonly cls: ClsService<AppClsStore>,
     private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
+    private readonly discoverTerms: DiscoverTermsService,
   ) {
     this.tenantJwtService = new JwtService({
       secret: this.configService.get<string>('JWT_SECRET'),
@@ -218,7 +221,12 @@ export class PlatformTenantService {
 
   // One church with live health from its own schema: only when it is opened.
   async getTenant(id: string): Promise<TenantWithHealth> {
-    return this.toHealthShape(await this.findTenantOrThrow(id));
+    const tenant = await this.findTenantOrThrow(id);
+    const [shape, discoverTerms] = await Promise.all([
+      this.toHealthShape(tenant),
+      this.discoverTerms.status(id),
+    ]);
+    return { ...shape, discoverTerms };
   }
 
   // Name search for pickers, and names for ids already chosen; never the whole list.

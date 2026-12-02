@@ -32,6 +32,7 @@ import {
 } from '../adverts.constants';
 import { CacheService } from '../../utility/service/cache.service';
 import { AdvertService } from './advert.service';
+import { DiscoverTermsService } from '../../discover-terms/service/discover-terms.service';
 
 // Discuva staff review every advert before it runs; every decision is logged and the church is emailed.
 @Injectable()
@@ -61,6 +62,7 @@ export class AdvertReviewService {
     private readonly cls: ClsService<AppClsStore>,
     private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
     private readonly cache: CacheService,
+    private readonly discoverTerms: DiscoverTermsService,
   ) {}
 
   // Waiting for review (oldest first), or live: approved and not yet ended, so staff can stop one.
@@ -378,13 +380,10 @@ export class AdvertReviewService {
       order: { version: 'DESC' },
       take: 10,
     });
-    const accepted: { version: number; n: number }[] =
-      await this.dataSource.query(
-        `SELECT terms_version AS version, count(*)::int AS n FROM adverts GROUP BY terms_version`,
-      );
+    const accepted = await this.discoverTerms.acceptedCounts();
     return versions.map((v) => ({
       ...v,
-      acceptedOn: accepted.find((a) => a.version === v.version)?.n ?? 0,
+      acceptedOn: accepted.get(v.version) ?? 0,
     }));
   }
 
@@ -398,6 +397,7 @@ export class AdvertReviewService {
       publishedAt: new Date(),
       publishedBy: staffId,
     });
+    this.discoverTerms.clearCurrent();
     await this.log(staffId, `published Discover terms v${version}`);
     return { version, url };
   }

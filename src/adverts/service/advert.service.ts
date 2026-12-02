@@ -21,6 +21,11 @@ import { Admin } from '../../admin/entity/admin.entity';
 import { AdPlace } from '../entity/ad-place.entity';
 import { AdPackage } from '../entity/ad-package.entity';
 import { DiscoverTerms } from '../entity/discover-terms.entity';
+import {
+  adminName,
+  DiscoverTermsService,
+  TERMS_REQUIRED,
+} from '../../discover-terms/service/discover-terms.service';
 import { Advert } from '../entity/advert.entity';
 import { AdvertDay } from '../entity/advert-day.entity';
 import {
@@ -108,25 +113,28 @@ export class AdvertService {
     private readonly settings: PlatformSettingsService,
     private readonly cls: ClsService<AppClsStore>,
     private readonly cache: CacheService,
+    private readonly discoverTerms: DiscoverTermsService,
   ) {}
 
   // Everything the Promote screen needs: the event, packages priced for it, places, balance, terms and rules.
   async catalogue(eventId: string) {
     const tenantId = this.tenantId();
     const event = await this.event(tenantId, eventId);
-    const [packages, places, terms, balance, rules] = await Promise.all([
-      this.packageRepo.find({
-        where: { isActive: true },
-        order: { position: 'ASC' },
-      }),
-      this.placeRepo.find({
-        where: { isActive: true },
-        order: { position: 'ASC' },
-      }),
-      this.currentTerms(),
-      this.credits.balance(tenantId),
-      this.rules(),
-    ]);
+    const [packages, places, terms, balance, rules, termsStatus] =
+      await Promise.all([
+        this.packageRepo.find({
+          where: { isActive: true },
+          order: { position: 'ASC' },
+        }),
+        this.placeRepo.find({
+          where: { isActive: true },
+          order: { position: 'ASC' },
+        }),
+        this.currentTerms(),
+        this.credits.balance(tenantId),
+        this.rules(),
+        this.discoverTerms.status(tenantId),
+      ]);
     const quotes = await Promise.all(
       packages.map((p) => this.quote({ eventId, packageKey: p.key })),
     );
@@ -158,7 +166,11 @@ export class AdvertService {
         weekendPremiumPct: p.weekendPremiumPct,
       })),
       balance,
-      terms: { version: terms.version, url: terms.url },
+      terms: {
+        version: terms.version,
+        url: terms.url,
+        accepted: !termsStatus.needed,
+      },
       rules,
     };
   }
@@ -258,13 +270,17 @@ export class AdvertService {
   async submit(dto: SubmitAdvertDto, admin: Admin) {
     const tenantId = this.tenantId();
     const terms = await this.currentTerms();
-    if (dto.termsVersion !== terms.version)
-      throw new ConflictException(
-        'The Discover terms have changed. Please read and accept the new version.',
-      );
+    const { needed } = await this.discoverTerms.status(tenantId);
+    if (needed && (dto.termsVersion !== terms.version || !dto.acceptTerms))
+      throw new ConflictException({
+        message:
+          'The Discover terms have changed. Please read and accept the new version.',
+        code: TERMS_REQUIRED,
+        terms: { version: terms.version, url: terms.url },
+      });
     const event = await this.event(tenantId, dto.eventId);
     const area = event.town ?? 'Unknown area';
-    return this.dataSource.transaction(async (manager) => {
+    const view = await this.dataSource.transaction(async (manager) => {
       // One area at a time, so two churches can't both take the last slot.
       await manager.query(
         `SELECT pg_advisory_xact_lock(hashtext('ads:' || $1))`,
@@ -296,10 +312,7 @@ export class AdvertService {
         termsVersion: terms.version,
         termsAcceptedAt: new Date(),
         submittedBy: admin.id,
-        submittedByName:
-          [admin.member?.firstname, admin.member?.lastname]
-            .filter(Boolean)
-            .join(' ') || null,
+        submittedByName: adminName(admin).name,
         flags: quote.flags,
         days: charged.map((l) =>
           manager.create(AdvertDay, {
@@ -317,6 +330,14 @@ export class AdvertService {
       });
       return this.view(saved);
     });
+    if (needed)
+      await this.discoverTerms.accept(
+        terms.version,
+        adminName(admin),
+        'advert',
+        tenantId,
+      );
+    return view;
   }
 
   async mine() {

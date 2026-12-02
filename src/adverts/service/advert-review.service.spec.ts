@@ -3,6 +3,9 @@ import { AdvertReviewService } from './advert-review.service';
 import { AdvertStatus } from '../adverts.constants';
 import { CreditReason } from '../../credits/credits.constants';
 import * as tenantContext from '../../tenant/utility/run-in-tenant-context';
+import { mockDiscoverTerms } from '../../discover-terms/testing/discover-terms.mock';
+
+let terms: ReturnType<typeof mockDiscoverTerms>;
 
 describe('AdvertReviewService', () => {
   let svc: AdvertReviewService;
@@ -78,6 +81,7 @@ describe('AdvertReviewService', () => {
       hashGetAllGlobal: jest.fn().mockResolvedValue({ views: '40', taps: '6' }),
       delGlobal: jest.fn().mockResolvedValue(1),
     };
+    terms = mockDiscoverTerms();
     svc = new AdvertReviewService(
       repos.advert,
       {} as any,
@@ -93,6 +97,7 @@ describe('AdvertReviewService', () => {
       {} as any,
       {} as any,
       cache,
+      terms as any,
     );
     jest
       .spyOn(tenantContext, 'runInTenantContext')

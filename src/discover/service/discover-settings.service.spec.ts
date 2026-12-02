@@ -1,5 +1,9 @@
+import { ConflictException } from '@nestjs/common';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { DiscoverSettingsService } from './discover-settings.service';
+import { mockDiscoverTerms } from '../../discover-terms/testing/discover-terms.mock';
+
+let terms: ReturnType<typeof mockDiscoverTerms>;
 
 describe('DiscoverSettingsService', () => {
   const settingsRepo = {
@@ -39,6 +43,7 @@ describe('DiscoverSettingsService', () => {
       reason: null,
     });
     listingRepo.findOne.mockResolvedValue(null);
+    terms = mockDiscoverTerms();
     service = new DiscoverSettingsService(
       settingsRepo as any,
       listingRepo as any,
@@ -46,6 +51,7 @@ describe('DiscoverSettingsService', () => {
       pageRepo as any,
       listings as any,
       queue as any,
+      terms as any,
     );
   });
 
@@ -88,6 +94,18 @@ describe('DiscoverSettingsService', () => {
     expect(settingsRepo.save).toHaveBeenCalledWith(
       expect.objectContaining({ listed: false }),
     );
+  });
+
+  it('asks for the Discover terms before the listing is switched back on', async () => {
+    settingsRepo.findOne.mockResolvedValue({ id: 1, listed: false });
+    terms.require.mockRejectedValue(new ConflictException('Accept'));
+    await expect(service.update('t1', true, { listed: true })).rejects.toThrow(
+      ConflictException,
+    );
+    expect(settingsRepo.save).not.toHaveBeenCalled();
+    terms.require.mockClear();
+    await service.update('t1', true, { listed: false });
+    expect(terms.require).not.toHaveBeenCalled();
   });
 
   it('lets any profile editor choose services, notes and the town', async () => {

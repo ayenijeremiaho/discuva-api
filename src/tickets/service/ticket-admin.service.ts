@@ -34,6 +34,7 @@ import {
 } from '../dto/ticket-admin.dto';
 import { TenantCurrencyService } from '../../utility/service/tenant-currency.service';
 import { REFUND_IN_PROGRESS } from '../dto/ticket-admin.dto';
+import { DiscoverTermsService } from '../../discover-terms/service/discover-terms.service';
 
 type Ready = 'working' | 'not_working' | 'not_connected';
 
@@ -59,6 +60,7 @@ export class TicketAdminService {
     private readonly plans: PlanFeatureResolverService,
     private readonly cls: ClsService<AppClsStore>,
     private readonly tenantCurrency: TenantCurrencyService,
+    private readonly terms: DiscoverTermsService,
   ) {}
 
   async view(eventId: string) {
@@ -198,6 +200,7 @@ export class TicketAdminService {
     const current =
       (await this.settingsRepo.findOneBy({ eventId })) ??
       this.settingsRepo.create(this.defaultSettings(eventId));
+    if (dto.selling === true && !current.selling) await this.terms.require();
     Object.assign(current, dto);
     if (current.selfCheckin !== SelfCheckin.OFF && !current.venueCode)
       current.venueCode = String(randomInt(1000, 10000));

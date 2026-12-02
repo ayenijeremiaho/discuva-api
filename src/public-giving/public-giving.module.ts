@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { DiscoverTermsModule } from '../discover-terms/discover-terms.module';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { TenantTypeOrmModule } from '../tenant/utility/tenant-typeorm.module';
 import { Tenant } from '../tenant/entity/tenant.entity';
@@ -19,6 +20,7 @@ import { PublicGiftAdminController } from './controller/public-gift-admin.contro
 
 @Module({
   imports: [
+    DiscoverTermsModule,
     TypeOrmModule.forFeature([Tenant]),
     TenantTypeOrmModule.forFeature([
       PublicGift,

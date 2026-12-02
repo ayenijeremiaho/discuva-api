@@ -1,3 +1,4 @@
+import { DiscoverTermsModule } from '../discover-terms/discover-terms.module';
 import { Global, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { BullModule } from '@nestjs/bull';
@@ -36,6 +37,7 @@ import { DiscoverPublicService } from './service/discover-public.service';
 @Global()
 @Module({
   imports: [
+    DiscoverTermsModule,
     TypeOrmModule.forFeature([
       Tenant,
       DiscoverListing,

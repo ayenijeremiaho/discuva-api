@@ -18,6 +18,7 @@ import { ConnectionHealthService } from '../../connection-health/service/connect
 import { ConnectionKind } from '../../connection-health/connection-health.constants';
 import { AuditLogService } from '../../utility/service/audit-log.service';
 import { CacheService } from '../../utility/service/cache.service';
+import { DiscoverTermsService } from '../../discover-terms/service/discover-terms.service';
 import { csvCell } from '../../member/utility/member-csv';
 import { PublicGift } from '../entity/public-gift.entity';
 import { PublicGivingSettings } from '../entity/public-giving-settings.entity';
@@ -63,6 +64,7 @@ export class PublicGiftAdminService {
     private readonly config: ConfigService,
     private readonly cls: ClsService<AppClsStore>,
     private readonly tenantCurrency: TenantCurrencyService,
+    private readonly terms: DiscoverTermsService,
   ) {}
 
   async settings() {
@@ -100,6 +102,7 @@ export class PublicGiftAdminService {
 
   async updateSettings(dto: PublicGivingSettingsDto, adminId: string) {
     const current = await this.settingsRepo.findOneBy({ id: 1 });
+    if (dto.isOn === true && !current?.isOn) await this.terms.require();
     await this.settingsRepo.save({
       id: 1,
       isOn: dto.isOn ?? current?.isOn ?? false,

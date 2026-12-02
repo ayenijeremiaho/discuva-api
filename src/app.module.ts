@@ -88,6 +88,7 @@ import { EventCancelModule } from './event-cancel/event-cancel.module';
 import { PublicGivingModule } from './public-giving/public-giving.module';
 import { CreditsModule } from './credits/credits.module';
 import { AdvertsModule } from './adverts/adverts.module';
+import { DiscoverTermsModule } from './discover-terms/discover-terms.module';
 import { NetworkOverseerModule } from './network-overseer/network-overseer.module';
 import { BranchModule } from './branch/branch.module';
 import { FormsModule } from './forms/forms.module';
@@ -276,6 +277,7 @@ import { MemberDirectoryModule } from './member-directory/member-directory.modul
     PublicGivingModule,
     CreditsModule,
     AdvertsModule,
+    DiscoverTermsModule,
     NetworkOverseerModule,
     FormsModule,
     PagesModule,

@@ -1,8 +1,12 @@
+import { ConflictException } from '@nestjs/common';
 import { BadRequestException } from '@nestjs/common';
 import { TicketAdminService } from './ticket-admin.service';
 import { TicketOrderStatus, SelfCheckin } from '../tickets.constants';
 import { ConnectionKind } from '../../connection-health/connection-health.constants';
 import { mockConnectionHealth } from '../../connection-health/connection-health.testing';
+import { mockDiscoverTerms } from '../../discover-terms/testing/discover-terms.mock';
+
+let terms: ReturnType<typeof mockDiscoverTerms>;
 
 let notices: { refundSent: jest.Mock };
 
@@ -85,6 +89,7 @@ describe('TicketAdminService', () => {
       }),
     };
     notices = { refundSent: jest.fn().mockResolvedValue(undefined) };
+    terms = mockDiscoverTerms();
     svc = new TicketAdminService(
       repos.event,
       repos.settings,
@@ -100,6 +105,7 @@ describe('TicketAdminService', () => {
       { gateReason: jest.fn().mockResolvedValue(null) } as any,
       { get: () => 't1' } as any,
       { resolveCurrencyCode: jest.fn().mockResolvedValue('NGN') } as any,
+      terms as any,
     );
   });
 
@@ -125,6 +131,14 @@ describe('TicketAdminService', () => {
       }),
     );
     expect(view.settings.selling).toBe(false);
+  });
+
+  it('asks for the Discover terms before tickets go on sale', async () => {
+    terms.require.mockRejectedValue(new ConflictException('Accept'));
+    await expect(svc.updateSettings('e1', { selling: true })).rejects.toThrow(
+      ConflictException,
+    );
+    await svc.updateSettings('e1', { selling: false });
   });
 
   it('gives a venue code when self check-in is turned on', async () => {

@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { DiscoverTermsModule } from '../discover-terms/discover-terms.module';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { BullModule } from '@nestjs/bull';
 import { TenantTypeOrmModule } from '../tenant/utility/tenant-typeorm.module';
@@ -24,6 +25,7 @@ import {
 
 @Module({
   imports: [
+    DiscoverTermsModule,
     TypeOrmModule.forFeature([
       AdPlace,
       AdPackage,

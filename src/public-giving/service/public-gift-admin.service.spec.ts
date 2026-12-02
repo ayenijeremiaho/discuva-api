@@ -1,6 +1,10 @@
+import { ConflictException } from '@nestjs/common';
 import { BadRequestException } from '@nestjs/common';
 import { PublicGiftAdminService } from './public-gift-admin.service';
 import { PublicGiftStatus } from '../public-giving.constants';
+import { mockDiscoverTerms } from '../../discover-terms/testing/discover-terms.mock';
+
+let terms: ReturnType<typeof mockDiscoverTerms>;
 
 describe('PublicGiftAdminService', () => {
   const gift = {
@@ -63,6 +67,7 @@ describe('PublicGiftAdminService', () => {
     };
     audit = { log: jest.fn() };
     cache = { delGlobal: jest.fn().mockResolvedValue(1) };
+    terms = mockDiscoverTerms();
     svc = new PublicGiftAdminService(
       repos.tenant,
       repos.gift,
@@ -77,6 +82,7 @@ describe('PublicGiftAdminService', () => {
       { get: (_k: string, d?: string) => d } as any,
       { get: () => 't1' } as any,
       { resolveCurrencyCode: jest.fn().mockResolvedValue('NGN') } as any,
+      terms as any,
     );
   });
 
@@ -138,6 +144,15 @@ describe('PublicGiftAdminService', () => {
     await expect(svc.link('g1', 'm1', 'admin1')).rejects.toThrow(
       'Gift not found.',
     );
+  });
+
+  it('asks for the Discover terms before the public giving page is switched on', async () => {
+    repos.settings.findOneBy.mockResolvedValue({ id: 1, isOn: false });
+    terms.require.mockRejectedValue(new ConflictException('Accept'));
+    await expect(svc.updateSettings({ isOn: true }, 'a1')).rejects.toThrow(
+      ConflictException,
+    );
+    expect(repos.settings.save).not.toHaveBeenCalled();
   });
 
   it('shows or hides an option on the page and refreshes the page cache', async () => {
