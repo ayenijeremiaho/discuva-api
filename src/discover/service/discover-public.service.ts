@@ -406,6 +406,7 @@ export class DiscoverPublicService {
       'l.town',
       'l.latitude',
       'l.longitude',
+      'l.approximate',
       'l.meetingTimes',
       'l.tenantId',
     ]);
@@ -438,6 +439,9 @@ export class DiscoverPublicService {
       date: string;
       when: string;
       distanceKm: number | null;
+      latitude: number | null;
+      longitude: number | null;
+      approximate: boolean;
     }[] = [];
     entities.forEach((l, i) => {
       const next = (l.meetingTimes ?? [])
@@ -454,6 +458,9 @@ export class DiscoverPublicService {
         town: l.town,
         date: next.date!,
         when: describeMeeting(next.m),
+        latitude: l.latitude ?? null,
+        longitude: l.longitude ?? null,
+        approximate: !!l.approximate,
         distanceKm:
           near && raw[i]?.distance != null
             ? Math.round(Number(raw[i].distance) * 10) / 10

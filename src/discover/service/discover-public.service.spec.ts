@@ -355,6 +355,9 @@ describe('DiscoverPublicService', () => {
           date: '2026-11-22',
           when: 'Sundays · 8:00 am',
           distanceKm: null,
+          latitude: 6.6,
+          longitude: 3.35,
+          approximate: false,
         },
       ]);
     });
