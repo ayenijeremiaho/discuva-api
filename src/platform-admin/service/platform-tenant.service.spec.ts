@@ -361,6 +361,27 @@ describe('PlatformTenantService', () => {
       expect(params).toEqual(['ADMIN']);
     });
 
+    it('lists no one for a church waiting for approval, whose tables are not built yet', async () => {
+      mockTenantRepo.findOneBy.mockResolvedValue(baseTenant);
+      mockDataSource.query.mockRejectedValue(
+        Object.assign(
+          new Error('relation "church_test_church.admins" does not exist'),
+          { code: '42P01' },
+        ),
+      );
+      await expect(service.getTenantAdminContacts('tenant-1')).resolves.toEqual(
+        [],
+      );
+    });
+
+    it('still fails on any other database error', async () => {
+      mockTenantRepo.findOneBy.mockResolvedValue(baseTenant);
+      mockDataSource.query.mockRejectedValue(new Error('connection lost'));
+      await expect(service.getTenantAdminContacts('tenant-1')).rejects.toThrow(
+        'connection lost',
+      );
+    });
+
     it('404s for an unknown church', async () => {
       mockTenantRepo.findOneBy.mockResolvedValue(null);
       await expect(service.getTenantAdminContacts('nope')).rejects.toThrow(

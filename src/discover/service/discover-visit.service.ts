@@ -1,3 +1,7 @@
+import {
+  churchPhoneRegion,
+  normalizePhoneNumber,
+} from '../../utility/decorators/normalize-phone.decorator';
 import { AdvertPublicService } from '../../adverts/service/advert-public.service';
 import {
   BadRequestException,
@@ -63,6 +67,7 @@ type Church = Pick<
   | 'timezone'
   | 'address'
   | 'orgType'
+  | 'currency'
 >;
 
 const hash = (token: string) =>
@@ -131,6 +136,15 @@ export class DiscoverVisitService {
     const isGroup = church.orgType === OrganisationTypeEnum.GROUP;
     const advertId = await this.adverts.creditFor(church.id, dto.advertId);
     const token = `${church.subdomain}.${randomBytes(24).toString('base64url')}`;
+    const phone = dto.phone
+      ? (normalizePhoneNumber(
+          dto.phone,
+          churchPhoneRegion({
+            requestDetails: { countryCode: listing.countryCode },
+            currency: church.currency,
+          }),
+        ) ?? dto.phone)
+      : null;
 
     const visit = await this.inChurch(church, async () => {
       const open = await this.visitRepo
@@ -161,7 +175,7 @@ export class DiscoverVisitService {
           advertId,
           name: dto.name,
           email: dto.email.toLowerCase(),
-          phone: dto.phone ?? null,
+          phone,
           visitDate: dto.date,
           series:
             !event && dto.seriesId && serviceLabel
@@ -651,6 +665,7 @@ export class DiscoverVisitService {
         timezone: true,
         address: true,
         orgType: true,
+        currency: true,
       },
     });
     if (!church)

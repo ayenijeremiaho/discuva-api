@@ -112,6 +112,7 @@ export interface TenantPage {
 }
 
 // Matches the console's "To verify": an unverified church, or a sign-up waiting for approval.
+const UNDEFINED_TABLE = '42P01';
 const TO_VERIFY = `(t.verification_status = 'PENDING' OR t.onboarding_status = 'AWAITING_APPROVAL')`;
 
 @Injectable()
@@ -347,16 +348,22 @@ export class PlatformTenantService {
       phone_number: string | null;
       role: string | null;
       last_login: Date | null;
-    }[] = await this.dataSource.query(
-      `SELECT m.firstname, m.lastname, m.email, m.phone_number, r.name AS role, ms.last_login
+    }[] = await this.dataSource
+      .query(
+        `SELECT m.firstname, m.lastname, m.email, m.phone_number, r.name AS role, ms.last_login
          FROM "${s}".admins a
          JOIN "${s}".members m ON m.id = a.member_id
          LEFT JOIN "${s}".admin_roles r ON r.id = a.admin_role_id
          LEFT JOIN "${s}".member_sessions ms ON ms.member_id = m.id AND ms.surface = $1
         WHERE a.is_active
         ORDER BY ms.last_login DESC NULLS LAST, m.firstname`,
-      [SessionSurface.ADMIN],
-    );
+        [SessionSurface.ADMIN],
+      )
+      // A church waiting for approval has no tables until it's approved.
+      .catch((err: { code?: string }) => {
+        if (err?.code === UNDEFINED_TABLE) return [];
+        throw err;
+      });
     return rows.map((r) => ({
       name: `${r.firstname} ${r.lastname}`.trim(),
       email: r.email,

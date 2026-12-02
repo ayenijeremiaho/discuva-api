@@ -10,7 +10,6 @@ import {
   MinLength,
   ValidateIf,
 } from 'class-validator';
-import { NormalizePhone } from '../../utility/decorators/normalize-phone.decorator';
 
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() || undefined : value;
@@ -29,7 +28,6 @@ export class PlanVisitDto {
 
   @IsOptional()
   @Transform(trim)
-  @NormalizePhone()
   @IsString()
   @MaxLength(32)
   phone?: string;

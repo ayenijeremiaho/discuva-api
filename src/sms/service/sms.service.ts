@@ -4,7 +4,6 @@ import {
   Injectable,
   Logger,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import {
   SmsBalance,
   SmsEncoding,
@@ -28,7 +27,7 @@ import {
 import type { CountryCode } from 'libphonenumber-js';
 import {
   normalizePhoneNumber,
-  phoneRegionFromLocale,
+  requestPhoneRegion,
 } from '../../utility/decorators/normalize-phone.decorator';
 import { ConnectionHealthService } from '../../connection-health/service/connection-health.service';
 import { ConnectionKind } from '../../connection-health/connection-health.constants';
@@ -81,22 +80,19 @@ function chunk<T>(items: T[], size: number): T[][] {
 @Injectable()
 export class SmsService {
   private readonly logger = new Logger(SmsService.name);
-  private readonly defaultPhoneRegion: CountryCode;
+  private get defaultPhoneRegion(): CountryCode {
+    return requestPhoneRegion();
+  }
 
   constructor(
     private readonly smsProviderRegistry: SmsProviderRegistryService,
     private readonly credentialResolver: SmsCredentialResolverService,
     @InjectRepository(SmsDeliveryLog)
     private readonly deliveryLogRepo: Repository<SmsDeliveryLog>,
-    configService: ConfigService,
     private readonly usage: NotificationUsageService,
     private readonly health: ConnectionHealthService,
     private readonly cache: CacheService,
-  ) {
-    this.defaultPhoneRegion = phoneRegionFromLocale(
-      configService.get<string>('CURRENCY_LOCALE', 'en-NG'),
-    );
-  }
+  ) {}
 
   calculateSegments(message: string): SegmentCalculation {
     const characterCount = message.length;

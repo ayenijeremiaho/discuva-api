@@ -32138,7 +32138,7 @@
                 "visits"
               ]
             },
-            "description": "No sign-in, 5 an hour per IP. Churches: an expected visit and a confirmation email. Groups: a join request for the leaders. `website` is a hidden bot trap and must be empty. For Plan to attend, send eventId instead of date.",
+            "description": "No sign-in, 5 an hour per IP. Churches: an expected visit and a confirmation email. Groups: a join request for the leaders. `website` is a hidden bot trap and must be empty. For Plan to attend, send eventId instead of date. A phone without a country code is read as a number in the church's own country.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"Tolu Adebayo\",\n  \"email\": \"tolu@example.com\",\n  \"phone\": \"08030000000\",\n  \"date\": \"2026-11-22\",\n  \"seriesId\": \"{{seriesId}}\",\n  \"time\": \"08:00\",\n  \"website\": \"\"\n}",

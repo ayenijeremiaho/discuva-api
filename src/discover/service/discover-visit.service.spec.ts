@@ -118,6 +118,12 @@ describe('DiscoverVisitService', () => {
   });
 
   describe('planning a visit', () => {
+    it("reads a local number by the church's country", async () => {
+      listings.listing.mockResolvedValue({ ...listing, countryCode: 'GH' });
+      await service.plan('grace', dto({ phone: '024 123 4567' }));
+      expect(visitRepo.save.mock.calls[0][0].phone).toBe('+233241234567');
+    });
+
     it('saves the visit, emails the visitor, tells the follow-up team and books the reminder and the day-after email', async () => {
       const res = await service.plan(
         'grace',

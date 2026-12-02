@@ -113,7 +113,7 @@ upload/confirm actions until the active edit is saved or cancelled.
 **Validation (at preview time, one pass over every row):**
 
 - Each row is validated against `SignupDto`'s rules (required fields, formats).
-- A phone number is normalized to E.164 using the region from `CURRENCY_LOCALE` (default `en-NG`); invalid numbers
+- A phone number is normalized to E.164 using the church's phone region (see **Phone Number Storage (E.164)**); invalid numbers
   are flagged on preview rather than saved in local/national format.
 - Duplicate email **within the file** is flagged, pointing at the earlier row number.
 - Email already existing in the DB is flagged.
@@ -1848,7 +1848,7 @@ fixed group of people without re-selecting individuals each time. A group's memb
 | GET | `/groups/:id/members` | Paginated roster (`page`, `limit`; can grow large, mirrors the Workers-by-Department policy) — `leftJoin`s the member relation so phone-only rows are included, not just real members |
 | POST | `/groups/:id/members` | Add a single real member (`memberId`) |
 | POST | `/groups/:id/members/bulk-add` | Add multiple real members at once (`memberIds: string[]`); returns `{added, skipped}` — duplicates are skipped, not errored |
-| POST | `/groups/:id/members/phone` | Add phone-only entries directly. Body: `{ entries: { phoneNumber, label? }[] }`; numbers normalize to E.164 using `CURRENCY_LOCALE`; any invalid entry rejects the batch with `400` naming the number (`"<number>" is not valid. <invalidPhoneMessage>`). Returns `{added, skipped}` — duplicate normalized phone numbers within the group are skipped |
+| POST | `/groups/:id/members/phone` | Add phone-only entries directly. Body: `{ entries: { phoneNumber, label? }[] }`; numbers normalize to E.164 using the church's phone region; any invalid entry rejects the batch with `400` naming the number (`"<number>" is not valid. <invalidPhoneMessage>`). Returns `{added, skipped}` — duplicate normalized phone numbers within the group are skipped |
 | POST | `/groups/:id/members/first-timers` | Bulk-import every `FirstTimer` captured within a date range as phone-only entries (label = their name). Body: `{ dateFrom, dateTo }` (ISO 8601); returns `{added, skipped, invalid}` — first-timers whose stored phone doesn't normalize are counted in `invalid` and skipped, never failing the import |
 | DELETE | `/groups/:id/members/:memberId` | Remove a single real member by member id (kept for backward compatibility — cannot address phone-only rows, which have no member id) |
 | POST | `/groups/:id/members/bulk-remove` | Remove multiple real members at once by member id (`memberIds: string[]`); returns `{removed}` |
@@ -1897,8 +1897,8 @@ class, a line in the registry, and a `communication_providers` catalog row — n
   documents as forcing UCS-2/unicode encoding even though they're otherwise ordinary ASCII punctuation:
   `; ^ { } \ [ ~ ] | € ' "` — in which case it's encoded `unicode` (70 chars/segment). Returns
   `{ segments, encoding, characterCount }`.
-- `send(to, message, context?)` — normalizes recipients to E.164 using the region from `CURRENCY_LOCALE` (default
-  `en-NG`); invalid recipients are recorded as failed and are never sent. It resolves config once
+- `send(to, message, context?)` — normalizes recipients to E.164 using the church's phone region (the deployment
+  default inside background jobs, where stored numbers are already E.164); invalid recipients are recorded as failed and are never sent. It resolves config once
   (`SmsCredentialResolverService.resolveConfig()`); if the
   tenant has none configured, throws `403 SMS_PROVIDER_NOT_CONFIGURED` before attempting anything. It then saves one
   `PENDING` `SmsDeliveryLog` per recipient with provider and source metadata and enforces the 08:00–19:50 send window
@@ -2146,8 +2146,8 @@ here. This backend only ever knows what's been explicitly overridden.
 - `GET /tenant/info`'s response gained an `assets: Record<assetKey, imageUrl>` field — only overridden keys appear
   in it, never the full catalog and never a default. Bundled into the same call the member app already makes on
   startup rather than a second round trip.
-- `GET /tenant/info`'s response includes `phoneRegion` (ISO 3166 alpha-2, e.g. `NG`) — the region the API uses to
-  parse local-format phone numbers (from `CURRENCY_LOCALE`), so client phone pickers default to the same country the
+- `GET /tenant/info`'s response includes `phoneRegion` (ISO 3166 alpha-2, e.g. `NG`, `GH`) — the region the API uses to
+  parse this church's local-format phone numbers (`churchPhoneRegion`), so client phone pickers default to the same country the
   server validates against.
 - `GET /tenant/info`'s response also gained a plain `subdomain: string` field — not sensitive (already visible in
   every discuva-member URL, and the admin types it in at login), added specifically so discuva-admin has a
@@ -3186,10 +3186,8 @@ regex would incorrectly reject or mangle any other country's number): every `PHO
 parsed and normalized to E.164 before it's persisted. A number already carrying its own country code (a leading
 `+`, or a bare international dialing code) parses correctly for *any* country regardless of the tenant's own
 default — e.g. a Nigerian church's diaspora member submitting a UK number still normalizes correctly. A
-LOCAL-format number with no country code (e.g. a bare `0801234567`) is interpreted against `defaultPhoneRegion`,
-derived once per `FormSubmissionService` instance from the `CURRENCY_LOCALE` env var's region subtag (`en-NG` →
-`NG`) — the same per-deployment default already used for currency/date formatting elsewhere (`TitheService`,
-`PdfService`, `EventReminderService`), not a Nigeria-specific hardcode. Anything that doesn't parse as valid for
+LOCAL-format number with no country code (e.g. a bare `0801234567`) is interpreted against the church's phone
+region (see **Phone Number Storage (E.164)**). Anything that doesn't parse as valid for
 its (explicit or assumed) country returns `null` (a *required* PHONE field that fails to normalize is rejected
 with a 400 — never silently mangled or dropped). The normalized value is what's actually stored in `answers`, so
 exports, analytics, and dedup all ever see one canonical shape for the same real number. The same rule applies to
@@ -3198,8 +3196,15 @@ every phone field on the API — see **Phone Number Storage (E.164)** below.
 **Phone Number Storage (E.164):** every phone number written through the API is stored in E.164 (`+` + country code
 + national number, e.g. `+2348012345678`). Clients may send local format (`08012345678`), a bare country code
 (`2348012345678`) or spaced/dashed input — the DTO decorators `@NormalizePhone() @IsNormalizedPhone()` convert it,
-using the `CURRENCY_LOCALE` region (default `NG`) for numbers without a country code. Anything that doesn't parse as a
-valid number for its country is rejected with `400` and a region-aware message built from `CURRENCY_LOCALE`, e.g.
+using the church's phone region for numbers without a country code. The region is `churchPhoneRegion(tenant)`: the
+country the church gave at sign-up (`tenants.request_details.countryCode`), else its currency's country (`GHS` → `GH`,
+`BWP` → `BW`; codes that aren't countries such as `EUR` are skipped), else the `CURRENCY_LOCALE` region (default `NG`).
+`TenantMiddleware` sets it on the request context as `phoneRegion` from the church row it already loads (no extra
+query); `normalizePhoneNumber`, `@NormalizePhone()`, `invalidPhoneMessage()` and the group, member import, form and SMS
+services read it via `requestPhoneRegion()`, falling back to `CURRENCY_LOCALE` outside a church request. Discover visit
+plans (`POST /discover/:address/visits`) have no church on the request, so `DiscoverVisitService` normalizes the phone
+with the listed church's `countryCode` and currency instead, keeping the raw value if it doesn't parse. Anything that
+doesn't parse as a valid number for its country is rejected with `400` and a region-aware message for that region, e.g.
 `Please enter a valid phone number (e.g. 0802 123 4567), or include the country code (e.g. +44…) for numbers outside
 Nigeria.` (`invalidPhoneMessage()`; clients should show it as-is). A blank or whitespace-only phone is treated as
 not provided — accepted on optional fields, rejected with the same message on required ones (first-timer phone).
@@ -8016,7 +8021,7 @@ being visible outside this service. All four routes now return the identical cur
 | GET | `/platform/tenants/:id` | One church with live health from its own schema: `memberCount`/`eventCount` and activity (`adminCount`, `lastAdminSignInAt`, `lastMemberSignInAt`, `membersActiveLast30Days`, `lastEventOn`). Read only when a church is opened. |
 | POST | `/platform/tenants` | Provisions a new tenant inline (`TenantProvisioningService.provision()`, not the queue self-serve `/signup` uses — see "Async Tenant Provisioning + Onboarding State Machine" above). Body has no password field, same as `/signup`'s `SignupDto` — the new admin gets a welcome email with a set-password link instead (see "Tenant Welcome / Set Password Flow" above). Returns the tenant already `onboardingStatus: ACTIVE`, same shape as `GET /platform/tenants`' rows. |
 | GET | `/platform/tenants/:id/onboarding-events` | The platform-level onboarding audit trail for one tenant, oldest first — see "Async Tenant Provisioning + Onboarding State Machine" above. |
-| GET | `/platform/tenants/:id/admins` | `TENANTS_READ`. The church's active admins for reaching out — `name`, `email`, `phoneNumber`, `role`, `lastSignInAt` (admin app), most recently signed in first. Loaded per church, never on the list. |
+| GET | `/platform/tenants/:id/admins` | `TENANTS_READ`. The church's active admins for reaching out — `name`, `email`, `phoneNumber`, `role`, `lastSignInAt` (admin app), most recently signed in first. Loaded per church, never on the list. Empty for a church waiting for approval, which has no tables yet. |
 | PATCH | `/platform/tenants/:id` | Update name, logo, tagline, address, support email, currency, timezone. Returns the same shape as `GET /platform/tenants`' rows. |
 | PATCH | `/platform/tenants/:id/suspend` | `{ suspend?: boolean }`, default `true` — same route handles reactivation via `{ suspend: false }`. Reactivating a fully set-up tenant first runs its pending tenant migrations, so it never comes back on a schema behind the code. Returns the same shape as `GET /platform/tenants`' rows. |
 | PATCH | `/platform/tenants/:id/plan` | Manually change a tenant's plan — comps, support fixes. Sets `Subscription.status` to `active` regardless of its prior value, so a `canceled`/`past_due` tenant regains access immediately rather than waiting on the next billing-provider webhook. Invalidates `PlanGuard`'s cached feature list. |
@@ -9209,7 +9214,8 @@ on-demand `POST /finance/me/giving-statement/send` path, which always has real C
 and the nightly `@Cron` path, `run()`, which now resolves each active tenant's own currency correctly since
 `sendAnnualStatements()` wraps `run()` in `forEachActiveTenant()` (see "Scheduler tenant iteration" under
 Multi-Tenant Request Scoping) — every `@Cron` scheduler that touches tenant-scoped data now loops per tenant.
-`CURRENCY_LOCALE` has no tenant-scoped equivalent (`Tenant` has no locale column) and stays a pure global default —
+`CURRENCY_LOCALE` has no tenant-scoped equivalent (`Tenant` has no locale column) and stays a global default (phone
+numbers now use each church's own region and only fall back to it) —
 used by `PdfService` for number formatting and, unrelatedly, by `EventReminderService`/`TitheService` for date/time
 formatting (those two never touched currency, so needed no change).
 
@@ -9232,7 +9238,7 @@ header/report either.
 | `CHURCH_TAGLINE` | `Destinies discovered, Champions raised`        | Fallback when a tenant's own `tagline` is unset — PDFs only |
 | `LOGO_URL`       | Cloudinary default logo asset                   | Fallback when a tenant's own `logoUrl` is unset              |
 | `CURRENCY_CODE`  | `NGN`                                           | Fallback when a tenant's own `currency` is unset            |
-| `CURRENCY_LOCALE`| `en-NG`                                         | Always global — no tenant-scoped equivalent exists          |
+| `CURRENCY_LOCALE`| `en-NG`                                         | Global; phone numbers only fall back to it (see `churchPhoneRegion`) |
 
 ### Error Tracking (Sentry)
 
@@ -15492,7 +15498,7 @@ Worker), Profession, Year Joined Workforce.
 **Validation (at preview time, one pass over every row):**
 
 - Each row is validated against `SignupDto`'s rules (required fields, formats).
-- A phone number is normalized to E.164 using the region from `CURRENCY_LOCALE` (default `en-NG`); invalid numbers
+- A phone number is normalized to E.164 using the church's phone region (see **Phone Number Storage (E.164)**); invalid numbers
   are flagged on preview rather than saved in local/national format.
 - Duplicate email **within the file** is flagged, pointing at the earlier row number.
 - Email already existing in the DB is flagged.
@@ -16777,7 +16783,7 @@ fixed group of people without re-selecting individuals each time. A group's memb
 | GET | `/groups/:id/members` | Paginated roster (`page`, `limit`; can grow large, mirrors the Workers-by-Department policy) — `leftJoin`s the member relation so phone-only rows are included, not just real members |
 | POST | `/groups/:id/members` | Add a single real member (`memberId`) |
 | POST | `/groups/:id/members/bulk-add` | Add multiple real members at once (`memberIds: string[]`); returns `{added, skipped}` — duplicates are skipped, not errored |
-| POST | `/groups/:id/members/phone` | Add phone-only entries directly. Body: `{ entries: { phoneNumber, label? }[] }`; numbers normalize to E.164 using `CURRENCY_LOCALE`; any invalid entry rejects the batch with `400` naming the number (`"<number>" is not valid. <invalidPhoneMessage>`). Returns `{added, skipped}` — duplicate normalized phone numbers within the group are skipped |
+| POST | `/groups/:id/members/phone` | Add phone-only entries directly. Body: `{ entries: { phoneNumber, label? }[] }`; numbers normalize to E.164 using the church's phone region; any invalid entry rejects the batch with `400` naming the number (`"<number>" is not valid. <invalidPhoneMessage>`). Returns `{added, skipped}` — duplicate normalized phone numbers within the group are skipped |
 | POST | `/groups/:id/members/first-timers` | Bulk-import every `FirstTimer` captured within a date range as phone-only entries (label = their name). Body: `{ dateFrom, dateTo }` (ISO 8601); returns `{added, skipped, invalid}` — first-timers whose stored phone doesn't normalize are counted in `invalid` and skipped, never failing the import |
 | DELETE | `/groups/:id/members/:memberId` | Remove a single real member by member id (kept for backward compatibility — cannot address phone-only rows, which have no member id) |
 | POST | `/groups/:id/members/bulk-remove` | Remove multiple real members at once by member id (`memberIds: string[]`); returns `{removed}` |
@@ -16826,8 +16832,8 @@ class, a line in the registry, and a `communication_providers` catalog row — n
   documents as forcing UCS-2/unicode encoding even though they're otherwise ordinary ASCII punctuation:
   `; ^ { } \ [ ~ ] | € ' "` — in which case it's encoded `unicode` (70 chars/segment). Returns
   `{ segments, encoding, characterCount }`.
-- `send(to, message, context?)` — normalizes recipients to E.164 using the region from `CURRENCY_LOCALE` (default
-  `en-NG`); invalid recipients are recorded as failed and are never sent. It resolves config once
+- `send(to, message, context?)` — normalizes recipients to E.164 using the church's phone region (the deployment
+  default inside background jobs, where stored numbers are already E.164); invalid recipients are recorded as failed and are never sent. It resolves config once
   (`SmsCredentialResolverService.resolveConfig()`); if the
   tenant has none configured, throws `403 SMS_PROVIDER_NOT_CONFIGURED` before attempting anything. It then saves one
   `PENDING` `SmsDeliveryLog` per recipient with provider and source metadata and enforces the 08:00–19:50 send window
@@ -17043,8 +17049,8 @@ here. This backend only ever knows what's been explicitly overridden.
 - `GET /tenant/info`'s response gained an `assets: Record<assetKey, imageUrl>` field — only overridden keys appear
   in it, never the full catalog and never a default. Bundled into the same call the member app already makes on
   startup rather than a second round trip.
-- `GET /tenant/info`'s response includes `phoneRegion` (ISO 3166 alpha-2, e.g. `NG`) — the region the API uses to
-  parse local-format phone numbers (from `CURRENCY_LOCALE`), so client phone pickers default to the same country the
+- `GET /tenant/info`'s response includes `phoneRegion` (ISO 3166 alpha-2, e.g. `NG`, `GH`) — the region the API uses to
+  parse this church's local-format phone numbers (`churchPhoneRegion`), so client phone pickers default to the same country the
   server validates against.
 - `GET /tenant/info`'s response also gained a plain `subdomain: string` field — not sensitive (already visible in
   every discuva-member URL, and the admin types it in at login), added specifically so discuva-admin has a
@@ -17909,10 +17915,8 @@ regex would incorrectly reject or mangle any other country's number): every `PHO
 parsed and normalized to E.164 before it's persisted. A number already carrying its own country code (a leading
 `+`, or a bare international dialing code) parses correctly for *any* country regardless of the tenant's own
 default — e.g. a Nigerian church's diaspora member submitting a UK number still normalizes correctly. A
-LOCAL-format number with no country code (e.g. a bare `0801234567`) is interpreted against `defaultPhoneRegion`,
-derived once per `FormSubmissionService` instance from the `CURRENCY_LOCALE` env var's region subtag (`en-NG` →
-`NG`) — the same per-deployment default already used for currency/date formatting elsewhere (`TitheService`,
-`PdfService`, `EventReminderService`), not a Nigeria-specific hardcode. Anything that doesn't parse as valid for
+LOCAL-format number with no country code (e.g. a bare `0801234567`) is interpreted against the church's phone
+region (see **Phone Number Storage (E.164)**). Anything that doesn't parse as valid for
 its (explicit or assumed) country returns `null` (a *required* PHONE field that fails to normalize is rejected
 with a 400 — never silently mangled or dropped). The normalized value is what's actually stored in `answers`, so
 exports, analytics, and dedup all ever see one canonical shape for the same real number. The same rule applies to
@@ -17921,8 +17925,15 @@ every phone field on the API — see **Phone Number Storage (E.164)** below.
 **Phone Number Storage (E.164):** every phone number written through the API is stored in E.164 (`+` + country code
 + national number, e.g. `+2348012345678`). Clients may send local format (`08012345678`), a bare country code
 (`2348012345678`) or spaced/dashed input — the DTO decorators `@NormalizePhone() @IsNormalizedPhone()` convert it,
-using the `CURRENCY_LOCALE` region (default `NG`) for numbers without a country code. Anything that doesn't parse as a
-valid number for its country is rejected with `400` and a region-aware message built from `CURRENCY_LOCALE`, e.g.
+using the church's phone region for numbers without a country code. The region is `churchPhoneRegion(tenant)`: the
+country the church gave at sign-up (`tenants.request_details.countryCode`), else its currency's country (`GHS` → `GH`,
+`BWP` → `BW`; codes that aren't countries such as `EUR` are skipped), else the `CURRENCY_LOCALE` region (default `NG`).
+`TenantMiddleware` sets it on the request context as `phoneRegion` from the church row it already loads (no extra
+query); `normalizePhoneNumber`, `@NormalizePhone()`, `invalidPhoneMessage()` and the group, member import, form and SMS
+services read it via `requestPhoneRegion()`, falling back to `CURRENCY_LOCALE` outside a church request. Discover visit
+plans (`POST /discover/:address/visits`) have no church on the request, so `DiscoverVisitService` normalizes the phone
+with the listed church's `countryCode` and currency instead, keeping the raw value if it doesn't parse. Anything that
+doesn't parse as a valid number for its country is rejected with `400` and a region-aware message for that region, e.g.
 `Please enter a valid phone number (e.g. 0802 123 4567), or include the country code (e.g. +44…) for numbers outside
 Nigeria.` (`invalidPhoneMessage()`; clients should show it as-is). A blank or whitespace-only phone is treated as
 not provided — accepted on optional fields, rejected with the same message on required ones (first-timer phone).
@@ -22485,7 +22496,7 @@ being visible outside this service. All four routes now return the identical cur
 | GET | `/platform/tenants` | List all tenants — profile fields (`logoUrl`/`tagline`/`address`/`supportEmail`/`currency`/`timezone`), `onboardingStatus`, plan/subscription status, plan dates (`planStartedAt`, `currentPeriodEnd`, `cancelAtPeriodEnd`, `autoRenews`), live member/event counts, and activity (`adminCount`, `lastAdminSignInAt`, `lastMemberSignInAt`, `membersActiveLast30Days`, `lastEventOn`). |
 | POST | `/platform/tenants` | Provisions a new tenant inline (`TenantProvisioningService.provision()`, not the queue self-serve `/signup` uses — see "Async Tenant Provisioning + Onboarding State Machine" above). Body has no password field, same as `/signup`'s `SignupDto` — the new admin gets a welcome email with a set-password link instead (see "Tenant Welcome / Set Password Flow" above). Returns the tenant already `onboardingStatus: ACTIVE`, same shape as `GET /platform/tenants`' rows. |
 | GET | `/platform/tenants/:id/onboarding-events` | The platform-level onboarding audit trail for one tenant, oldest first — see "Async Tenant Provisioning + Onboarding State Machine" above. |
-| GET | `/platform/tenants/:id/admins` | `TENANTS_READ`. The church's active admins for reaching out — `name`, `email`, `phoneNumber`, `role`, `lastSignInAt` (admin app), most recently signed in first. Loaded per church, never on the list. |
+| GET | `/platform/tenants/:id/admins` | `TENANTS_READ`. The church's active admins for reaching out — `name`, `email`, `phoneNumber`, `role`, `lastSignInAt` (admin app), most recently signed in first. Loaded per church, never on the list. Empty for a church waiting for approval, which has no tables yet. |
 | PATCH | `/platform/tenants/:id` | Update name, logo, tagline, address, support email, currency, timezone. Returns the same shape as `GET /platform/tenants`' rows. |
 | PATCH | `/platform/tenants/:id/suspend` | `{ suspend?: boolean }`, default `true` — same route handles reactivation via `{ suspend: false }`. Reactivating a fully set-up tenant first runs its pending tenant migrations, so it never comes back on a schema behind the code. Returns the same shape as `GET /platform/tenants`' rows. |
 | PATCH | `/platform/tenants/:id/plan` | Manually change a tenant's plan — comps, support fixes. Sets `Subscription.status` to `active` regardless of its prior value, so a `canceled`/`past_due` tenant regains access immediately rather than waiting on the next billing-provider webhook. Invalidates `PlanGuard`'s cached feature list. |
@@ -23631,7 +23642,8 @@ on-demand `POST /finance/me/giving-statement/send` path, which always has real C
 and the nightly `@Cron` path, `run()`, which now resolves each active tenant's own currency correctly since
 `sendAnnualStatements()` wraps `run()` in `forEachActiveTenant()` (see "Scheduler tenant iteration" under
 Multi-Tenant Request Scoping) — every `@Cron` scheduler that touches tenant-scoped data now loops per tenant.
-`CURRENCY_LOCALE` has no tenant-scoped equivalent (`Tenant` has no locale column) and stays a pure global default —
+`CURRENCY_LOCALE` has no tenant-scoped equivalent (`Tenant` has no locale column) and stays a global default (phone
+numbers now use each church's own region and only fall back to it) —
 used by `PdfService` for number formatting and, unrelatedly, by `EventReminderService`/`TitheService` for date/time
 formatting (those two never touched currency, so needed no change).
 
@@ -23654,7 +23666,7 @@ header/report either.
 | `CHURCH_TAGLINE` | `Destinies discovered, Champions raised`        | Fallback when a tenant's own `tagline` is unset — PDFs only |
 | `LOGO_URL`       | Cloudinary default logo asset                   | Fallback when a tenant's own `logoUrl` is unset              |
 | `CURRENCY_CODE`  | `NGN`                                           | Fallback when a tenant's own `currency` is unset            |
-| `CURRENCY_LOCALE`| `en-NG`                                         | Always global — no tenant-scoped equivalent exists          |
+| `CURRENCY_LOCALE`| `en-NG`                                         | Global; phone numbers only fall back to it (see `churchPhoneRegion`) |
 
 ### Error Tracking (Sentry)
 

@@ -8,7 +8,6 @@ import {
 import 'multer';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
-import { ConfigService } from '@nestjs/config';
 import type { CountryCode } from 'libphonenumber-js';
 import { Form } from '../entity/form.entity';
 import { FormField } from '../entity/form-field.entity';
@@ -34,7 +33,10 @@ import {
 import { FollowUpService } from '../../follow-up/service/follow-up.service';
 import { CreateFirstTimerDto } from '../../follow-up/dto/create-first-timer.dto';
 import { GroupService } from '../../group/service/group.service';
-import { normalizePhoneNumber } from '../../utility/decorators/normalize-phone.decorator';
+import {
+  normalizePhoneNumber,
+  requestPhoneRegion,
+} from '../../utility/decorators/normalize-phone.decorator';
 import {
   isValidDateString,
   isValidEmail,
@@ -52,15 +54,9 @@ import { CloudinaryService } from '../../utility/service/cloudinary.service';
 export class FormSubmissionService {
   private readonly logger = new Logger(FormSubmissionService.name);
 
-  // Only used to interpret a LOCAL-format phone number with no country
-  // code (e.g. a bare "0801234567") — a number typed with its own country
-  // code (leading "+", or a bare international dialing code) is parsed
-  // correctly regardless of this default. CURRENCY_LOCALE is a global
-  // per-deployment env var (not per-tenant), same convention already used
-  // for currency/date formatting elsewhere (TitheService, PdfService,
-  // EventReminderService) — this platform is multi-country, so this is a
-  // configurable default, not a Nigeria-only assumption.
-  private readonly defaultPhoneRegion: CountryCode;
+  private get defaultPhoneRegion(): CountryCode {
+    return requestPhoneRegion();
+  }
 
   constructor(
     private readonly adminAccess: AdminAccessService,
@@ -76,17 +72,12 @@ export class FormSubmissionService {
     private readonly attachmentRepo: Repository<FormFieldAttachment>,
     private readonly followUpService: FollowUpService,
     private readonly groupService: GroupService,
-    private readonly config: ConfigService,
     private readonly utilityService: UtilityService,
     private readonly emailCategorySettingsService: EmailCategorySettingsService,
     private readonly cloudinaryService: CloudinaryService,
     private readonly formAttemptService: FormAttemptService,
     private readonly verification: TenantVerificationService,
-  ) {
-    const locale = this.config.get<string>('CURRENCY_LOCALE', 'en-NG');
-    this.defaultPhoneRegion = (locale.split('-')[1]?.toUpperCase() ??
-      'NG') as CountryCode;
-  }
+  ) {}
 
   async listForMembers(
     eventId: string | undefined,
