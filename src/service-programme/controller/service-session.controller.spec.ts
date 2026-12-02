@@ -20,11 +20,14 @@ const mockSessionSvc = {
   advance: jest.fn(),
   getState: jest.fn(),
   getActiveSessions: jest.fn(),
+  undoStart: jest.fn(),
+  keepGoing: jest.fn(),
 };
 
 const mockGateway = {
   broadcastState: jest.fn(),
   broadcastActiveSessionsChanged: jest.fn(),
+  broadcastUndone: jest.fn(),
 };
 
 const mockCls = { get: jest.fn() };
@@ -79,7 +82,12 @@ describe('ServiceSessionController', () => {
     it('broadcasts state and the tenant-scoped active-sessions list', async () => {
       mockSessionSvc.start.mockResolvedValue({ sessionCode: 'SVC-1' });
 
-      await controller.start('programme-1', user);
+      await controller.start('programme-1', {}, user);
+      expect(mockSessionSvc.start).toHaveBeenCalledWith(
+        'programme-1',
+        user.id,
+        false,
+      );
 
       expect(mockGateway.broadcastState).toHaveBeenCalledWith('SVC-1', state);
       expect(mockGateway.broadcastActiveSessionsChanged).toHaveBeenCalledWith(
@@ -93,7 +101,13 @@ describe('ServiceSessionController', () => {
     it('broadcasts state and the tenant-scoped active-sessions list', async () => {
       mockSessionSvc.startEvent.mockResolvedValue({ sessionCode: 'SVC-2' });
 
-      await controller.startEvent('event-1', user);
+      await controller.startEvent('event-1', { early: true }, user);
+      expect(mockSessionSvc.startEvent).toHaveBeenCalledWith(
+        'event-1',
+        user.id,
+        undefined,
+        true,
+      );
 
       expect(mockGateway.broadcastState).toHaveBeenCalledWith('SVC-2', state);
       expect(mockGateway.broadcastActiveSessionsChanged).toHaveBeenCalledWith(
@@ -146,6 +160,25 @@ describe('ServiceSessionController', () => {
       await controller.advance('SVC-1', user);
 
       expect(mockGateway.broadcastActiveSessionsChanged).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('undoStart', () => {
+    it('closes every open screen and refreshes the live list', async () => {
+      await expect(controller.undoStart('SVC-1', user)).resolves.toEqual({
+        undone: true,
+      });
+      expect(mockSessionSvc.undoStart).toHaveBeenCalledWith('SVC-1', user.id);
+      expect(mockGateway.broadcastUndone).toHaveBeenCalledWith('SVC-1');
+      expect(mockGateway.broadcastActiveSessionsChanged).toHaveBeenCalled();
+    });
+  });
+
+  describe('keepGoing', () => {
+    it('records it and sends the fresh state to every screen', async () => {
+      await controller.keepGoing('SVC-1', user);
+      expect(mockSessionSvc.keepGoing).toHaveBeenCalledWith('SVC-1', user.id);
+      expect(mockGateway.broadcastState).toHaveBeenCalledWith('SVC-1', state);
     });
   });
 });

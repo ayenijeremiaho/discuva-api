@@ -1,3 +1,4 @@
+import { StartSessionDto } from '../dto/start-session.dto';
 import {
   Body,
   Controller,
@@ -72,9 +73,14 @@ export class ServiceSessionController {
   @UseGuards(JwtAuthGuard)
   async start(
     @Param('programmeId', ParseUUIDPipe) programmeId: string,
+    @Body() dto: StartSessionDto,
     @CurrentUser() user: MemberAuth,
   ) {
-    const session = await this.sessionSvc.start(programmeId, user.id);
+    const session = await this.sessionSvc.start(
+      programmeId,
+      user.id,
+      !!dto.early,
+    );
     const state = await this.sessionSvc.getState(session.sessionCode);
     this.gateway.broadcastState(session.sessionCode, state);
     await this.broadcastActiveSessionsChanged();
@@ -85,15 +91,45 @@ export class ServiceSessionController {
   @UseGuards(JwtAuthGuard)
   async startEvent(
     @Param('eventId', ParseUUIDPipe) eventId: string,
+    @Body() dto: StartSessionDto,
     @CurrentUser() user: MemberAuth,
   ) {
-    const session = await this.sessionSvc.startEvent(eventId, user.id);
+    const session = await this.sessionSvc.startEvent(
+      eventId,
+      user.id,
+      undefined,
+      !!dto.early,
+    );
     this.gateway.broadcastState(
       session.sessionCode,
       await this.sessionSvc.getState(session.sessionCode),
     );
     await this.broadcastActiveSessionsChanged();
     return session;
+  }
+
+  @Post(':sessionCode/undo-start')
+  @UseGuards(JwtAuthGuard)
+  async undoStart(
+    @Param('sessionCode') sessionCode: string,
+    @CurrentUser() user: MemberAuth,
+  ) {
+    await this.sessionSvc.undoStart(sessionCode, user.id);
+    this.gateway.broadcastUndone(sessionCode);
+    await this.broadcastActiveSessionsChanged();
+    return { undone: true };
+  }
+
+  @Post(':sessionCode/keep-going')
+  @UseGuards(JwtAuthGuard)
+  async keepGoing(
+    @Param('sessionCode') sessionCode: string,
+    @CurrentUser() user: MemberAuth,
+  ) {
+    await this.sessionSvc.keepGoing(sessionCode, user.id);
+    const state = await this.sessionSvc.getState(sessionCode);
+    this.gateway.broadcastState(sessionCode, state);
+    return state;
   }
 
   @Post(':sessionCode/advance')

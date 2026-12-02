@@ -1,3 +1,5 @@
+import { LiveAlertService } from './live-alert.service';
+import { NotificationDispatchService } from '../../utility/service/notification-dispatch.service';
 import { mockAdminAccess } from '../../admin/testing/admin-access.mock';
 import { AdminAccessService } from '../../admin/service/admin-access.service';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -101,6 +103,7 @@ const mockActionEntryRepo = {
   create: jest.fn(),
   save: jest.fn(),
   find: jest.fn(),
+  findOne: jest.fn(),
 };
 
 const mockAccessGrantRepo = {
@@ -151,6 +154,7 @@ const mockManager = {
   create: jest.fn((_entity: unknown, data: unknown) => data),
   save: jest.fn((_entity: unknown, data: unknown) => Promise.resolve(data)),
   update: jest.fn().mockResolvedValue(undefined),
+  delete: jest.fn().mockResolvedValue(undefined),
   createQueryBuilder: jest.fn().mockReturnValue(qbMock),
 };
 
@@ -163,11 +167,18 @@ const validAdmin = {
 
 const mockMember = { id: 'member-1', firstname: 'Ada' };
 
+const mockLiveAlerts = {
+  afterChange: jest.fn().mockResolvedValue(undefined),
+  cancel: jest.fn().mockResolvedValue(undefined),
+  frontDesk: jest.fn().mockResolvedValue(['fd-1']),
+};
+const mockDispatch = { notifyMember: jest.fn().mockResolvedValue(undefined) };
+
 const draftProgramme = {
   id: 'prog-1',
   status: ServiceProgrammeStatusEnum.DRAFT,
   saveAsTemplate: false,
-  serviceSlot: { name: 'First Service' },
+  serviceSlot: { name: 'First Service', startTime: new Date(), event: null },
   slots: [
     {
       id: 'ps-0',
@@ -298,6 +309,8 @@ describe('ServiceSessionService', () => {
           provide: DepartmentAccessService,
           useValue: mockDepartmentAccessService,
         },
+        { provide: LiveAlertService, useValue: mockLiveAlerts },
+        { provide: NotificationDispatchService, useValue: mockDispatch },
       ],
     }).compile();
 
@@ -1158,9 +1171,11 @@ describe('ServiceSessionService', () => {
       mockMemberRepo.findOne.mockResolvedValue(mockMember);
       await service.getState('SVC-ABC123');
       await service.adjustTime('SVC-ABC123', 60, 'member-1');
+      // The live-alert refresh after the change rebuilds once in the background, like any screen would.
+      await new Promise((resolve) => setImmediate(resolve));
       mockSessionRepo.findOne.mockClear();
       await service.getState('SVC-ABC123');
-      expect(mockSessionRepo.findOne).toHaveBeenCalledTimes(1);
+      expect(mockSessionRepo.findOne).toHaveBeenCalledTimes(0);
     });
 
     it('never lets a poll that read before a change put the old order back', async () => {
@@ -1426,6 +1441,36 @@ describe('ServiceSessionService', () => {
       expect(result.isMyTurnNow).toBe(true);
       expect(result.hasPassed).toBe(false);
       expect(result.estimatedSecondsUntilMyTurn).toBeNull();
+    });
+
+    it("counts added time and pauses in the speaker's time left", async () => {
+      mockSessionRepo.findOne.mockResolvedValue({
+        ...mockSession,
+        sessionSlots: [
+          buildSlot({
+            position: 0,
+            programmeSlot: {
+              ...buildSlot({}).programmeSlot,
+              member: { id: 'member-1' },
+            },
+          }),
+        ],
+      });
+      const pausedAt = Date.now();
+      // Paused after 4 of 10 minutes: 6 minutes left, and it stays there while paused.
+      mockCacheService.get.mockResolvedValue({
+        ...liveAnchor,
+        currentSlotPosition: 0,
+        slotStartedAt: pausedAt - 240_000,
+        slotBaseSeconds: 0,
+        isPaused: true,
+        pausedAt,
+      });
+
+      const result = await service.getMyLiveStatus('SVC-ABC123', 'member-1');
+
+      expect(result.myRemainingSeconds).toBe(360);
+      expect(result.isPaused).toBe(true);
     });
 
     it('matches a member through their department, and says so', async () => {
@@ -2736,6 +2781,191 @@ describe('ServiceSessionService', () => {
         { sid: mockSession.id },
       );
       expect(qbMock.execute).toHaveBeenCalled();
+    });
+  });
+
+  describe('when a person can start', () => {
+    const at = (mins: number) => new Date(Date.now() + mins * 60_000);
+    const startWith = (serviceSlot: object, early = false) => {
+      mockProgrammeSvc.assertProgrammeIsDraft.mockResolvedValue({
+        ...draftProgramme,
+        serviceSlot: { name: 'Night Service', event: null, ...serviceSlot },
+      });
+      return service.start('prog-1', 'member-1', early);
+    };
+
+    beforeEach(() => {
+      mockAdminRepo.findOne.mockResolvedValue(validAdmin);
+      mockProgrammeSvc.setProgrammeStatus.mockResolvedValue(undefined);
+      mockSessionSlotRepo.save.mockResolvedValue([]);
+    });
+
+    it('refuses another day, naming the day it can be started', async () => {
+      await expect(startWith({ startTime: at(3 * 24 * 60) })).rejects.toThrow(
+        /It can be started that day\./,
+      );
+      expect(mockManager.save).not.toHaveBeenCalled();
+    });
+
+    it('asks to confirm more than 30 minutes early, then starts once confirmed', async () => {
+      const startTime = new Date();
+      startTime.setHours(23, 30, 0, 0);
+      if (startTime.getTime() - Date.now() <= 31 * 60_000) return;
+      await expect(startWith({ startTime })).rejects.toThrow(
+        /Confirm to start it early\./,
+      );
+      await expect(startWith({ startTime }, true)).resolves.toBeDefined();
+    });
+
+    it('starts at once from 30 minutes before', async () => {
+      await expect(startWith({ startTime: at(20) })).resolves.toBeDefined();
+    });
+
+    it('refuses a cancelled event, even for the automatic start', async () => {
+      mockProgrammeSvc.assertProgrammeIsDraft.mockResolvedValue({
+        ...draftProgramme,
+        serviceSlot: { startTime: at(0), event: { cancelledAt: new Date() } },
+      });
+      await expect(service.start('prog-1', null)).rejects.toThrow(
+        'This event was cancelled.',
+      );
+    });
+
+    it('lets the automatic start run without the day check', async () => {
+      mockProgrammeSvc.assertProgrammeIsDraft.mockResolvedValue({
+        ...draftProgramme,
+        serviceSlot: { startTime: at(3 * 24 * 60), event: null },
+      });
+      await expect(service.start('prog-1', null)).resolves.toBeDefined();
+    });
+  });
+
+  describe('undoStart', () => {
+    beforeEach(() => {
+      mockAdminRepo.findOne.mockResolvedValue(validAdmin);
+      mockProgrammeSvc.setProgrammeStatus.mockResolvedValue(undefined);
+    });
+    const live = (
+      startedMinsAgo: number,
+      status = ServiceSessionStatusEnum.LIVE,
+    ) =>
+      mockSessionRepo.findOne.mockResolvedValue({
+        ...mockSession,
+        status,
+        startedAt: new Date(Date.now() - startedMinsAgo * 60_000),
+        programme: { id: 'prog-1', serviceSlot: { name: 'Night Service' } },
+      });
+
+    it('puts the programme back to ready, clears its keys and leaves one audit line', async () => {
+      live(4);
+      await service.undoStart('SVC-ABC123', 'member-1');
+      expect(mockManager.delete).toHaveBeenCalledWith(expect.anything(), {
+        id: 'sess-1',
+      });
+      expect(mockProgrammeSvc.setProgrammeStatus).toHaveBeenCalledWith(
+        'prog-1',
+        ServiceProgrammeStatusEnum.DRAFT,
+      );
+      expect(mockCacheService.del).toHaveBeenCalled();
+      expect(mockLiveAlerts.cancel).toHaveBeenCalledWith('SVC-ABC123');
+      expect(mockAuditLog.log).toHaveBeenCalledWith(
+        'LIVE_SESSION_START_UNDONE',
+        expect.objectContaining({
+          actorId: 'member-1',
+          targetName: 'Night Service',
+        }),
+      );
+    });
+
+    it('refuses after 10 minutes', async () => {
+      live(11);
+      await expect(service.undoStart('SVC-ABC123', 'member-1')).rejects.toThrow(
+        /first 10 minutes/,
+      );
+      expect(mockManager.delete).not.toHaveBeenCalled();
+    });
+
+    it('refuses once the service has ended', async () => {
+      live(2, ServiceSessionStatusEnum.COMPLETED);
+      await expect(service.undoStart('SVC-ABC123', 'member-1')).rejects.toThrow(
+        'This service has already ended.',
+      );
+    });
+  });
+
+  describe('a service left running', () => {
+    const times = {
+      plannedEndAt: new Date(Date.now() - 25 * 60_000).toISOString(),
+      pauseAt: new Date(Date.now() + 15 * 60_000).toISOString(),
+      endAt: new Date(Date.now() + 35 * 60_000).toISOString(),
+    };
+    beforeEach(() => {
+      mockSessionRepo.findOne.mockResolvedValue({
+        ...mockSession,
+        programme: { id: 'prog-1', serviceSlot: { name: 'Night Service' } },
+      });
+      mockActionEntryRepo.findOne.mockResolvedValue({
+        performedByMember: { id: 'starter-1' },
+      });
+    });
+
+    it('asks whoever started it and the front desk team, once', async () => {
+      mockCacheService.get.mockResolvedValue(undefined);
+      await expect(service.askStillRunning('SVC-ABC123', times)).resolves.toBe(
+        true,
+      );
+      expect(mockCacheService.set).toHaveBeenCalledWith(
+        'cache-key',
+        expect.objectContaining({ stage: 'ASKED' }),
+        expect.any(Number),
+      );
+      expect(mockDispatch.notifyMember).toHaveBeenCalledWith(
+        expect.objectContaining({
+          push: expect.objectContaining({
+            memberIds: ['starter-1', 'fd-1'],
+            vars: expect.objectContaining({
+              service_name: 'Night Service',
+              minutes: 25,
+            }),
+          }),
+        }),
+      );
+      mockCacheService.get.mockResolvedValue({ stage: 'ASKED', ...times });
+      await expect(service.askStillRunning('SVC-ABC123', times)).resolves.toBe(
+        false,
+      );
+    });
+
+    it('pauses the clock automatically when nobody answered', async () => {
+      mockCacheService.get.mockImplementation(async (key: string) =>
+        key === 'cache-key' ? undefined : undefined,
+      );
+      const pause = jest.spyOn(service, 'pause').mockResolvedValue({} as never);
+      jest
+        .spyOn(service as never, 'getAnchorOrThrow' as never)
+        .mockResolvedValue({ isPaused: false } as never);
+      await expect(service.autoPause('SVC-ABC123', times)).resolves.toBe(true);
+      expect(pause).toHaveBeenCalledWith(
+        'SVC-ABC123',
+        expect.anything(),
+        null,
+        'Paused automatically',
+      );
+      expect(mockCacheService.set).toHaveBeenCalledWith(
+        'cache-key',
+        expect.objectContaining({ stage: 'PAUSED' }),
+        expect.any(Number),
+      );
+    });
+
+    it('keep going counts as a change', async () => {
+      mockAdminRepo.findOne.mockResolvedValue(validAdmin);
+      mockMemberRepo.findOne.mockResolvedValue(mockMember);
+      mockActionEntryRepo.create.mockImplementation((v: unknown) => v);
+      await service.keepGoing('SVC-ABC123', 'member-1');
+      expect(mockActionEntryRepo.save).toHaveBeenCalledWith(
+        expect.objectContaining({ action: 'KEPT_GOING' }),
+      );
     });
   });
 });

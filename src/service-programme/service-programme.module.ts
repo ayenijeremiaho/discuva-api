@@ -1,4 +1,10 @@
 import { Module } from '@nestjs/common';
+import { BullModule } from '@nestjs/bull';
+import {
+  LIVE_ALERTS_QUEUE,
+  LiveAlertService,
+} from './service/live-alert.service';
+import { LiveAlertProcessor } from './processor/live-alert.processor';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ConfigModule } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
@@ -64,6 +70,7 @@ import { ProgrammePlannerGuard } from './guard/programme-planner.guard';
     TypeOrmModule.forFeature([Tenant]),
     UtilityModule,
     DepartmentModule,
+    BullModule.registerQueue({ name: LIVE_ALERTS_QUEUE }),
   ],
   controllers: [
     ServiceProgrammeController,
@@ -81,6 +88,8 @@ import { ProgrammePlannerGuard } from './guard/programme-planner.guard';
     ServiceProgrammeReminderScheduler,
     ProgrammeAutoStartScheduler,
     ProgrammeAutoEndScheduler,
+    LiveAlertService,
+    LiveAlertProcessor,
   ],
   exports: [ServiceProgrammeService, ServiceSessionService],
 })

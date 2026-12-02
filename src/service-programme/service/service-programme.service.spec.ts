@@ -32,6 +32,10 @@ const mockProgrammeQueryBuilder = {
   orderBy: jest.fn().mockReturnThis(),
   skip: jest.fn().mockReturnThis(),
   take: jest.fn().mockReturnThis(),
+  addOrderBy: jest.fn().mockReturnThis(),
+  setParameter: jest.fn().mockReturnThis(),
+  offset: jest.fn().mockReturnThis(),
+  limit: jest.fn().mockReturnThis(),
   getManyAndCount: jest.fn(),
   getOne: jest.fn(),
 };
@@ -621,6 +625,25 @@ describe('ServiceProgrammeService', () => {
       expect(result.totalCount).toBe(0);
     });
 
+    it('lists today and upcoming soonest first, then past most recent first', async () => {
+      mockProgrammeQueryBuilder.getManyAndCount.mockResolvedValue([[], 0]);
+      await service.findAll(2, 20);
+      expect(mockProgrammeQueryBuilder.orderBy).toHaveBeenCalledWith(
+        'CASE WHEN serviceSlot.start_time >= :today THEN 0 ELSE 1 END',
+        'ASC',
+      );
+      expect(mockProgrammeQueryBuilder.addOrderBy).toHaveBeenCalledWith(
+        'serviceSlot.start_time',
+        'DESC',
+      );
+      expect(mockProgrammeQueryBuilder.setParameter).toHaveBeenCalledWith(
+        'today',
+        expect.any(Date),
+      );
+      expect(mockProgrammeQueryBuilder.offset).toHaveBeenCalledWith(20);
+      expect(mockProgrammeQueryBuilder.limit).toHaveBeenCalledWith(20);
+    });
+
     it('throws BadRequestException for page < 1', async () => {
       await expect(service.findAll(0)).rejects.toThrow(BadRequestException);
     });
@@ -837,6 +860,7 @@ describe('ServiceProgrammeService', () => {
         id: 'event-1',
         name: 'Sunday Gathering',
         eventDate: new Date('2026-07-19'),
+        cancelledAt: null,
       });
       expect(result.serviceSlotDetail).toEqual({
         id: 'slot-1',

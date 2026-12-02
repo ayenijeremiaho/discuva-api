@@ -186,6 +186,15 @@ export class ServiceSessionGateway
       .emit('session:state', state);
   }
 
+  // A start undone: every open screen for it closes.
+  broadcastUndone(sessionCode: string): void {
+    const tenantId = this.cls.get('tenantId');
+    if (!tenantId) return;
+    this.server
+      .to(this.roomKey(tenantId, sessionCode))
+      .emit('session:undone', { sessionCode });
+  }
+
   // Works across servers, through the Redis adapter.
   async hasOpenScreens(sessionCode: string): Promise<boolean> {
     const tenantId = this.cls.get('tenantId');

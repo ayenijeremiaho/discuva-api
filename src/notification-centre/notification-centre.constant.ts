@@ -28,6 +28,7 @@ export const NOTIFICATION_GROUPS: Record<EmailCategory, string> = {
   [EmailCategory.CHILDREN_CHURCH]: 'Learning and fun',
   [EmailCategory.NOTES]: 'Learning and fun',
   [EmailCategory.BIBLE_GAMES]: 'Learning and fun',
+  [EmailCategory.LIVE_SERVICE_ALERTS]: 'Services',
   [EmailCategory.FINANCE_ALERTS]: 'Administration',
   [EmailCategory.ASSET_ALERTS]: 'Administration',
   [EmailCategory.FACILITY_RENTAL]: 'Administration',

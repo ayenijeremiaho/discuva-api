@@ -206,6 +206,7 @@ export const envValidationSchema = Joi.object({
   EMAIL_EVANGELISM_ENABLED: Joi.boolean().default(true),
   EMAIL_NOTES_ENABLED: Joi.boolean().default(true),
   EMAIL_BIBLE_GAMES_ENABLED: Joi.boolean().default(true),
+  EMAIL_LIVE_SERVICE_ALERTS_ENABLED: Joi.boolean().default(true),
   EMAIL_PRAYER_REQUESTS_ENABLED: Joi.boolean().default(true),
   EMAIL_FACILITY_RENTAL_ENABLED: Joi.boolean().default(true),
   EMAIL_FELLOWSHIPS_ENABLED: Joi.boolean().default(true),

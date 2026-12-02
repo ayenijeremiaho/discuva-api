@@ -130,6 +130,11 @@ export const KNOWN_EMAIL_CATEGORIES: Record<EmailCategory, KnownEmailCategory> =
       description:
         'Push to members when someone challenges them to a Guess the Bible Character duel, when it is their turn, and when a duel ends.',
     },
+    [EmailCategory.LIVE_SERVICE_ALERTS]: {
+      label: 'Live Service Alerts',
+      description:
+        "Push during a live service: to whoever has a part when they're next, on, nearly out of time and over; to the front desk team when an item runs over or a pause is left on; and when a service is left running past its end. Members can also turn these off themselves.",
+    },
     [EmailCategory.PRAYER_REQUESTS]: {
       label: 'Prayer Request Updates',
       description:

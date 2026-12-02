@@ -47,6 +47,11 @@ import {
   EffectiveSessionSlot,
 } from '../util/slot-display';
 import { ChurchTimezoneService } from '../../utility/service/church-timezone.service';
+import { formatInTimeZone } from 'date-fns-tz';
+import { LiveAlertService } from './live-alert.service';
+import { NotificationDispatchService } from '../../utility/service/notification-dispatch.service';
+import { PushNotificationKey } from '../../notification-catalogue/push-catalogue';
+import { ServicePauseReasonEnum } from '../enum/service-pause-reason.enum';
 import { ClsService } from 'nestjs-cls';
 import {
   AuditAction,
@@ -71,7 +76,18 @@ export interface SessionStatePayload {
   session: ServiceSession;
   effectiveSlots: EffectiveSessionSlot[];
   cautionThresholdRatio: number;
+  // Set once nothing has changed for a while past the planned end; cleared by any change.
+  stillRunning?: StillRunning | null;
 }
+
+export interface StillRunning {
+  stage: 'ASKED' | 'PAUSED';
+  plannedEndAt: string;
+  pauseAt: string;
+  endAt: string;
+}
+
+export const AUTO_PAUSE_LABEL = 'Paused automatically';
 
 export interface MyLiveSlotStatus {
   sessionCode: string;
@@ -87,6 +103,9 @@ export interface MyLiveSlotStatus {
   hasPassed: boolean;
   // null when it's already my turn, or my slot has already passed
   estimatedSecondsUntilMyTurn: number | null;
+  // While it's my turn: time left on the live clock (negative once over), counting added time and pauses.
+  myRemainingSeconds: number | null;
+  isPaused: boolean;
   runningOrder: EffectiveSessionSlot[];
 }
 
@@ -222,7 +241,7 @@ export interface MyServiceHistoryResult {
 }
 
 // The department doing a slot on the day — none once a person has been put in its place.
-function teamOnSlot(slot: ServiceSessionSlot): Department | null {
+export function teamOnSlot(slot: ServiceSessionSlot): Department | null {
   if (slot.overriddenMember || slot.overriddenSpeakerName) return null;
   if (slot.programmeSlot?.member) return null;
   return slot.programmeSlot?.department ?? null;
@@ -231,6 +250,9 @@ function teamOnSlot(slot: ServiceSessionSlot): Department | null {
 const SESSION_TTL_LIVE = 86400 * 2;
 const SESSION_TTL_COMPLETED = 86400 * 2;
 const REOPEN_WITHIN_MS = 12 * 3_600_000;
+// A start more than this far ahead of the service time needs the person to confirm it.
+const EARLY_START_MS = 30 * 60_000;
+export const UNDO_START_WITHIN_MS = 10 * 60_000;
 const ANALYTICS_TTL = 1800;
 
 // Live controls mirrored into the church-wide audit log (session action names → audit actions).
@@ -296,6 +318,8 @@ export class ServiceSessionService {
     private readonly tenantRepo: Repository<Tenant>,
     private readonly cls: ClsService<AppClsStore>,
     private readonly auditLogService: AuditLogService,
+    private readonly liveAlerts: LiveAlertService,
+    private readonly notificationDispatch: NotificationDispatchService,
   ) {}
 
   private readonly logger = new Logger(ServiceSessionService.name);
@@ -328,6 +352,7 @@ export class ServiceSessionService {
     eventId: string,
     memberId: string | null,
     programmeId?: string,
+    early = false,
   ): Promise<ServiceSession> {
     if (memberId) await this.assertCanControlSession(memberId);
 
@@ -355,12 +380,14 @@ export class ServiceSessionService {
       targetProgrammeId = programmes[0].id;
     }
 
-    return this.start(targetProgrammeId, memberId);
+    return this.start(targetProgrammeId, memberId, early);
   }
 
   async start(
     programmeId: string,
     memberId: string | null,
+    early = false,
+    now = new Date(),
   ): Promise<ServiceSession> {
     if (memberId) await this.assertCanControlSession(memberId);
 
@@ -369,9 +396,9 @@ export class ServiceSessionService {
     if (!programme.slots || programme.slots.length === 0) {
       throw new BadRequestException('Programme has no slots');
     }
+    await this.assertStartsNow(programme.serviceSlot, !!memberId, early, now);
 
     const sessionCode = this.generateSessionCode();
-    const now = new Date();
 
     // this.txHost.tx, not this.dataSource.transaction() — see
     // JournalEntryService for the full rationale.
@@ -458,6 +485,48 @@ export class ServiceSessionService {
     );
 
     return session;
+  }
+
+  // A mistaken start, caught in its first minutes: the programme goes back to ready and this run leaves no timings.
+  async undoStart(
+    sessionCode: string,
+    memberId: string,
+    now = new Date(),
+  ): Promise<void> {
+    await this.assertCanControlSession(memberId);
+    const session = await this.getSessionOrThrow(sessionCode, [
+      'programme',
+      'programme.serviceSlot',
+    ]);
+    if (session.status !== ServiceSessionStatusEnum.LIVE)
+      throw new ConflictException('This service has already ended.');
+    if (now.getTime() - session.startedAt.getTime() > UNDO_START_WITHIN_MS)
+      throw new ConflictException(
+        'A start can only be undone in its first 10 minutes. End the service instead.',
+      );
+    await this.txHost.tx.delete(ServiceSession, { id: session.id });
+    this.liveAlerts.cancel(sessionCode).catch(() => undefined);
+    await this.programmeSvc.setProgrammeStatus(
+      session.programme.id,
+      ServiceProgrammeStatusEnum.DRAFT,
+    );
+    for (const key of [
+      this.anchorKey(sessionCode),
+      this.shareKey(sessionCode),
+      this.stateKey(sessionCode),
+      this.versionKey(sessionCode),
+    ])
+      this.cacheService.del(key);
+    this.auditLogService.log('LIVE_SESSION_START_UNDONE', {
+      actorId: memberId,
+      targetId: session.id,
+      targetName: session.programme.serviceSlot?.name ?? sessionCode,
+      metadata: {
+        sessionCode,
+        startedAt: session.startedAt.toISOString(),
+        via: LIVE_ACTION_VIA[ServiceActionRoleEnum.WORKER],
+      },
+    });
   }
 
   async getShareLinks(
@@ -1496,11 +1565,13 @@ export class ServiceSessionService {
         session: cached.session,
         effectiveSlots: cached.effectiveSlots,
         cautionThresholdRatio,
+        stillRunning: await this.stillRunning(sessionCode),
       };
     }
 
     const session = await this.getSessionOrThrow(sessionCode, [
       'programme',
+      'programme.serviceSlot',
       'programme.slots',
       'programme.slots.member',
       'programme.slots.backupMember',
@@ -1531,7 +1602,134 @@ export class ServiceSessionService {
       { version: version ?? 0, session, effectiveSlots },
       STATE_CACHE_TTL_SECONDS,
     );
-    return { anchor, session, effectiveSlots, cautionThresholdRatio };
+    return {
+      anchor,
+      session,
+      effectiveSlots,
+      cautionThresholdRatio,
+      stillRunning: await this.stillRunning(sessionCode),
+    };
+  }
+
+  private stillRunningKey(sessionCode: string): string {
+    return this.cacheService.key('session', sessionCode, 'still-running');
+  }
+
+  private async stillRunning(
+    sessionCode: string,
+  ): Promise<StillRunning | null> {
+    return (
+      (await this.cacheService.get<StillRunning>(
+        this.stillRunningKey(sessionCode),
+      )) ?? null
+    );
+  }
+
+  // Past its planned end with nothing changing: ask whoever started it and the front desk team.
+  async askStillRunning(
+    sessionCode: string,
+    times: Omit<StillRunning, 'stage'>,
+  ): Promise<boolean> {
+    if (await this.stillRunning(sessionCode)) return false;
+    this.cacheService.set(
+      this.stillRunningKey(sessionCode),
+      { stage: 'ASKED', ...times },
+      SESSION_TTL_LIVE,
+    );
+    this.cacheService.del(this.stateKey(sessionCode));
+    const minutes = Math.max(
+      1,
+      Math.round(
+        (Date.now() - new Date(times.plannedEndAt).getTime()) / 60_000,
+      ),
+    );
+    await this.alertStillRunning(
+      sessionCode,
+      PushNotificationKey.LIVE_STILL_RUNNING,
+      { minutes },
+      `ask:${times.endAt}`,
+    );
+    return true;
+  }
+
+  // Still nobody answered: stop the clock so the timings stay true.
+  async autoPause(
+    sessionCode: string,
+    times: Omit<StillRunning, 'stage'>,
+  ): Promise<boolean> {
+    if ((await this.stillRunning(sessionCode))?.stage === 'PAUSED')
+      return false;
+    const anchor = await this.getAnchorOrThrow(sessionCode);
+    if (!anchor.isPaused)
+      await this.pause(
+        sessionCode,
+        { reason: ServicePauseReasonEnum.UNPLANNED_DELAY },
+        null,
+        AUTO_PAUSE_LABEL,
+      );
+    this.cacheService.set(
+      this.stillRunningKey(sessionCode),
+      { stage: 'PAUSED', ...times },
+      SESSION_TTL_LIVE,
+    );
+    this.cacheService.del(this.stateKey(sessionCode));
+    await this.alertStillRunning(
+      sessionCode,
+      PushNotificationKey.LIVE_AUTO_PAUSED,
+      {},
+      `paused:${times.endAt}`,
+    );
+    return true;
+  }
+
+  async keepGoing(sessionCode: string, memberId: string): Promise<void> {
+    await this.assertCanControlSession(memberId);
+    const session = await this.getSessionOrThrow(sessionCode);
+    if (session.status !== ServiceSessionStatusEnum.LIVE)
+      throw new ConflictException('This service has already ended.');
+    await this.logAction(
+      session.id,
+      ServiceActionRoleEnum.WORKER,
+      'KEPT_GOING',
+      null,
+      memberId,
+    );
+  }
+
+  private async alertStillRunning(
+    sessionCode: string,
+    key: PushNotificationKey,
+    vars: Record<string, string | number>,
+    stamp: string,
+  ): Promise<void> {
+    const session = await this.getSessionOrThrow(sessionCode, [
+      'programme',
+      'programme.serviceSlot',
+    ]);
+    const started = await this.actionEntryRepo.findOne({
+      where: { session: { id: session.id }, action: 'SESSION_STARTED' },
+      relations: ['performedByMember'],
+    });
+    const memberIds = [
+      ...new Set([
+        ...(started?.performedByMember ? [started.performedByMember.id] : []),
+        ...(await this.liveAlerts.frontDesk()),
+      ]),
+    ];
+    if (!memberIds.length) return;
+    await this.notificationDispatch.notifyMember({
+      category: EmailCategory.LIVE_SERVICE_ALERTS,
+      push: {
+        memberIds,
+        key,
+        vars: {
+          service_name: session.programme?.serviceSlot?.name ?? 'The service',
+          ...vars,
+        },
+        url: '/front-desk-session',
+        idempotencyKey: `live-still-running:${session.id}:${stamp}`,
+      },
+    });
   }
 
   // Personalized view for a member/worker with a slot in this session — "am I
@@ -1624,6 +1822,15 @@ export class ServiceSessionService {
       isMyTurnNow,
       hasPassed,
       estimatedSecondsUntilMyTurn,
+      myRemainingSeconds: isMyTurnNow
+        ? Math.round(
+            (mySlot.adjustedAllocatedMinutes ??
+              mySlot.programmeSlot.allocatedMinutes) *
+              60 -
+              this.calcElapsed(anchor, Date.now()),
+          )
+        : null,
+      isPaused: anchor.isPaused,
       runningOrder: withEffectiveSessionSlots(sessionSlots),
     };
   }
@@ -2396,6 +2603,32 @@ export class ServiceSessionService {
     ));
   }
 
+  // A person can start a service only on its day, and must confirm one more than 30 minutes early.
+  private async assertStartsNow(
+    slot: {
+      name?: string;
+      startTime: Date;
+      event?: { cancelledAt: Date | null } | null;
+    },
+    byPerson: boolean,
+    early: boolean,
+    now: Date,
+  ): Promise<void> {
+    if (slot.event?.cancelledAt)
+      throw new ConflictException('This event was cancelled.');
+    if (!byPerson) return;
+    const timeZone = await this.churchTimezone.get();
+    const day = (d: Date) => formatInTimeZone(d, timeZone, 'yyyy-MM-dd');
+    if (day(slot.startTime) !== day(now))
+      throw new BadRequestException(
+        `This service is on ${formatInTimeZone(slot.startTime, timeZone, 'EEE d MMM')}. It can be started that day.`,
+      );
+    if (!early && slot.startTime.getTime() - now.getTime() > EARLY_START_MS)
+      throw new ConflictException(
+        `${slot.name ?? 'This service'} is set for ${formatInTimeZone(slot.startTime, timeZone, 'h:mm a').toLowerCase()}. Confirm to start it early.`,
+      );
+  }
+
   private async assertCanControlSession(memberId: string): Promise<void> {
     if (await this.isProgrammeAdmin(memberId)) return;
 
@@ -2549,6 +2782,16 @@ export class ServiceSessionService {
       };
       invalidate();
       afterCommit(this.cls, invalidate);
+      const code = session.sessionCode;
+      if (actorLabel !== AUTO_PAUSE_LABEL)
+        this.cacheService.del(this.stillRunningKey(code));
+      afterCommit(this.cls, () => {
+        this.getState(code)
+          .then((state) => this.liveAlerts.afterChange(state, action))
+          .catch((err: Error) =>
+            this.logger.warn(`Live alerts for ${code}: ${err.message}`),
+          );
+      });
     }
     this.audit(
       session,

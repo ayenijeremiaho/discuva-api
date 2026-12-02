@@ -28079,7 +28079,116 @@
                     }
                   ]
                 },
-                "description": "Start a live session for a DRAFT programme. Returns session with sessionCode (e.g. SVC-ABC123). Caller must be a WORKER in the Admin department (DepartmentKeyEnum.ADMIN)."
+                "description": "Start a live session for a DRAFT programme. Returns session with sessionCode (e.g. SVC-ABC123). Caller must be a WORKER in the Admin department (DepartmentKeyEnum.ADMIN). Only on the service's day; send early: true to start more than 30 minutes before its time (409 otherwise). A cancelled event can't be started.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"early\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [
+                {
+                  "name": "201 Created",
+                  "status": "Created",
+                  "code": 201,
+                  "body": "{\n  \"id\": \"sess-uuid\",\n  \"sessionCode\": \"SVC-ABC123\",\n  \"status\": \"LIVE\",\n  \"startedAt\": \"2026-06-15T08:00:00.000Z\",\n  \"endedAt\": null\n}"
+                }
+              ],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "const res = pm.response.json();",
+                      "if (res.id) pm.collectionVariables.set('sessionId', res.id);"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Undo Start",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{workerToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/service-session/:sessionCode/undo-start",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "service-session",
+                    ":sessionCode",
+                    "undo-start"
+                  ],
+                  "variable": [
+                    {
+                      "key": "sessionCode",
+                      "value": "SVC-ABC123"
+                    }
+                  ]
+                },
+                "description": "Within 10 minutes of the start, while live: deletes the session and puts the programme back to ready to start. 409 after that or once ended. Emits session:undone to open screens."
+              },
+              "response": [
+                {
+                  "name": "201 Created",
+                  "status": "Created",
+                  "code": 201,
+                  "body": "{\n  \"id\": \"sess-uuid\",\n  \"sessionCode\": \"SVC-ABC123\",\n  \"status\": \"LIVE\",\n  \"startedAt\": \"2026-06-15T08:00:00.000Z\",\n  \"endedAt\": null\n}"
+                }
+              ],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "const res = pm.response.json();",
+                      "if (res.id) pm.collectionVariables.set('sessionId', res.id);"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Keep Going",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{workerToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/service-session/:sessionCode/keep-going",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "service-session",
+                    ":sessionCode",
+                    "keep-going"
+                  ],
+                  "variable": [
+                    {
+                      "key": "sessionCode",
+                      "value": "SVC-ABC123"
+                    }
+                  ]
+                },
+                "description": "Answers the Still running? question: logs KEPT_GOING, clears stillRunning and restarts the auto-end count. Returns the state."
               },
               "response": [
                 {
@@ -28130,7 +28239,16 @@
                     }
                   ]
                 },
-                "description": "Starts only the next DRAFT programme in the event, in slot order (e.g. First Service, then Second Service on the same Sunday) — not all sub-services at once. Returns a single session for the slot it just started. Call this again after ending the current session (`POST /service-session/:sessionCode/end`) to advance to the next slot. 409 if a session for this event is already LIVE. 404 if the event has no service slots; 400 if no programme is startable (all done, or none have slots yet)."
+                "description": "Starts only the next DRAFT programme in the event, in slot order (e.g. First Service, then Second Service on the same Sunday) — not all sub-services at once. Returns a single session for the slot it just started. Call this again after ending the current session (`POST /service-session/:sessionCode/end`) to advance to the next slot. 409 if a session for this event is already LIVE. 404 if the event has no service slots; 400 if no programme is startable (all done, or none have slots yet). Only on the service's day; send early: true to start more than 30 minutes before its time (409 otherwise). A cancelled event can't be started.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"early\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
               },
               "response": [
                 {

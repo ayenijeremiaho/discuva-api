@@ -17,6 +17,12 @@ export const MEMBER_NOTIFICATION_CHOICES: MemberNotificationChoice[] = [
       "Before services and events, and a nudge when you haven't checked in yet.",
   },
   {
+    category: EmailCategory.LIVE_SERVICE_ALERTS,
+    label: 'Live service alerts',
+    description:
+      "During a service you have a part in: when you're next, when you're on and when your time is nearly up.",
+  },
+  {
     category: EmailCategory.ATTENDANCE_CHECKIN,
     label: 'Check-in confirmations',
     description: 'An email after you check in to a service.',
