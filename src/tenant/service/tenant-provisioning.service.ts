@@ -316,6 +316,18 @@ export class TenantProvisioningService {
     return tenant;
   }
 
+  async lastEventAt(
+    tenantId: string,
+    event: TenantOnboardingEventType,
+  ): Promise<Date | null> {
+    const row = await this.eventRepo.findOne({
+      where: { tenant: { id: tenantId }, event },
+      order: { createdAt: 'DESC' },
+      select: { id: true, createdAt: true },
+    });
+    return row?.createdAt ?? null;
+  }
+
   // Records a platform-level onboarding-lifecycle event — distinct from
   // AuditLogService (tenant-scoped, lives in each church's own schema),
   // since these events happen before/independent of any tenant schema

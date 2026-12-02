@@ -41,6 +41,7 @@ const mockProvisioning = {
   recordEvent: jest.fn(),
   holdForApproval: jest.fn(),
   enqueueProvisioning: jest.fn(),
+  lastEventAt: jest.fn().mockResolvedValue(null),
 };
 const mockSettings = {
   getSelfServeRequiresApproval: jest.fn(),
@@ -489,5 +490,30 @@ describe('ChurchRequestService', () => {
         { id: 't2', name: 'Hope Assembly', subdomain: 'hope2' },
       ],
     });
+  });
+
+  it('names the requester and when a waiting request arrived', async () => {
+    const at = new Date('2026-11-30T10:00:00Z');
+    mockProvisioning.lastEventAt.mockResolvedValueOnce(at);
+    const review = await service.review(
+      tenantWith({
+        onboardingStatus: TenantOnboardingStatus.AWAITING_APPROVAL,
+      }),
+    );
+    expect(review.requesterName).toBe('Ada Obi');
+    expect(review.requestedAt).toBe(at);
+    expect(mockProvisioning.lastEventAt).toHaveBeenCalledWith(
+      't1',
+      'AWAITING_APPROVAL',
+    );
+  });
+
+  it('has no waiting time once the request is decided', async () => {
+    mockProvisioning.lastEventAt.mockClear();
+    const review = await service.review(
+      tenantWith({ onboardingStatus: TenantOnboardingStatus.ACTIVE }),
+    );
+    expect(review.requestedAt).toBeNull();
+    expect(mockProvisioning.lastEventAt).not.toHaveBeenCalled();
   });
 });

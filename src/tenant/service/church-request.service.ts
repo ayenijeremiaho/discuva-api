@@ -64,6 +64,8 @@ interface PendingParams {
 export interface ChurchRequestReview {
   orgType: OrganisationTypeEnum;
   verificationStatus: TenantVerificationStatus;
+  requesterName: string | null;
+  requestedAt: Date | null;
   details: ChurchRequestDetails | null;
   checks: {
     contactEmailConfirmed: boolean;
@@ -398,9 +400,22 @@ export class ChurchRequestService {
 
   async review(tenant: Tenant): Promise<ChurchRequestReview> {
     const details = detailsOf(tenant);
+    const pending = tenant.pendingSignupParams as Partial<PendingParams> | null;
+    const requesterName =
+      [pending?.adminFirstname, pending?.adminLastname]
+        .filter(Boolean)
+        .join(' ') || null;
     return {
       orgType: tenant.orgType,
       verificationStatus: tenant.verificationStatus,
+      requesterName,
+      requestedAt:
+        tenant.onboardingStatus === TenantOnboardingStatus.AWAITING_APPROVAL
+          ? await this.provisioningService.lastEventAt(
+              tenant.id,
+              'AWAITING_APPROVAL',
+            )
+          : null,
       details,
       checks: {
         contactEmailConfirmed: !!details?.contactEmailConfirmedAt,

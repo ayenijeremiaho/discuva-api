@@ -50678,7 +50678,7 @@
                 "request-review"
               ]
             },
-            "description": "PlatformAdminGuard (TENANTS_READ)."
+            "description": "PlatformAdminGuard (TENANTS_READ). Returns the checks, the request details, requesterName (from the sign-up) and requestedAt (when it started waiting for approval; null otherwise)."
           }
         }
       ]
