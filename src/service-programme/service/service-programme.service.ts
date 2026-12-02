@@ -1,3 +1,4 @@
+import { formatInTimeZone, fromZonedTime } from 'date-fns-tz';
 import {
   BadRequestException,
   ConflictException,
@@ -52,7 +53,12 @@ export type ServiceProgrammeWithSummary = ServiceProgramme & {
   serviceSlotId?: string;
   serviceSlotName?: string;
   slotCount: number;
-  event?: { id: string; name: string; eventDate: Date } | null;
+  event?: {
+    id: string;
+    name: string;
+    eventDate: Date;
+    cancelledAt: Date | null;
+  } | null;
   serviceSlotDetail?: {
     id: string;
     name: string;
@@ -352,9 +358,21 @@ export class ServiceProgrammeService {
       .leftJoinAndSelect('programme.createdByAdmin', 'createdByAdmin')
       .leftJoinAndSelect('createdByAdmin.member', 'member')
       .loadRelationCountAndMap('programme.slotCount', 'programme.slots')
-      .orderBy('programme.createdAt', 'DESC')
-      .skip((page - 1) * limit)
-      .take(limit)
+      // Today and upcoming first, soonest first; then past ones, most recent first.
+      .orderBy(
+        'CASE WHEN serviceSlot.start_time >= :today THEN 0 ELSE 1 END',
+        'ASC',
+      )
+      .addOrderBy(
+        'CASE WHEN serviceSlot.start_time >= :today THEN serviceSlot.start_time END',
+        'ASC',
+      )
+      .addOrderBy('serviceSlot.start_time', 'DESC')
+      .addOrderBy('programme.id', 'ASC')
+      .setParameter('today', await this.startOfChurchDay())
+      // Every join is to-one, so rows are already one per programme.
+      .offset((page - 1) * limit)
+      .limit(limit)
       .getManyAndCount();
 
     return UtilityService.createPaginationResponse(
@@ -552,6 +570,7 @@ export class ServiceProgrammeService {
             id: programme.serviceSlot.event.id,
             name: programme.serviceSlot.event.name,
             eventDate: programme.serviceSlot.event.eventDate,
+            cancelledAt: programme.serviceSlot.event.cancelledAt ?? null,
           }
         : null,
       serviceSlotDetail: programme.serviceSlot
@@ -896,6 +915,14 @@ export class ServiceProgrammeService {
       hour12: true,
       timeZone,
     });
+  }
+
+  private async startOfChurchDay(now = new Date()): Promise<Date> {
+    const timeZone = await this.resolveTimezone();
+    return fromZonedTime(
+      `${formatInTimeZone(now, timeZone, 'yyyy-MM-dd')}T00:00:00`,
+      timeZone,
+    );
   }
 
   private resolveTimezone(): Promise<string> {
@@ -1728,6 +1755,7 @@ export class ServiceProgrammeService {
         'slots.department',
         'slots.backupDepartment',
         'serviceSlot',
+        'serviceSlot.event',
       ],
     });
     if (!programme) throw new NotFoundException('Programme not found');

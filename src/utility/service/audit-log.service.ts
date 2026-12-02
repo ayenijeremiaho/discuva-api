@@ -116,6 +116,7 @@ export type AuditAction =
   | 'EVENT_OVERLAP_RULE_UPDATED'
   // Live service (admin Live Session, Front Desk and the Programme Manager link)
   | 'LIVE_SESSION_STARTED'
+  | 'LIVE_SESSION_START_UNDONE'
   | 'LIVE_SESSION_ENDED'
   | 'LIVE_SESSION_ADVANCED'
   | 'LIVE_SESSION_REWOUND'
