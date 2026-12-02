@@ -36,6 +36,7 @@ const mockSubscriptionRepo = {
 };
 const mockEventRepo = {
   save: jest.fn(),
+  findOne: jest.fn(),
   create: jest.fn((v) => v),
 };
 const mockPlatformAdminRepo = { find: jest.fn() };
@@ -333,6 +334,28 @@ describe('TenantProvisioningService', () => {
         where: { onboardingStatus: TenantOnboardingStatus.ACTIVE },
         order: { createdAt: 'ASC' },
       });
+    });
+  });
+
+  describe('lastEventAt', () => {
+    it('returns the latest time an event happened, by tenant', async () => {
+      const at = new Date('2026-11-30T10:00:00Z');
+      mockEventRepo.findOne.mockResolvedValueOnce({ id: 'e1', createdAt: at });
+      await expect(
+        service.lastEventAt('tenant-1', 'AWAITING_APPROVAL'),
+      ).resolves.toBe(at);
+      expect(mockEventRepo.findOne).toHaveBeenCalledWith({
+        where: { tenant: { id: 'tenant-1' }, event: 'AWAITING_APPROVAL' },
+        order: { createdAt: 'DESC' },
+        select: { id: true, createdAt: true },
+      });
+    });
+
+    it('is null when it never happened', async () => {
+      mockEventRepo.findOne.mockResolvedValueOnce(null);
+      await expect(
+        service.lastEventAt('tenant-1', 'AWAITING_APPROVAL'),
+      ).resolves.toBeNull();
     });
   });
 
