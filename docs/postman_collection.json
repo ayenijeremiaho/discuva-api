@@ -32015,6 +32015,12 @@
                   "value": "3.35"
                 },
                 {
+                  "key": "km",
+                  "value": "25",
+                  "description": "Near me distance: 5, 10, 25, 50 or 100 km (100 when not given)",
+                  "disabled": true
+                },
+                {
                   "key": "page",
                   "value": "1"
                 }
@@ -32214,6 +32220,12 @@
                 {
                   "key": "lng",
                   "value": "3.35"
+                },
+                {
+                  "key": "km",
+                  "value": "25",
+                  "description": "Near me distance: 5, 10, 25, 50 or 100 km (100 when not given)",
+                  "disabled": true
                 },
                 {
                   "key": "from",

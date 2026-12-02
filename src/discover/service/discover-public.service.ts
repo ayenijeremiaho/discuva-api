@@ -19,6 +19,8 @@ import { describeMeeting } from '../meeting-text';
 
 export const DISCOVER_PAGE_SIZE = 20;
 export const DISCOVER_MAP_PINS = 200;
+// Near me: how far to look. Callers that don't say get the widest.
+export const NEAR_KM_CHOICES = [5, 10, 25, 50, 100] as const;
 const NEAR_KM = 100;
 const CACHE_SECONDS = 300;
 // Church and event pages change only when a rebuild or staff clear them, so crawlers are answered from Redis.
@@ -32,6 +34,7 @@ export interface DiscoverSearch {
   type?: DiscoverType;
   lat?: number;
   lng?: number;
+  km?: number;
   page?: number;
 }
 
@@ -39,6 +42,7 @@ export interface DiscoverEventSearch {
   q?: string;
   lat?: number;
   lng?: number;
+  km?: number;
   from?: Date;
   to?: Date;
   includeServices?: boolean;
@@ -153,7 +157,7 @@ export class DiscoverPublicService {
           });
         }
         if (near) {
-          this.within(qb, s.lat!, s.lng!, NEAR_KM);
+          this.within(qb, s.lat!, s.lng!, s.km ?? NEAR_KM);
           qb.addSelect(this.distanceSql(), 'distance')
             .setParameters({
               lat: s.lat,
@@ -208,6 +212,7 @@ export class DiscoverPublicService {
         q,
         lat: s.lat,
         lng: s.lng,
+        km: s.km ?? null,
         from: hour(from),
         to: hour(to),
         services: !!s.includeServices,
@@ -260,7 +265,7 @@ export class DiscoverPublicService {
             p: `%${q.toLowerCase().replace(/[\\%_]/g, (c) => `\\${c}`)}%`,
           });
         if (near) {
-          this.withinBox(qb, 'e', s.lat!, s.lng!, NEAR_KM);
+          this.withinBox(qb, 'e', s.lat!, s.lng!, s.km ?? NEAR_KM);
           qb.addSelect(this.distanceSql('e'), 'distance').setParameters({
             lat: s.lat,
             lng: s.lng,
@@ -416,7 +421,7 @@ export class DiscoverPublicService {
       });
     const near = s.lat !== undefined && s.lng !== undefined;
     if (near) {
-      this.within(qb, s.lat!, s.lng!, NEAR_KM);
+      this.within(qb, s.lat!, s.lng!, s.km ?? NEAR_KM);
       qb.addSelect(this.distanceSql(), 'distance')
         .setParameters({
           lat: s.lat,
@@ -769,6 +774,13 @@ export class DiscoverPublicService {
     }).andWhere(`${alias}.longitude BETWEEN :minLng AND :maxLng`, {
       minLng: lng - dLng,
       maxLng: lng + dLng,
+    });
+    // The box's corners reach past the circle shown on the map; keep only what's inside it.
+    qb.andWhere(`${this.distanceSql(alias)} <= :nearKm`, {
+      nearKm: km,
+      lat,
+      lng,
+      cos: Math.cos((lat * Math.PI) / 180),
     });
   }
 
