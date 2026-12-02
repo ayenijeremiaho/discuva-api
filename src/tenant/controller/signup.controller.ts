@@ -1,6 +1,8 @@
 import { AccountTypeService } from '../../account-type/account-type.service';
 import { OrganisationTypeEnum } from '../enum/organisation-type.enum';
+import { addressFitsType, prefixHint } from '../utility/address-prefix';
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
@@ -58,6 +60,10 @@ export class SignupController {
         "Sign-up for this kind of account isn't open yet.",
       );
     }
+    const orgType = dto.orgType ?? OrganisationTypeEnum.CHURCH;
+    if (!addressFitsType(dto.subdomain, orgType)) {
+      throw new BadRequestException(prefixHint(orgType));
+    }
     const tenant = await this.provisioningService.ensurePendingTenant(
       dto.subdomain,
       dto.churchName,
@@ -96,8 +102,14 @@ export class SignupController {
   @Public()
   @Throttle({ default: { limit: 60, ttl: 60_000 } })
   @Get('signup/subdomain-availability')
-  checkSubdomain(@Query('subdomain') subdomain: string) {
-    return this.provisioningService.checkSubdomain(subdomain ?? '');
+  checkSubdomain(
+    @Query('subdomain') subdomain: string,
+    @Query('orgType') orgType?: string,
+  ) {
+    const type = Object.values(OrganisationTypeEnum).find((t) => t === orgType);
+    return this.provisioningService.checkSubdomain(subdomain ?? '', {
+      orgType: type,
+    });
   }
 
   @Public()

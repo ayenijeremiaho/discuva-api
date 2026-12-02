@@ -45,6 +45,13 @@ import { SetModuleRolloutDto } from '../dto/set-module-rollout.dto';
 import { DiscountType } from '../../billing/enum/discount-type.enum';
 import { KNOWN_MODULES } from '../../church-settings/constants/known-modules.constant';
 import { RELEASED_FEATURES_KEY } from '../../billing/service/plan-feature-resolver.service';
+import { OrganisationTypeEnum } from '../../tenant/enum/organisation-type.enum';
+import { ChangeTenantAddressDto } from '../dto/change-tenant-address.dto';
+import {
+  addressFitsType,
+  prefixHint,
+} from '../../tenant/utility/address-prefix';
+import { subdomainToSchemaName } from '../../tenant/utility/schema-name';
 
 export interface TenantAdminContact {
   name: string;
@@ -60,6 +67,7 @@ export interface TenantWithHealth {
   verificationStatus: TenantVerificationStatus;
   archivedAt: Date | null;
   subdomain: string;
+  orgType: OrganisationTypeEnum;
   name: string;
   logoUrl: string | null;
   tagline: string | null;
@@ -113,6 +121,7 @@ export interface TenantPage {
 
 // Matches the console's "To verify": an unverified church, or a sign-up waiting for approval.
 const UNDEFINED_TABLE = '42P01';
+const UNIQUE_VIOLATION = '23505';
 const TO_VERIFY = `(t.verification_status = 'PENDING' OR t.onboarding_status = 'AWAITING_APPROVAL')`;
 
 @Injectable()
@@ -809,6 +818,57 @@ export class PlatformTenantService {
     return this.toHealthShape(tenant);
   }
 
+  // Only before approval: the church has no tables, app or links yet, so the address and schema name just move.
+  async changeAddress(
+    id: string,
+    dto: ChangeTenantAddressDto,
+    actorId: string,
+  ): Promise<{ subdomain: string; notified: boolean }> {
+    const tenant = await this.findTenantOrThrow(id);
+    if (tenant.onboardingStatus !== TenantOnboardingStatus.AWAITING_APPROVAL) {
+      throw new ConflictException(
+        'An address can only change while the request waits for approval.',
+      );
+    }
+    const to = dto.subdomain;
+    const from = tenant.subdomain;
+    if (to === from) return { subdomain: from, notified: false };
+    if (!addressFitsType(to, tenant.orgType)) {
+      throw new BadRequestException(prefixHint(tenant.orgType));
+    }
+    const check = await this.provisioningService.checkSubdomain(to, {
+      orgType: tenant.orgType,
+    });
+    if (!check.available) {
+      throw new ConflictException(
+        check.reason === 'TAKEN'
+          ? 'That address is taken.'
+          : 'That address is reserved. Choose another.',
+      );
+    }
+    try {
+      await this.tenantRepo.update(tenant.id, {
+        subdomain: to,
+        schemaName: subdomainToSchemaName(to),
+      });
+    } catch (err) {
+      if ((err as { code?: string }).code === UNIQUE_VIOLATION) {
+        throw new ConflictException('That address is taken.');
+      }
+      throw err;
+    }
+    await this.provisioningService.recordEvent(
+      tenant.id,
+      'ADDRESS_CHANGED',
+      TenantOnboardingActorType.PLATFORM_ADMIN,
+      { actorId, metadata: { from, to } },
+    );
+    const notified =
+      dto.notify !== false &&
+      this.churchRequests.addressChanged(tenant, from, to);
+    return { subdomain: to, notified };
+  }
+
   // Issues a short-lived, ACCESS-TOKEN-ONLY JWT scoped to this tenant's
   // schema — deliberately not routed through AuthService.adminLogin().
   // First attempt did exactly that and it looked right (same as
@@ -892,6 +952,7 @@ export class PlatformTenantService {
       verificationStatus: tenant.verificationStatus,
       archivedAt: tenant.archivedAt,
       subdomain: tenant.subdomain,
+      orgType: tenant.orgType,
       name: tenant.name,
       logoUrl: tenant.logoUrl,
       tagline: tenant.tagline,

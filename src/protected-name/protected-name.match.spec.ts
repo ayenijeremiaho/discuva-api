@@ -42,6 +42,8 @@ describe('protected name matching', () => {
     'lekki-cgcn',
     'cgcnlekki',
     'covenantgracenations',
+    'ngo-cgcnlekki',
+    'grp-cgcn',
   ])('reserves the address %s', (address) => {
     expect(addressMatches(address, protectedChurch)).toBe(true);
   });

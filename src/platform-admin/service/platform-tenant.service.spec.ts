@@ -45,10 +45,12 @@ const mockPlanRepo = {
 const mockOnboardingEventRepo = { find: jest.fn() };
 const mockRollupRepo = { find: jest.fn() };
 const mockDataSource = { query: jest.fn() };
+const mockAddressChanged = jest.fn().mockReturnValue(true);
 const mockProvisioningService = {
   ensurePendingTenant: jest.fn(),
   runTenantMigrations: jest.fn().mockResolvedValue(undefined),
   recordEvent: jest.fn(),
+  checkSubdomain: jest.fn().mockResolvedValue({ available: true }),
   provision: jest.fn(),
   enqueueProvisioning: jest.fn(),
 };
@@ -112,6 +114,7 @@ describe('PlatformTenantService', () => {
           useValue: {
             review: jest.fn(),
             markVerifiedOnApproval: jest.fn(),
+            addressChanged: mockAddressChanged,
           },
         },
         {
@@ -167,6 +170,7 @@ describe('PlatformTenantService', () => {
       expect(result).toEqual({
         id: 'tenant-1',
         subdomain: 'test-church',
+        orgType: 'CHURCH',
         name: 'Test Church',
         logoUrl: 'https://cdn.example.com/logo.png',
         tagline: 'Growing together',
@@ -1158,6 +1162,87 @@ describe('PlatformTenantService', () => {
       await expect(service.deleteTenant('missing', 'admin-1')).rejects.toThrow(
         NotFoundException,
       );
+    });
+  });
+
+  describe('changeAddress', () => {
+    const waiting = {
+      ...baseTenant,
+      subdomain: 'worldwide',
+      schemaName: 'church_worldwide',
+      orgType: 'CHURCH',
+      onboardingStatus: TenantOnboardingStatus.AWAITING_APPROVAL,
+    };
+
+    it('moves the address and schema name, logs it and emails the requester', async () => {
+      mockTenantRepo.findOneBy.mockResolvedValue(waiting);
+      const result = await service.changeAddress(
+        'tenant-1',
+        { subdomain: 'worldwidegospelkumasi' },
+        'platform-admin-1',
+      );
+      expect(mockTenantRepo.update).toHaveBeenCalledWith('tenant-1', {
+        subdomain: 'worldwidegospelkumasi',
+        schemaName: 'church_worldwidegospelkumasi',
+      });
+      expect(mockProvisioningService.recordEvent).toHaveBeenCalledWith(
+        'tenant-1',
+        'ADDRESS_CHANGED',
+        TenantOnboardingActorType.PLATFORM_ADMIN,
+        {
+          actorId: 'platform-admin-1',
+          metadata: { from: 'worldwide', to: 'worldwidegospelkumasi' },
+        },
+      );
+      expect(mockAddressChanged).toHaveBeenCalledWith(
+        waiting,
+        'worldwide',
+        'worldwidegospelkumasi',
+      );
+      expect(result).toEqual({
+        subdomain: 'worldwidegospelkumasi',
+        notified: true,
+      });
+    });
+
+    it('can leave the requester unemailed', async () => {
+      mockTenantRepo.findOneBy.mockResolvedValue(waiting);
+      const result = await service.changeAddress(
+        'tenant-1',
+        { subdomain: 'worldwidegospel', notify: false },
+        'platform-admin-1',
+      );
+      expect(mockAddressChanged).not.toHaveBeenCalled();
+      expect(result.notified).toBe(false);
+    });
+
+    it('refuses once the church is approved', async () => {
+      mockTenantRepo.findOneBy.mockResolvedValue(baseTenant);
+      await expect(
+        service.changeAddress('tenant-1', { subdomain: 'other' }, 'a'),
+      ).rejects.toThrow('only change while the request waits for approval');
+      expect(mockTenantRepo.update).not.toHaveBeenCalled();
+    });
+
+    it("keeps an NGO's prefix", async () => {
+      mockTenantRepo.findOneBy.mockResolvedValue({
+        ...waiting,
+        orgType: 'MINISTRY',
+      });
+      await expect(
+        service.changeAddress('tenant-1', { subdomain: 'hopecare' }, 'a'),
+      ).rejects.toThrow('Start the address with ngo-');
+    });
+
+    it('refuses a taken or reserved address', async () => {
+      mockTenantRepo.findOneBy.mockResolvedValue(waiting);
+      mockProvisioningService.checkSubdomain.mockResolvedValueOnce({
+        available: false,
+        reason: 'TAKEN',
+      });
+      await expect(
+        service.changeAddress('tenant-1', { subdomain: 'grace' }, 'a'),
+      ).rejects.toThrow('That address is taken.');
     });
   });
 

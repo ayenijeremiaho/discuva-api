@@ -25,6 +25,8 @@ import { PasswordResetOtp } from '../../auth/entity/password-reset-otp.entity';
 import { UtilityService } from '../../utility/service/utility.service';
 import { AppClsStore } from '../interface/tenant-cls-store.interface';
 import { RESERVED_SUBDOMAINS } from '../utility/extract-subdomain';
+import { addressFitsType, PREFIX_WORDS } from '../utility/address-prefix';
+import { OrganisationTypeEnum } from '../enum/organisation-type.enum';
 import { GENERIC_OR_ABUSE_PRONE_SUBDOMAINS } from '../constants/blocked-signup-subdomains.constant';
 import { DISCOVER_ROUTE_SUBDOMAINS } from '../constants/discover-route-subdomains.constant';
 import { subdomainToSchemaName } from '../utility/schema-name';
@@ -204,17 +206,25 @@ export class TenantProvisioningService {
   // Hyphens are kept for branch addresses ("abc-ikeja"), which only the Network page creates.
   async checkSubdomain(
     subdomain: string,
-    { allowHyphen = false }: { allowHyphen?: boolean } = {},
+    {
+      allowHyphen = false,
+      orgType,
+    }: { allowHyphen?: boolean; orgType?: OrganisationTypeEnum } = {},
   ): Promise<{
     available: boolean;
     reason?: 'INVALID' | 'RESERVED' | 'TAKEN';
   }> {
     const normalized = subdomain.toLowerCase();
-    const shape = allowHyphen ? HYPHENATED_ADDRESS : STANDALONE_ADDRESS;
-    if (!shape.test(normalized)) {
+    const fits = allowHyphen
+      ? HYPHENATED_ADDRESS.test(normalized)
+      : orgType
+        ? addressFitsType(normalized, orgType)
+        : STANDALONE_ADDRESS.test(normalized);
+    if (!fits) {
       return { available: false, reason: 'INVALID' };
     }
     if (
+      PREFIX_WORDS.has(normalized) ||
       RESERVED_SUBDOMAINS.has(normalized) ||
       DISCOVER_ROUTE_SUBDOMAINS.has(normalized) ||
       GENERIC_OR_ABUSE_PRONE_SUBDOMAINS.has(normalized) ||
@@ -254,6 +264,7 @@ export class TenantProvisioningService {
   ): Promise<Tenant> {
     const normalized = subdomain.toLowerCase();
     if (
+      PREFIX_WORDS.has(normalized) ||
       RESERVED_SUBDOMAINS.has(normalized) ||
       DISCOVER_ROUTE_SUBDOMAINS.has(normalized)
     ) {

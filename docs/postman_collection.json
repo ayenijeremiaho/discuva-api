@@ -48399,6 +48399,51 @@
           "response": []
         },
         {
+          "name": "Change Address Before Approval",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{platformAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/platform/tenants/{{platformTenantId}}/address",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "tenants",
+                "{{platformTenantId}}",
+                "address"
+              ]
+            },
+            "description": "TENANTS_WRITE. Only while the request waits for approval (409 otherwise). Keeps the type's prefix (ngo- for NGOs, grp- for communities), checked like sign-up. Logs ADDRESS_CHANGED and emails the requester unless notify is false. Returns { subdomain, notified }.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"subdomain\": \"worldwidegospelkumasi\",\n  \"notify\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
           "name": "Approve Tenant (Release Held Signup)",
           "request": {
             "method": "PATCH",
@@ -50432,7 +50477,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/v1/signup/subdomain-availability?subdomain=grace-chapel",
+              "raw": "{{baseUrl}}/v1/signup/subdomain-availability?subdomain=ngo-hopecare&orgType=MINISTRY",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -50444,7 +50489,12 @@
               "query": [
                 {
                   "key": "subdomain",
-                  "value": "grace-chapel"
+                  "value": "ngo-hopecare"
+                },
+                {
+                  "key": "orgType",
+                  "value": "MINISTRY",
+                  "description": "Optional. CHURCH, MINISTRY (ngo- prefix) or GROUP (grp- prefix). Without it, the plain church shape."
                 }
               ]
             },

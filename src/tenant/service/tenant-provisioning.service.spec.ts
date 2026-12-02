@@ -1,3 +1,4 @@
+import { OrganisationTypeEnum } from '../enum/organisation-type.enum';
 import { ProtectedNameService } from '../../protected-name/protected-name.service';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getDataSourceToken, getRepositoryToken } from '@nestjs/typeorm';
@@ -478,11 +479,32 @@ describe('TenantProvisioningService', () => {
       ['admin', 'RESERVED'],
       ['events', 'RESERVED'],
       ['featured', 'RESERVED'],
+      ['ngo', 'RESERVED'],
+      ['grp', 'RESERVED'],
     ])('rejects %s as %s', async (subdomain, reason) => {
       await expect(service.checkSubdomain(subdomain)).resolves.toEqual({
         available: false,
         reason,
       });
+    });
+
+    it("checks an NGO's or community's address with its prefix", async () => {
+      mockTenantRepo.findOne.mockResolvedValue(null);
+      await expect(
+        service.checkSubdomain('ngo-hopecare', {
+          orgType: OrganisationTypeEnum.MINISTRY,
+        }),
+      ).resolves.toEqual({ available: true });
+      await expect(
+        service.checkSubdomain('hopecare', {
+          orgType: OrganisationTypeEnum.MINISTRY,
+        }),
+      ).resolves.toEqual({ available: false, reason: 'INVALID' });
+      await expect(
+        service.checkSubdomain('grp-circle', {
+          orgType: OrganisationTypeEnum.CHURCH,
+        }),
+      ).resolves.toEqual({ available: false, reason: 'INVALID' });
     });
 
     it('keeps hyphens for branch addresses, which only the Network page asks for', async () => {

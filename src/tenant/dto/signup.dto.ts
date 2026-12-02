@@ -13,6 +13,7 @@ import {
 } from 'class-validator';
 import { OrganisationTypeEnum } from '../enum/organisation-type.enum';
 import { NormalizeEmail } from '../../utility/decorators/normalize-email.decorator';
+import { SIGNUP_ADDRESS } from '../utility/address-prefix';
 
 // No password field, deliberately — the first admin never types a password
 // at signup. TenantProvisioningService generates one internally and emails
@@ -31,7 +32,7 @@ export class SignupDto {
   // (www/api/admin/platform/app) are rejected in the service, not here,
   // since that list lives with the resolution logic it protects.
   @IsString()
-  @Matches(/^[a-z0-9]{1,63}$/, {
+  @Matches(SIGNUP_ADDRESS, {
     message:
       'Use lowercase letters and numbers only. Hyphens are kept for branch addresses.',
   })

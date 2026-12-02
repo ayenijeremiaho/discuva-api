@@ -32,7 +32,7 @@ const mockTenantRepo = { findOneBy: jest.fn() };
 
 const baseDto = {
   churchName: 'Test Church',
-  subdomain: 'test-church',
+  subdomain: 'testchurch',
   adminFirstname: 'Jane',
   adminLastname: 'Doe',
   adminEmail: 'jane@example.com',
@@ -40,7 +40,7 @@ const baseDto = {
 
 const pendingTenant = {
   id: 'tenant-1',
-  subdomain: 'test-church',
+  subdomain: 'testchurch',
   name: 'Test Church',
   onboardingStatus: TenantOnboardingStatus.PENDING,
 };
@@ -90,6 +90,19 @@ describe('SignupController', () => {
       );
     });
 
+    it('refuses an NGO address without ngo- before holding it', async () => {
+      mockAccountTypes.openSignupTypes.mockResolvedValueOnce([
+        'CHURCH',
+        'MINISTRY',
+      ]);
+      await expect(
+        controller.signup({ ...baseDto, orgType: 'MINISTRY' } as never),
+      ).rejects.toThrow('Start the address with ngo-');
+      expect(
+        mockProvisioningService.ensurePendingTenant,
+      ).not.toHaveBeenCalled();
+    });
+
     it('never enqueues when ensurePendingTenant itself fails (e.g. subdomain taken)', async () => {
       mockProvisioningService.ensurePendingTenant.mockRejectedValue(
         new Error('This subdomain is already in use.'),
@@ -109,7 +122,20 @@ describe('SignupController', () => {
       available: true,
     });
     await controller.checkSubdomain(undefined as unknown as string);
-    expect(mockProvisioningService.checkSubdomain).toHaveBeenCalledWith('');
+    expect(mockProvisioningService.checkSubdomain).toHaveBeenCalledWith('', {
+      orgType: undefined,
+    });
+  });
+
+  it("checks an address against the organisation's prefix", async () => {
+    mockProvisioningService.checkSubdomain.mockResolvedValue({
+      available: true,
+    });
+    await controller.checkSubdomain('ngo-hopecare', 'MINISTRY');
+    expect(mockProvisioningService.checkSubdomain).toHaveBeenCalledWith(
+      'ngo-hopecare',
+      { orgType: 'MINISTRY' },
+    );
   });
 
   it('shares the promised review time', async () => {
@@ -129,7 +155,7 @@ describe('SignupController', () => {
     it('returns the current onboarding status for an existing tenant', async () => {
       mockTenantRepo.findOneBy.mockResolvedValue({
         id: 'tenant-1',
-        subdomain: 'test-church',
+        subdomain: 'testchurch',
         name: 'Test Church',
         onboardingStatus: TenantOnboardingStatus.PROVISIONING,
       });
@@ -138,7 +164,7 @@ describe('SignupController', () => {
 
       expect(result).toEqual({
         status: TenantOnboardingStatus.PROVISIONING,
-        subdomain: 'test-church',
+        subdomain: 'testchurch',
         name: 'Test Church',
       });
     });

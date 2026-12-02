@@ -89,6 +89,7 @@ import {
 } from '../constant/known-social-scopes.constant';
 import { CheckoutService } from '../../billing/service/checkout.service';
 import { SocialPlatform } from '../../social-media/enum/social-media.enum';
+import { ChangeTenantAddressDto } from '../dto/change-tenant-address.dto';
 
 // Route shapes match MULTI_TENANT_MIGRATION.md §4.10's capability list.
 //
@@ -431,6 +432,17 @@ export class PlatformAdminController {
   @Patch('tenant-reports/:id/reviewed')
   markTenantReportReviewed(@Param('id', ParseUUIDPipe) id: string) {
     return this.tenantReports.markReviewed(id);
+  }
+
+  @UseGuards(PlatformAdminGuard)
+  @RequiresPlatformPermission(PlatformAdminPermission.TENANTS_WRITE)
+  @Patch('tenants/:id/address')
+  changeTenantAddress(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ChangeTenantAddressDto,
+    @CurrentPlatformAdmin() admin: PlatformAdminAuth,
+  ) {
+    return this.tenantService.changeAddress(id, dto, admin.id);
   }
 
   @UseGuards(PlatformAdminGuard)
