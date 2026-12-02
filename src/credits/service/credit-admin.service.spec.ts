@@ -9,6 +9,7 @@ describe('CreditAdminService', () => {
   let security: any;
   let manager: any;
   let credits: any;
+  let tenants: any;
   let doneToday: number;
 
   beforeEach(() => {
@@ -37,6 +38,13 @@ describe('CreditAdminService', () => {
         ...v,
       })),
     };
+    tenants = {
+      findOne: jest.fn().mockResolvedValue({
+        id: 't1',
+        isActive: true,
+        onboardingStatus: 'ACTIVE',
+      }),
+    };
     credits = {
       balance: jest.fn().mockResolvedValue({ total: 50, paid: 50, promo: 0 }),
       takeBack: jest.fn(async (_m, _t, _k, n: number) => Math.min(n, 50)),
@@ -45,7 +53,7 @@ describe('CreditAdminService', () => {
       {} as any,
       {} as any,
       adjustments,
-      { findOne: jest.fn().mockResolvedValue({ id: 't1' }) } as any,
+      tenants,
       security,
       { transaction: jest.fn((fn) => fn(manager)), query: jest.fn() } as any,
       credits,
@@ -253,5 +261,46 @@ describe('CreditAdminService', () => {
       outstanding: 500,
       mismatch: false,
     });
+  });
+
+  it('refuses credits for a suspended church', async () => {
+    tenants.findOne.mockResolvedValueOnce({
+      id: 't1',
+      isActive: false,
+      onboardingStatus: 'ACTIVE',
+    });
+    await expect(
+      svc.requestAdjustment('staff1', 't1', 20, 'Goodwill after an outage'),
+    ).rejects.toThrow('Credits can be adjusted while the church is active.');
+    expect(adjustments.findOneBy).not.toHaveBeenCalled();
+  });
+
+  it('refuses credits for a sign-up that is not set up', async () => {
+    tenants.findOne.mockResolvedValueOnce({
+      id: 't1',
+      isActive: false,
+      onboardingStatus: 'AWAITING_APPROVAL',
+    });
+    await expect(
+      svc.requestAdjustment('staff1', 't1', 20, 'Goodwill after an outage'),
+    ).rejects.toThrow('Credits can be adjusted once this church is set up.');
+  });
+
+  it('refuses to approve a pending change once the church is suspended', async () => {
+    adjustments.findOneBy.mockResolvedValue({
+      id: 'adj9',
+      tenantId: 't1',
+      amount: 500,
+      status: AdjustmentStatus.PENDING,
+      requestedBy: 'staff1',
+    });
+    tenants.findOne.mockResolvedValueOnce({
+      id: 't1',
+      isActive: false,
+      onboardingStatus: 'ACTIVE',
+    });
+    await expect(svc.decide('staff2', 'adj9', true)).rejects.toThrow(
+      'Credits can be adjusted while the church is active.',
+    );
   });
 });
