@@ -1,0 +1,17 @@
+{{#if heading}}<h1>{{ heading }}</h1>{{/if}}
+{{{ message_html }}}
+<table class="attributes" width="100%" cellpadding="0" cellspacing="0" role="presentation">
+                      <tr>
+                        <td class="attributes_content">
+                          <table width="100%" cellpadding="0" cellspacing="0" role="presentation">
+                            <tr><td class="attributes_item"><strong>Name:</strong> {{ visitorName }}</td></tr>
+                            <tr><td class="attributes_item"><strong>{{#if isRequest}}Asking to join on{{else}}Coming on{{/if}}:</strong> {{ visitDate }}{{#if service}} · {{ service }}{{/if}}</td></tr>
+                            <tr><td class="attributes_item"><strong>Email:</strong> {{ email }}</td></tr>
+                            {{#if phone}}<tr><td class="attributes_item"><strong>Phone:</strong> {{ phone }}</td></tr>{{/if}}
+                            {{#if note}}<tr><td class="attributes_item"><strong>Note:</strong> {{ note }}</td></tr>{{/if}}
+                          </table>
+                        </td>
+                      </tr>
+                    </table>
+{{#if isRequest}}<p>Say yes or not this time under Follow-up → Expected visitors. They only get the address if you say yes.</p>{{/if}}
+{{{ closing_html }}}

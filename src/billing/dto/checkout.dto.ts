@@ -1,4 +1,5 @@
 import { IsIn, IsNotEmpty, IsOptional, IsString } from 'class-validator';
+import { IsOwnUrl } from '../../utility/decorators/is-own-url.decorator';
 import {
   FLUTTERWAVE_PROVIDER_NAME,
   KORA_PROVIDER_NAME,
@@ -20,11 +21,9 @@ export class InitiateSubscriptionCheckoutDto {
   ])
   provider?: string;
 
-  @IsString()
-  @IsNotEmpty()
+  @IsOwnUrl()
   successUrl: string;
 
-  @IsString()
-  @IsNotEmpty()
+  @IsOwnUrl()
   cancelUrl: string;
 }

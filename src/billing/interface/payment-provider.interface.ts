@@ -10,6 +10,12 @@ export interface PaymentCustomer {
   providerCustomerId: string;
 }
 
+// Subscriptions on a shared customer to leave running: another church's, or the plan being moved to.
+export interface CustomerSubscriptionKeep {
+  codes?: string[];
+  planCodes?: string[];
+}
+
 export interface CheckoutSession {
   checkoutUrl: string;
   providerSessionId: string;
@@ -51,7 +57,17 @@ export interface NormalizedPaymentEvent {
   // provider's actual billing clock rather than whenever we happened to
   // receive a webhook.
   nextPaymentDate?: Date;
+  // The provider's customer, and for a recurring charge the provider's plan: a renewal the provider
+  // makes on its own carries a reference CheckoutService never issued, so it's recognised by these.
+  providerCustomerId?: string;
+  providerPlanCode?: string;
   raw: unknown;
+}
+
+export interface VerifiedCharge {
+  paid: boolean;
+  amountCents: number | null;
+  currency: string | null;
 }
 
 export interface IPaymentProvider {
@@ -90,7 +106,16 @@ export interface IPaymentProvider {
     cancelUrl: string;
   }): Promise<CheckoutSession>;
 
+  // Asks the provider directly whether a charge went through, so money is never trusted from a webhook alone.
+  verifyCharge(providerReference: string): Promise<VerifiedCharge>;
   cancelSubscription(providerSubscriptionId: string): Promise<void>;
+  // Stops every active recurring subscription the provider holds for this customer, except one on
+  // `keepPlanCode` (a plan the church just moved to). Returns how many were stopped. Providers
+  // that can't look subscriptions up by customer leave this out.
+  cancelCustomerSubscriptions?(
+    providerCustomerId: string,
+    keep?: CustomerSubscriptionKeep,
+  ): Promise<number>;
 
   // `providerReference` is the same checkout reference used throughout this
   // interface (BillingCheckoutSession.id) — Paystack refunds by

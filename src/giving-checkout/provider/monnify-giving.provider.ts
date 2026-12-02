@@ -1,8 +1,4 @@
-import {
-  Injectable,
-  InternalServerErrorException,
-  Logger,
-} from '@nestjs/common';
+import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import {
   MonnifyApi,
   MonnifyCredentials,
@@ -44,7 +40,7 @@ export class MonnifyGivingProvider implements IGivingProvider {
         reference: params.reference,
         customerName: params.payerName,
         customerEmail: params.payerEmail,
-        description: 'Giving',
+        description: params.label?.slice(0, 100) ?? 'Giving',
         redirectUrl: params.successUrl,
       },
     );
@@ -59,7 +55,7 @@ export class MonnifyGivingProvider implements IGivingProvider {
     if (
       !isValidMonnifySignature(rawBody, signatureHeader, credentials.secretKey)
     ) {
-      throw new InternalServerErrorException('Invalid Monnify signature.');
+      throw new UnauthorizedException('Invalid Monnify signature.');
     }
 
     const payload = JSON.parse(rawBody.toString('utf-8'));
@@ -78,7 +74,25 @@ export class MonnifyGivingProvider implements IGivingProvider {
         raw: payload,
       };
     }
-    // Only an explicit failure ends a pending checkout; other events (refunds, settlements) are ignored.
+    // Refunds name the payment by Monnify's own transactionReference (stored on the order when it was paid).
+    if (
+      payload.eventType === 'SUCCESSFUL_REFUND' ||
+      payload.eventType === 'FAILED_REFUND'
+    ) {
+      const amount = Number(data.refundAmount);
+      return {
+        type:
+          payload.eventType === 'SUCCESSFUL_REFUND'
+            ? 'refund.processed'
+            : 'refund.failed',
+        providerTransactionId: data.transactionReference
+          ? String(data.transactionReference)
+          : undefined,
+        refundedMinor: Number.isFinite(amount) ? Math.round(amount * 100) : 0,
+        raw: payload,
+      };
+    }
+    // Only an explicit failure ends a pending checkout; other events (settlements) are ignored.
     const failed = ['FAILED', 'EXPIRED', 'CANCELLED', 'ABANDONED'].includes(
       status,
     );

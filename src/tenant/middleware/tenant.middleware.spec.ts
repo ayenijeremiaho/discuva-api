@@ -186,6 +186,7 @@ describe('TenantMiddleware', () => {
 
     expect(mockCls.set).toHaveBeenCalledWith('tenantId', 't1');
     expect(mockCls.set).toHaveBeenCalledWith('schemaName', 'church_a');
+    expect(mockCls.set).toHaveBeenCalledWith('phoneRegion', 'NG');
     expect(next).toHaveBeenCalled();
     expect(mockTx.query).toHaveBeenCalledWith(
       'SET LOCAL search_path TO "church_a", public',

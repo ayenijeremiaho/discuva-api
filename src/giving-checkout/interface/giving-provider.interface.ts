@@ -18,13 +18,24 @@ export interface GivingCheckoutParams {
   successUrl: string;
   cancelUrl: string;
   credentials: GivingProviderCredentials;
+  // What the payment shows as in the gateway's dashboard, e.g. "Event ticket · Night of Worship · 2 × Regular".
+  label?: string;
 }
 
 export interface GivingCheckoutResult {
   checkoutUrl: string;
 }
 
-export type GivingEventType = 'charge.succeeded' | 'charge.failed';
+// Refunds: started (on its way), processed (money went back), failed. providerReference is the original charge's.
+export type GivingEventType =
+  | 'charge.succeeded'
+  | 'charge.failed'
+  | 'refund.started'
+  | 'refund.processed'
+  | 'refund.failed';
+
+export const isRefundEvent = (type: GivingEventType) =>
+  type.startsWith('refund.');
 
 export interface NormalizedGivingEvent {
   type: GivingEventType;
@@ -35,6 +46,9 @@ export interface NormalizedGivingEvent {
   providerReference?: string;
   // Filled by providers that report it; used to check the charge against the session and shown on statements.
   payment?: GivingPaymentDetails;
+  // Refunds only: how much, in minor units, and the provider's own id for the original payment when the notice has no reference of ours.
+  refundedMinor?: number;
+  providerTransactionId?: string;
   raw: unknown;
 }
 

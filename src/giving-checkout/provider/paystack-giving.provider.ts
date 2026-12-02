@@ -2,6 +2,7 @@ import {
   Injectable,
   InternalServerErrorException,
   Logger,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import {
@@ -11,6 +12,7 @@ import {
   GivingProviderCredentials,
   IGivingProvider,
   NormalizedGivingEvent,
+  GivingEventType,
   PAYSTACK_GIVING_PROVIDER_NAME,
 } from '../interface/giving-provider.interface';
 
@@ -20,6 +22,13 @@ import {
 // the tenant's own decrypted credentials on every call, never from
 // ConfigService — this is the church's own Paystack account, not the
 // platform's merchant account.
+const PAYSTACK_REFUNDS: Record<string, GivingEventType> = {
+  'refund.pending': 'refund.started',
+  'refund.processing': 'refund.started',
+  'refund.processed': 'refund.processed',
+  'refund.failed': 'refund.failed',
+};
+
 @Injectable()
 export class PaystackGivingProvider implements IGivingProvider {
   readonly providerName = PAYSTACK_GIVING_PROVIDER_NAME;
@@ -46,6 +55,16 @@ export class PaystackGivingProvider implements IGivingProvider {
         metadata: {
           cancel_action: params.cancelUrl,
           payerName: params.payerName,
+          ...(params.label && {
+            purpose: params.label,
+            custom_fields: [
+              {
+                display_name: 'For',
+                variable_name: 'purpose',
+                value: params.label,
+              },
+            ],
+          }),
         },
       }),
     });
@@ -103,7 +122,7 @@ export class PaystackGivingProvider implements IGivingProvider {
       timingSafeEqual(expectedBuf, actualBuf);
 
     if (!valid) {
-      throw new InternalServerErrorException('Invalid Paystack signature.');
+      throw new UnauthorizedException('Invalid Paystack signature.');
     }
 
     const payload = JSON.parse(rawBody.toString('utf-8'));
@@ -117,6 +136,20 @@ export class PaystackGivingProvider implements IGivingProvider {
         payment: PaystackGivingProvider.paymentDetails(data),
         raw: payload,
       };
+    }
+    // Refund notices carry the original charge as transaction_reference; their own reference is the refund's.
+    const refund = PAYSTACK_REFUNDS[event];
+    if (refund) {
+      return {
+        type: refund,
+        providerReference:
+          data.transaction_reference ?? data.transaction?.reference,
+        refundedMinor: Number(data.amount) || 0,
+        raw: payload,
+      };
+    }
+    if (event?.startsWith('refund.')) {
+      return { type: 'charge.failed', raw: payload };
     }
     return {
       type: 'charge.failed',

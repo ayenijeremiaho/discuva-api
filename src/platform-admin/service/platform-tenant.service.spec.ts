@@ -1,3 +1,4 @@
+import { CheckoutService } from '../../billing/service/checkout.service';
 import { TenantRollup } from '../../branch/entity/tenant-rollup.entity';
 import { ChurchDeletionService } from './church-deletion.service';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -20,6 +21,8 @@ import { TenantOnboardingEvent } from '../../tenant/entity/tenant-onboarding-eve
 import { TenantOnboardingStatus } from '../../tenant/enum/tenant-onboarding-status.enum';
 import { TenantOnboardingActorType } from '../../tenant/enum/tenant-onboarding-actor-type.enum';
 import { CacheService } from '../../utility/service/cache.service';
+import { mockDiscoverTerms } from '../../discover-terms/testing/discover-terms.mock';
+import { DiscoverTermsService } from '../../discover-terms/service/discover-terms.service';
 
 const mockTenantRepo = {
   find: jest.fn(),
@@ -42,15 +45,18 @@ const mockPlanRepo = {
 const mockOnboardingEventRepo = { find: jest.fn() };
 const mockRollupRepo = { find: jest.fn() };
 const mockDataSource = { query: jest.fn() };
+const mockAddressChanged = jest.fn().mockReturnValue(true);
 const mockProvisioningService = {
   ensurePendingTenant: jest.fn(),
   runTenantMigrations: jest.fn().mockResolvedValue(undefined),
   recordEvent: jest.fn(),
+  checkSubdomain: jest.fn().mockResolvedValue({ available: true }),
   provision: jest.fn(),
   enqueueProvisioning: jest.fn(),
 };
 const mockCacheService = {
   del: jest.fn(),
+  delForTenant: jest.fn(),
   delGlobal: jest.fn().mockResolvedValue(1),
 };
 const mockClsService = { runWith: jest.fn((_ctx, fn) => fn()) };
@@ -73,6 +79,10 @@ const baseTenant = {
 };
 
 const mockChurchDeletion = { delete: jest.fn().mockResolvedValue(undefined) };
+
+const mockBilling = {
+  stopBillingForPlanChange: jest.fn().mockResolvedValue(undefined),
+};
 
 describe('PlatformTenantService', () => {
   let service: PlatformTenantService;
@@ -98,11 +108,13 @@ describe('PlatformTenantService', () => {
           useValue: mockOnboardingEventRepo,
         },
         { provide: ChurchDeletionService, useValue: mockChurchDeletion },
+        { provide: CheckoutService, useValue: mockBilling },
         {
           provide: ChurchRequestService,
           useValue: {
             review: jest.fn(),
             markVerifiedOnApproval: jest.fn(),
+            addressChanged: mockAddressChanged,
           },
         },
         {
@@ -110,6 +122,7 @@ describe('PlatformTenantService', () => {
           useValue: mockProvisioningService,
         },
         { provide: CacheService, useValue: mockCacheService },
+        { provide: DiscoverTermsService, useValue: mockDiscoverTerms() },
         {
           provide: ConfigService,
           useValue: { get: jest.fn().mockReturnValue('secret') },
@@ -157,6 +170,7 @@ describe('PlatformTenantService', () => {
       expect(result).toEqual({
         id: 'tenant-1',
         subdomain: 'test-church',
+        orgType: 'CHURCH',
         name: 'Test Church',
         logoUrl: 'https://cdn.example.com/logo.png',
         tagline: 'Growing together',
@@ -185,6 +199,7 @@ describe('PlatformTenantService', () => {
         membersActiveLast30Days: 4,
         lastEventOn: '2026-10-11',
         lastActiveAt: null,
+        discoverTerms: expect.objectContaining({ version: 1, needed: false }),
       });
       expect(mockDataSource.query).toHaveBeenCalledWith(
         expect.stringContaining('"church_test_church".member_sessions'),
@@ -350,6 +365,27 @@ describe('PlatformTenantService', () => {
       expect(params).toEqual(['ADMIN']);
     });
 
+    it('lists no one for a church waiting for approval, whose tables are not built yet', async () => {
+      mockTenantRepo.findOneBy.mockResolvedValue(baseTenant);
+      mockDataSource.query.mockRejectedValue(
+        Object.assign(
+          new Error('relation "church_test_church.admins" does not exist'),
+          { code: '42P01' },
+        ),
+      );
+      await expect(service.getTenantAdminContacts('tenant-1')).resolves.toEqual(
+        [],
+      );
+    });
+
+    it('still fails on any other database error', async () => {
+      mockTenantRepo.findOneBy.mockResolvedValue(baseTenant);
+      mockDataSource.query.mockRejectedValue(new Error('connection lost'));
+      await expect(service.getTenantAdminContacts('tenant-1')).rejects.toThrow(
+        'connection lost',
+      );
+    });
+
     it('404s for an unknown church', async () => {
       mockTenantRepo.findOneBy.mockResolvedValue(null);
       await expect(service.getTenantAdminContacts('nope')).rejects.toThrow(
@@ -386,7 +422,8 @@ describe('PlatformTenantService', () => {
         }),
       );
       expect(result.currency).toBe('USD');
-      expect(mockCacheService.del).toHaveBeenCalledWith(
+      expect(mockCacheService.delForTenant).toHaveBeenCalledWith(
+        'tenant-1',
         'tenant-branding:tenant-1',
       );
     });
@@ -636,7 +673,8 @@ describe('PlatformTenantService', () => {
         expect.objectContaining({ planId: 'plan-pro', status: 'active' }),
       );
       expect(result.status).toBe('active');
-      expect(mockCacheService.del).toHaveBeenCalledWith(
+      expect(mockCacheService.delForTenant).toHaveBeenCalledWith(
+        'tenant-1',
         'plan-features:tenant-1',
       );
     });
@@ -747,18 +785,9 @@ describe('PlatformTenantService', () => {
         }),
       );
       expect(result.moduleOverrides).toEqual({ social_media: true });
-      expect(mockCacheService.del).toHaveBeenCalledWith(
+      expect(mockCacheService.delForTenant).toHaveBeenCalledWith(
+        'tenant-1',
         'plan-features:tenant-1',
-      );
-      // CacheService.del() scopes its key by the tenant id in CLS — a
-      // platform-admin request carries none of its own, so this cache
-      // invalidation only hits the entry actually written by a real
-      // tenant-scoped request if it re-enters that tenant's CLS context
-      // first. Regression coverage for the bug where every del() call in
-      // this file silently computed `tenant:global:...` instead.
-      expect(mockClsService.runWith).toHaveBeenCalledWith(
-        { tenantId: 'tenant-1' },
-        expect.any(Function),
       );
     });
 
@@ -852,8 +881,14 @@ describe('PlatformTenantService', () => {
       // (whose override changed) — t2's access came purely from the plan
       // now losing the feature, which its own cache wouldn't reflect
       // otherwise for up to the cache's TTL.
-      expect(mockCacheService.del).toHaveBeenCalledWith('plan-features:t1');
-      expect(mockCacheService.del).toHaveBeenCalledWith('plan-features:t2');
+      expect(mockCacheService.delForTenant).toHaveBeenCalledWith(
+        't1',
+        'plan-features:t1',
+      );
+      expect(mockCacheService.delForTenant).toHaveBeenCalledWith(
+        't2',
+        'plan-features:t2',
+      );
     });
 
     it('enabled + empty tenantIds: adds social_media to every plan missing it and clears overrides', async () => {
@@ -885,7 +920,10 @@ describe('PlatformTenantService', () => {
       // missed: it only gains access via the plan-level feature just added,
       // and without a blanket invalidation its cached "not included" result
       // would linger for up to the cache TTL.
-      expect(mockCacheService.del).toHaveBeenCalledWith('plan-features:t2');
+      expect(mockCacheService.delForTenant).toHaveBeenCalledWith(
+        't2',
+        'plan-features:t2',
+      );
     });
 
     it('enabled + specific tenantIds: strips social_media from plans, sets overrides only for selected tenants, clears it for previously-selected ones no longer in the list', async () => {
@@ -1124,6 +1162,87 @@ describe('PlatformTenantService', () => {
       await expect(service.deleteTenant('missing', 'admin-1')).rejects.toThrow(
         NotFoundException,
       );
+    });
+  });
+
+  describe('changeAddress', () => {
+    const waiting = {
+      ...baseTenant,
+      subdomain: 'worldwide',
+      schemaName: 'church_worldwide',
+      orgType: 'CHURCH',
+      onboardingStatus: TenantOnboardingStatus.AWAITING_APPROVAL,
+    };
+
+    it('moves the address and schema name, logs it and emails the requester', async () => {
+      mockTenantRepo.findOneBy.mockResolvedValue(waiting);
+      const result = await service.changeAddress(
+        'tenant-1',
+        { subdomain: 'worldwidegospelkumasi' },
+        'platform-admin-1',
+      );
+      expect(mockTenantRepo.update).toHaveBeenCalledWith('tenant-1', {
+        subdomain: 'worldwidegospelkumasi',
+        schemaName: 'church_worldwidegospelkumasi',
+      });
+      expect(mockProvisioningService.recordEvent).toHaveBeenCalledWith(
+        'tenant-1',
+        'ADDRESS_CHANGED',
+        TenantOnboardingActorType.PLATFORM_ADMIN,
+        {
+          actorId: 'platform-admin-1',
+          metadata: { from: 'worldwide', to: 'worldwidegospelkumasi' },
+        },
+      );
+      expect(mockAddressChanged).toHaveBeenCalledWith(
+        waiting,
+        'worldwide',
+        'worldwidegospelkumasi',
+      );
+      expect(result).toEqual({
+        subdomain: 'worldwidegospelkumasi',
+        notified: true,
+      });
+    });
+
+    it('can leave the requester unemailed', async () => {
+      mockTenantRepo.findOneBy.mockResolvedValue(waiting);
+      const result = await service.changeAddress(
+        'tenant-1',
+        { subdomain: 'worldwidegospel', notify: false },
+        'platform-admin-1',
+      );
+      expect(mockAddressChanged).not.toHaveBeenCalled();
+      expect(result.notified).toBe(false);
+    });
+
+    it('refuses once the church is approved', async () => {
+      mockTenantRepo.findOneBy.mockResolvedValue(baseTenant);
+      await expect(
+        service.changeAddress('tenant-1', { subdomain: 'other' }, 'a'),
+      ).rejects.toThrow('only change while the request waits for approval');
+      expect(mockTenantRepo.update).not.toHaveBeenCalled();
+    });
+
+    it("keeps an NGO's prefix", async () => {
+      mockTenantRepo.findOneBy.mockResolvedValue({
+        ...waiting,
+        orgType: 'MINISTRY',
+      });
+      await expect(
+        service.changeAddress('tenant-1', { subdomain: 'hopecare' }, 'a'),
+      ).rejects.toThrow('Start the address with ngo-');
+    });
+
+    it('refuses a taken or reserved address', async () => {
+      mockTenantRepo.findOneBy.mockResolvedValue(waiting);
+      mockProvisioningService.checkSubdomain.mockResolvedValueOnce({
+        available: false,
+        reason: 'TAKEN',
+      });
+      await expect(
+        service.changeAddress('tenant-1', { subdomain: 'grace' }, 'a'),
+      ).rejects.toThrow('That address is taken.');
     });
   });
 

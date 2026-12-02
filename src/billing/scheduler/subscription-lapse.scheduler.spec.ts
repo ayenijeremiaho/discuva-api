@@ -15,7 +15,11 @@ const mockTenantRepo = {
   findOneBy: jest.fn(),
   findOne: jest.fn().mockResolvedValue({ orgType: 'CHURCH' }),
 };
-const mockCacheService = { acquireLock: jest.fn(), del: jest.fn() };
+const mockCacheService = {
+  acquireLock: jest.fn(),
+  del: jest.fn(),
+  delForTenant: jest.fn(),
+};
 const mockEmailQueueService = { queueEmail: jest.fn() };
 const mockCls = { runWith: jest.fn((_store, fn) => fn()) };
 const mockTxHost = {
@@ -93,7 +97,10 @@ describe('SubscriptionLapseScheduler', () => {
         cancelAtPeriodEnd: false,
       }),
     );
-    expect(mockCacheService.del).toHaveBeenCalledWith('plan-features:tenant-1');
+    expect(mockCacheService.delForTenant).toHaveBeenCalledWith(
+      'tenant-1',
+      'plan-features:tenant-1',
+    );
     expect(mockEmailQueueService.queueEmail).toHaveBeenCalledWith(
       'admin@example.com',
       expect.stringContaining('downgraded'),

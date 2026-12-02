@@ -72,6 +72,7 @@ export class ProgrammeAutoStartScheduler {
       })
       .andWhere('programme.publishedAt IS NOT NULL')
       .andWhere('config.auto_start_session = true')
+      .andWhere('event.cancelled_at IS NULL')
       .andWhere('slot.start_time BETWEEN :windowStart AND :now', {
         windowStart,
         now,

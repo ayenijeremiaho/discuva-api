@@ -96,17 +96,34 @@ export class MonnifyApi {
     return body.checkoutUrl;
   }
 
+  // Status of one payment, straight from Monnify.
+  async queryTransaction(
+    credentials: MonnifyCredentials,
+    reference: string,
+  ): Promise<any> {
+    const token = await this.accessToken(credentials);
+    return this.call(
+      credentials,
+      `/api/v2/merchant/transactions/query?paymentReference=${encodeURIComponent(reference)}`,
+      { Authorization: `Bearer ${token}` },
+      undefined,
+      'Failed to check the Monnify payment.',
+      'GET',
+    );
+  }
+
   private async call(
     credentials: MonnifyCredentials,
     path: string,
     headers: Record<string, string>,
     payload: Record<string, unknown> | undefined,
     failure: string,
+    method: 'GET' | 'POST' = 'POST',
   ): Promise<any> {
     const response = await fetch(
       `${monnifyBaseUrl(credentials.apiKey)}${path}`,
       {
-        method: 'POST',
+        method,
         headers,
         body: payload ? JSON.stringify(payload) : undefined,
       },

@@ -4,12 +4,17 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, In, Repository } from 'typeorm';
 import { ClsService } from 'nestjs-cls';
 import { Tenant } from '../../tenant/entity/tenant.entity';
+import {
+  IPaymentProvider,
+  NormalizedPaymentEvent,
+} from '../interface/payment-provider.interface';
 import { AppClsStore } from '../../tenant/interface/tenant-cls-store.interface';
 import { CacheService } from '../../utility/service/cache.service';
 import { Plan } from '../entity/plan.entity';
@@ -26,6 +31,12 @@ import { OrganisationTypeEnum } from '../../tenant/enum/organisation-type.enum';
 import { isFreePlan, tenantFreePlanId } from '../util/free-plan.util';
 import { AccountTypeService } from '../../account-type/account-type.service';
 import { planFeatureLabel } from '../constant/plan-feature-labels.constant';
+import { takeBackCredits } from '../../credits/util/take-back';
+import {
+  CreditKind,
+  CreditReason,
+  CreditSource,
+} from '../../credits/credits.constants';
 
 export interface PublicPlanVariant {
   planId: string;
@@ -65,6 +76,18 @@ export interface BillingSummary {
   // checkout/cancel actions entirely and show "managed by your parent
   // church" instead.
   sponsoredByParent: boolean;
+}
+
+// How far ahead of a period's end the provider may charge its renewal.
+const RENEWAL_WINDOW_MS = 3 * 86_400_000;
+
+interface ProviderBilling {
+  tenantId: string;
+  paymentProvider: string;
+  billingProviderSubscriptionId: string | null;
+  billingProviderCustomerId: string | null;
+  // When moving to a new plan: its subscription at the provider must keep running.
+  keepPlanCode?: string;
 }
 
 @Injectable()
@@ -228,26 +251,14 @@ export class CheckoutService {
       );
     }
 
-    // Best-effort — a provider API failure shouldn't block the tenant from
-    // downgrading locally; they've already told us they want to stop, and
-    // that intent wins even if telling the provider about it fails.
+    // A provider failure never blocks the downgrade: the church has told us to stop.
+    // Once stopped, the provider's "disabled" notice that follows must not end the paid period early; if it
+    // didn't stop, the code is kept so staff (and a later cancel) can still find it.
     if (
       subscription.paymentProvider &&
-      subscription.billingProviderSubscriptionId
-    ) {
-      try {
-        const provider = this.paymentProviderRegistry.get(
-          subscription.paymentProvider,
-        );
-        await provider.cancelSubscription(
-          subscription.billingProviderSubscriptionId,
-        );
-      } catch (err: any) {
-        this.logger.warn(
-          `Provider cancelSubscription failed for tenant ${tenantId}, downgrading locally anyway: ${err?.message ?? err}`,
-        );
-      }
-    }
+      (await this.stopProviderBilling(this.billingOf(subscription)))
+    )
+      subscription.billingProviderSubscriptionId = null;
 
     const stillWithinPaidPeriod =
       subscription.currentPeriodEnd &&
@@ -255,6 +266,7 @@ export class CheckoutService {
 
     if (stillWithinPaidPeriod) {
       subscription.cancelAtPeriodEnd = true;
+      subscription.canceledAt = new Date();
       await this.subscriptionRepo.save(subscription);
     } else {
       subscription.planId = await tenantFreePlanId(this.tenantRepo, tenantId);
@@ -262,7 +274,7 @@ export class CheckoutService {
       subscription.canceledAt = new Date();
       subscription.cancelAtPeriodEnd = false;
       await this.subscriptionRepo.save(subscription);
-      this.cacheService.del(`plan-features:${tenantId}`);
+      this.cacheService.delForTenant(tenantId, `plan-features:${tenantId}`);
     }
 
     return this.getBillingSummary();
@@ -272,28 +284,15 @@ export class CheckoutService {
   async stopForClosure(tenantId: string): Promise<void> {
     const subscription = await this.subscriptionRepo.findOneBy({ tenantId });
     if (!subscription) return;
-    if (
-      subscription.paymentProvider &&
-      subscription.billingProviderSubscriptionId &&
-      !subscription.sponsoredByTenantId
-    ) {
-      try {
-        await this.paymentProviderRegistry
-          .get(subscription.paymentProvider)
-          .cancelSubscription(subscription.billingProviderSubscriptionId);
-      } catch (err: any) {
-        this.logger.warn(
-          `Provider cancel failed for closing branch ${tenantId}: ${err?.message ?? err}`,
-        );
-      }
-    }
+    if (subscription.paymentProvider && !subscription.sponsoredByTenantId)
+      await this.stopProviderBilling(this.billingOf(subscription));
     subscription.planId = await tenantFreePlanId(this.tenantRepo, tenantId);
     subscription.status = SubscriptionStatus.CANCELED;
     subscription.canceledAt = new Date();
     subscription.cancelAtPeriodEnd = false;
     subscription.sponsoredByTenantId = null;
     await this.subscriptionRepo.save(subscription);
-    this.cacheService.del(`plan-features:${tenantId}`);
+    this.cacheService.delForTenant(tenantId, `plan-features:${tenantId}`);
   }
 
   async initiateSubscriptionCheckout(
@@ -336,6 +335,7 @@ export class CheckoutService {
         currency: plan.currency,
         provider: provider.providerName,
         status: BillingCheckoutStatus.PENDING,
+        providerCustomerId: customer.providerCustomerId ?? null,
       }),
     );
 
@@ -357,7 +357,11 @@ export class CheckoutService {
     const event = provider.verifyAndParseWebhook(rawBody, signature);
 
     if (event.type === 'charge.succeeded') {
-      await this.applyChargeSucceeded(event.providerReference);
+      await this.applyChargeSucceeded(
+        event.providerReference,
+        event,
+        providerName,
+      );
     } else if (event.type === 'charge.failed' && event.providerReference) {
       await this.checkoutRepo.update(
         { id: event.providerReference, status: BillingCheckoutStatus.PENDING },
@@ -370,14 +374,59 @@ export class CheckoutService {
         event.providerSubscriptionId,
         event.tenantId,
         event.nextPaymentDate,
+        event.providerPlanCode,
       );
     }
   }
 
-  private async applyChargeSucceeded(reference?: string): Promise<void> {
+  private async applyChargeSucceeded(
+    reference?: string,
+    event?: NormalizedPaymentEvent,
+    providerName?: string,
+  ): Promise<void> {
     if (!reference) return;
 
+    // A charge on a subscription plan with a reference we never issued: the provider renewing it on its own.
+    if (event?.providerPlanCode && providerName) {
+      const ours = await this.checkoutRepo.exists({ where: { id: reference } });
+      if (!ours) {
+        await this.applyRenewal(reference, event, providerName);
+        return;
+      }
+    }
+
+    // Credits are money's worth: confirm with the provider itself, never on the webhook alone.
+    const pending = await this.checkoutRepo.findOne({
+      where: { id: reference, status: BillingCheckoutStatus.PENDING },
+    });
+    if (pending?.type === BillingCheckoutType.CREDIT_PACK) {
+      const verified = await this.paymentProviderRegistry
+        .get(pending.provider)
+        .verifyCharge(reference)
+        .catch((err: Error) => {
+          // The provider couldn't be reached: fail the webhook so the provider sends it again.
+          this.logger.error(
+            `Credit pack ${reference} not verified yet: ${err.message}`,
+          );
+          throw new ServiceUnavailableException(
+            'Payment check unavailable; retry later.',
+          );
+        });
+      if (
+        !verified?.paid ||
+        verified.amountCents !== pending.amountCents ||
+        (verified.currency &&
+          verified.currency.toUpperCase() !== pending.currency.toUpperCase())
+      ) {
+        this.logger.error(
+          `Credit pack ${reference} held: provider says ${JSON.stringify(verified)}, expected ${pending.amountCents} ${pending.currency}.`,
+        );
+        return;
+      }
+    }
+
     let affectedTenantId: string | undefined;
+    let replaced: ProviderBilling | undefined;
 
     await this.dataSource.transaction(async (manager) => {
       // Row-locked + status=PENDING guard makes this idempotent against
@@ -394,6 +443,16 @@ export class CheckoutService {
       await manager.save(session);
       affectedTenantId = session.tenantId;
 
+      if (session.type === BillingCheckoutType.CREDIT_PACK && session.credits) {
+        // The (source, reason, kind) constraint makes a repeated webhook a no-op.
+        await manager.query(
+          `INSERT INTO credit_ledger (tenant_id, kind, amount, reason, source_type, source_id)
+           VALUES ($1, 'paid', $2, 'pack_purchase', 'billing_session', $3)
+           ON CONFLICT ON CONSTRAINT uq_credit_ledger_source DO NOTHING`,
+          [session.tenantId, session.credits, session.id],
+        );
+      }
+
       if (session.type === BillingCheckoutType.SUBSCRIPTION) {
         let subscription = await manager.findOne(Subscription, {
           where: { tenantId: session.tenantId },
@@ -404,6 +463,26 @@ export class CheckoutService {
           });
         }
         const plan = await manager.findOneBy(Plan, { id: session.planId! });
+        // Moving to another plan (even while a renewal is overdue): the old plan's billing at the provider stops.
+        // The stored code is always the old plan's: a new one announced early waits on the checkout session.
+        if (
+          subscription.paymentProvider &&
+          subscription.status !== SubscriptionStatus.CANCELED &&
+          subscription.planId !== session.planId
+        ) {
+          replaced = {
+            tenantId: session.tenantId,
+            paymentProvider: subscription.paymentProvider,
+            billingProviderSubscriptionId:
+              subscription.billingProviderSubscriptionId,
+            billingProviderCustomerId: subscription.billingProviderCustomerId,
+            keepPlanCode: plan?.billingProviderPriceId ?? undefined,
+          };
+          subscription.billingProviderSubscriptionId = null;
+        }
+        if (session.providerSubscriptionId)
+          subscription.billingProviderSubscriptionId =
+            session.providerSubscriptionId;
         const periodDays =
           this.periodDaysByInterval[
             plan?.billingInterval ?? BillingInterval.MONTHLY
@@ -413,6 +492,10 @@ export class CheckoutService {
         subscription.planId = session.planId!;
         subscription.status = SubscriptionStatus.ACTIVE;
         subscription.paymentProvider = session.provider;
+        subscription.billingProviderCustomerId =
+          session.providerCustomerId ?? subscription.billingProviderCustomerId;
+        subscription.cancelAtPeriodEnd = false;
+        subscription.canceledAt = null;
         subscription.currentPeriodEnd = currentPeriodEnd;
         await manager.save(subscription);
       }
@@ -423,8 +506,267 @@ export class CheckoutService {
     // the upgrade visible on the tenant's very next request instead of
     // after PlanGuard's 300s TTL.
     if (affectedTenantId) {
-      this.cacheService.del(`plan-features:${affectedTenantId}`);
+      this.cacheService.delForTenant(
+        affectedTenantId,
+        `plan-features:${affectedTenantId}`,
+      );
     }
+    if (replaced) await this.stopProviderBilling(replaced);
+  }
+
+  // A renewal the provider made on its own: confirmed with the provider (paid, the plan's price), recorded
+  // once by its reference, then the paid period runs on from where it was. Charged after the church asked
+  // to stop: billing is stopped again and the charge is flagged for a refund rather than extending anything.
+  private async applyRenewal(
+    reference: string,
+    event: NormalizedPaymentEvent,
+    providerName: string,
+  ): Promise<void> {
+    const plan = await this.planRepo.findOneBy({
+      billingProviderPriceId: event.providerPlanCode,
+    });
+    const subscription = plan ? await this.renewalOwner(event, plan.id) : null;
+    if (!subscription || !plan) {
+      this.logger.error(
+        `${providerName} renewal ${reference} (plan ${event.providerPlanCode}) matches no church or plan; check the provider dashboard.`,
+      );
+      return;
+    }
+    const provider = this.paymentProviderRegistry.get(providerName);
+    const verified = await provider
+      .verifyCharge(reference)
+      .catch((err: Error) => {
+        this.logger.error(
+          `Renewal ${reference} not verified yet: ${err.message}`,
+        );
+        throw new ServiceUnavailableException(
+          'Payment check unavailable; retry later.',
+        );
+      });
+    if (
+      !verified?.paid ||
+      (verified.amountCents !== null &&
+        verified.amountCents !== plan.priceCents)
+    ) {
+      this.logger.error(
+        `Renewal ${reference} for tenant ${subscription.tenantId} held: provider says ${JSON.stringify(verified)}, plan costs ${plan.priceCents}.`,
+      );
+      return;
+    }
+    const inserted = (await this.checkoutRepo
+      .createQueryBuilder()
+      .insert()
+      .into(BillingCheckoutSession)
+      .values({
+        id: reference,
+        tenantId: subscription.tenantId,
+        type: BillingCheckoutType.SUBSCRIPTION,
+        planId: plan.id,
+        amountCents: plan.priceCents,
+        currency: plan.currency,
+        provider: providerName,
+        status: BillingCheckoutStatus.COMPLETED,
+        completedAt: new Date(),
+        providerCustomerId: event.providerCustomerId ?? null,
+      })
+      .orIgnore()
+      .execute()) as { raw: unknown[] };
+    if (!inserted.raw?.length) return;
+
+    const stopped =
+      subscription.cancelAtPeriodEnd ||
+      subscription.status === SubscriptionStatus.CANCELED ||
+      subscription.planId !== plan.id;
+    if (stopped) {
+      this.logger.error(
+        `Tenant ${subscription.tenantId} was charged ${plan.priceCents} ${plan.currency} by ${providerName} (${reference}) after asking to stop or changing plan; refund it and check the provider dashboard.`,
+      );
+      await this.stopProviderBilling({
+        tenantId: subscription.tenantId,
+        paymentProvider: providerName,
+        billingProviderSubscriptionId: null,
+        billingProviderCustomerId:
+          event.providerCustomerId ?? subscription.billingProviderCustomerId,
+        keepPlanCode:
+          subscription.status === SubscriptionStatus.ACTIVE &&
+          !subscription.cancelAtPeriodEnd
+            ? ((await this.planRepo.findOneBy({ id: subscription.planId }))
+                ?.billingProviderPriceId ?? undefined)
+            : undefined,
+      });
+      return;
+    }
+    const periodDays =
+      this.periodDaysByInterval[
+        plan.billingInterval ?? BillingInterval.MONTHLY
+      ];
+    const from =
+      subscription.currentPeriodEnd &&
+      subscription.currentPeriodEnd > new Date()
+        ? new Date(subscription.currentPeriodEnd)
+        : new Date();
+    from.setDate(from.getDate() + periodDays);
+    subscription.currentPeriodEnd = from;
+    subscription.status = SubscriptionStatus.ACTIVE;
+    subscription.billingProviderCustomerId =
+      subscription.billingProviderCustomerId ??
+      event.providerCustomerId ??
+      null;
+    await this.subscriptionRepo.save(subscription);
+    this.cacheService.delForTenant(
+      subscription.tenantId,
+      `plan-features:${subscription.tenantId}`,
+    );
+  }
+
+  // Churches whose owners share an email share one provider customer, and its metadata names whichever church
+  // checked out last. So the church on this plan whose paid period is due first wins; the customer's or the
+  // metadata's own church is only the answer when no church is on the plan (a charge to flag and refund).
+  private async renewalOwner(
+    event: NormalizedPaymentEvent,
+    planId: string,
+  ): Promise<Subscription | null> {
+    const owners: Subscription[] = [];
+    if (event.providerCustomerId)
+      owners.push(
+        ...(await this.subscriptionRepo.findBy({
+          billingProviderCustomerId: event.providerCustomerId,
+        })),
+      );
+    if (event.tenantId && !owners.some((s) => s.tenantId === event.tenantId)) {
+      const own = await this.subscriptionRepo.findOneBy({
+        tenantId: event.tenantId,
+      });
+      if (own) owners.push(own);
+    }
+    // A renewal is charged at the end of a period: only a church whose period is ending can be the one renewing,
+    // and of those the one ending nearest to now. Nobody due means a charge after stopping, flagged for refund.
+    const now = Date.now();
+    const due = owners
+      .filter(
+        (s) =>
+          s.planId === planId &&
+          s.status !== SubscriptionStatus.CANCELED &&
+          !s.cancelAtPeriodEnd &&
+          (!s.currentPeriodEnd ||
+            s.currentPeriodEnd.getTime() <= now + RENEWAL_WINDOW_MS),
+      )
+      .sort(
+        (a, b) =>
+          Math.abs((a.currentPeriodEnd?.getTime() ?? 0) - now) -
+          Math.abs((b.currentPeriodEnd?.getTime() ?? 0) - now),
+      );
+    return (
+      due[0] ??
+      owners.find((s) => s.tenantId === event.tenantId) ??
+      owners[0] ??
+      null
+    );
+  }
+
+  // Ends the provider's own recurring billing; true when it's known to have stopped. Never throws: the church's
+  // choice stands locally whatever the provider says, and anything left running is logged loudly for staff.
+  private async stopProviderBilling(b: ProviderBilling): Promise<boolean> {
+    let provider: IPaymentProvider;
+    try {
+      provider = this.paymentProviderRegistry.get(b.paymentProvider);
+    } catch {
+      return false;
+    }
+    if (b.billingProviderSubscriptionId) {
+      try {
+        await provider.cancelSubscription(b.billingProviderSubscriptionId);
+        return true;
+      } catch (err) {
+        this.logger.warn(
+          `Cancelling ${b.paymentProvider} subscription for tenant ${b.tenantId} by its code failed (${(err as Error)?.message ?? err}); trying by customer.`,
+        );
+      }
+    }
+    if (b.billingProviderCustomerId && provider.cancelCustomerSubscriptions) {
+      try {
+        const keep = await this.othersOnCustomer(b);
+        if (b.keepPlanCode) keep.planCodes.push(b.keepPlanCode);
+        const stopped = await provider.cancelCustomerSubscriptions(
+          b.billingProviderCustomerId,
+          keep,
+        );
+        if (stopped)
+          this.logger.log(
+            `Stopped ${stopped} ${b.paymentProvider} subscription(s) for tenant ${b.tenantId} by customer.`,
+          );
+        // Another church's plan was kept, and it may be this church's plan too: someone has to look.
+        if (keep.shared)
+          this.logger.error(
+            `Tenant ${b.tenantId} shares its ${b.paymentProvider} customer (${b.billingProviderCustomerId}) with other churches, whose subscriptions were left running. Check in the provider's dashboard that this church's own subscription stopped.`,
+          );
+        return stopped > 0 || !keep.shared;
+      } catch (err) {
+        this.logger.error(
+          `Couldn't stop ${b.paymentProvider} billing for tenant ${b.tenantId}: ${(err as Error)?.message ?? err}. Cancel it in the provider's dashboard.`,
+        );
+        return false;
+      }
+    }
+    this.logger.error(
+      `No way to stop ${b.paymentProvider} billing for tenant ${b.tenantId} automatically (no subscription or customer recorded). Cancel it in the provider's dashboard.`,
+    );
+    return false;
+  }
+
+  // Other churches paying through the same provider customer: their subscriptions (by code, else by plan) stay.
+  private async othersOnCustomer(
+    b: ProviderBilling,
+  ): Promise<{ codes: string[]; planCodes: string[]; shared: boolean }> {
+    const others = (
+      await this.subscriptionRepo.findBy({
+        billingProviderCustomerId: b.billingProviderCustomerId!,
+      })
+    ).filter(
+      (s) =>
+        s.tenantId !== b.tenantId &&
+        s.paymentProvider &&
+        s.status !== SubscriptionStatus.CANCELED,
+    );
+    const codes = others
+      .map((s) => s.billingProviderSubscriptionId)
+      .filter((c): c is string => !!c);
+    const unknownPlans = others
+      .filter((s) => !s.billingProviderSubscriptionId)
+      .map((s) => s.planId);
+    const planCodes = unknownPlans.length
+      ? (await this.planRepo.findBy({ id: In(unknownPlans) }))
+          .map((p) => p.billingProviderPriceId)
+          .filter((c): c is string => !!c)
+      : [];
+    return { codes, planCodes, shared: others.length > 0 };
+  }
+
+  // Platform staff changing a church's plan: the old plan's billing at the provider stops with it.
+  async stopBillingForPlanChange(
+    tenantId: string,
+    newPlanId: string,
+  ): Promise<void> {
+    const subscription = await this.subscriptionRepo.findOneBy({ tenantId });
+    if (
+      !subscription?.paymentProvider ||
+      subscription.planId === newPlanId ||
+      subscription.sponsoredByTenantId
+    )
+      return;
+    await this.stopProviderBilling(this.billingOf(subscription));
+    subscription.paymentProvider = null;
+    subscription.billingProviderSubscriptionId = null;
+    await this.subscriptionRepo.save(subscription);
+  }
+
+  private billingOf(subscription: Subscription): ProviderBilling {
+    return {
+      tenantId: subscription.tenantId,
+      paymentProvider: subscription.paymentProvider!,
+      billingProviderSubscriptionId: subscription.billingProviderSubscriptionId,
+      billingProviderCustomerId: subscription.billingProviderCustomerId,
+    };
   }
 
   // Fires correctly for Paystack now that subscription.create populates
@@ -448,6 +790,18 @@ export class CheckoutService {
     });
     if (!subscription) return;
 
+    // Cancelled in the provider's own portal mid-period: the church keeps what it paid for, then lapses.
+    if (
+      subscription.currentPeriodEnd &&
+      subscription.currentPeriodEnd > new Date()
+    ) {
+      subscription.billingProviderSubscriptionId = null;
+      subscription.cancelAtPeriodEnd = true;
+      subscription.canceledAt = new Date();
+      await this.subscriptionRepo.save(subscription);
+      return;
+    }
+
     subscription.planId = await tenantFreePlanId(
       this.tenantRepo,
       subscription.tenantId,
@@ -455,7 +809,10 @@ export class CheckoutService {
     subscription.status = SubscriptionStatus.CANCELED;
     subscription.canceledAt = new Date();
     await this.subscriptionRepo.save(subscription);
-    this.cacheService.del(`plan-features:${subscription.tenantId}`);
+    this.cacheService.delForTenant(
+      subscription.tenantId,
+      `plan-features:${subscription.tenantId}`,
+    );
   }
 
   // Captures the provider's own subscription id — needed by
@@ -475,17 +832,50 @@ export class CheckoutService {
     providerSubscriptionId?: string,
     tenantId?: string,
     nextPaymentDate?: Date,
+    providerPlanCode?: string,
   ): Promise<void> {
     if (!providerSubscriptionId || !tenantId) return;
 
     const subscription = await this.subscriptionRepo.findOneBy({ tenantId });
+    const plan = providerPlanCode
+      ? await this.planRepo.findOneBy({
+          billingProviderPriceId: providerPlanCode,
+        })
+      : null;
+    // A new plan announced before its payment: it waits on that checkout, so the old plan's code
+    // stays in place to be stopped when the payment lands.
+    if (plan && subscription?.planId !== plan.id) {
+      const pending = await this.checkoutRepo.findOne({
+        where: {
+          tenantId,
+          planId: plan.id,
+          type: BillingCheckoutType.SUBSCRIPTION,
+          status: BillingCheckoutStatus.PENDING,
+        },
+        order: { createdAt: 'DESC' },
+      });
+      // Guarded on PENDING: if the payment completed the checkout meanwhile, the code goes on the subscription.
+      const parked = pending
+        ? await this.checkoutRepo.update(
+            { id: pending.id, status: BillingCheckoutStatus.PENDING },
+            { providerSubscriptionId },
+          )
+        : null;
+      if (parked?.affected) return;
+    }
     if (!subscription) return;
 
-    subscription.billingProviderSubscriptionId = providerSubscriptionId;
-    if (nextPaymentDate && !Number.isNaN(nextPaymentDate.getTime())) {
-      subscription.currentPeriodEnd = nextPaymentDate;
-    }
-    await this.subscriptionRepo.save(subscription);
+    // Only these columns: the payment may have changed the plan since the row was read.
+    await this.subscriptionRepo.update(
+      { tenantId },
+      {
+        billingProviderSubscriptionId: providerSubscriptionId,
+        ...(nextPaymentDate &&
+          !Number.isNaN(nextPaymentDate.getTime()) && {
+            currentPeriodEnd: nextPaymentDate,
+          }),
+      },
+    );
   }
 
   // Platform-admin-only (PlatformAdminController) — a tenant never triggers
@@ -498,22 +888,51 @@ export class CheckoutService {
   async refundCheckoutSession(
     sessionId: string,
     amountCents?: number,
-  ): Promise<BillingCheckoutSession> {
-    const session = await this.checkoutRepo.findOneBy({ id: sessionId });
-    if (!session) {
-      throw new NotFoundException('Checkout session not found.');
-    }
-    if (session.status !== BillingCheckoutStatus.COMPLETED) {
-      throw new BadRequestException(
-        'Only a completed checkout session can be refunded.',
+  ): Promise<RefundedCheckoutSession> {
+    // Credits come back in the same transaction as the refund: if the provider refuses, nothing is taken.
+    return this.dataSource.transaction(async (manager) => {
+      const session = await manager.findOne(BillingCheckoutSession, {
+        where: { id: sessionId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!session) {
+        throw new NotFoundException('Checkout session not found.');
+      }
+      if (session.status !== BillingCheckoutStatus.COMPLETED) {
+        throw new BadRequestException(
+          'Only a completed checkout session can be refunded.',
+        );
+      }
+
+      let creditsDue = 0;
+      let creditsTakenBack = 0;
+      if (session.type === BillingCheckoutType.CREDIT_PACK && session.credits) {
+        const share =
+          amountCents == null || !session.amountCents
+            ? 1
+            : Math.min(amountCents / session.amountCents, 1);
+        creditsDue = Math.round(session.credits * share);
+        creditsTakenBack = await takeBackCredits(
+          manager,
+          session.tenantId,
+          CreditKind.PAID,
+          creditsDue,
+          { type: CreditSource.BILLING_SESSION, id: session.id },
+          CreditReason.PACK_REFUNDED,
+        );
+      }
+
+      const provider = this.paymentProviderRegistry.get(session.provider);
+      await provider.refund(session.id, amountCents);
+
+      session.status = BillingCheckoutStatus.REFUNDED;
+      session.refundedAmountCents = Math.min(
+        amountCents ?? session.amountCents,
+        session.amountCents,
       );
-    }
-
-    const provider = this.paymentProviderRegistry.get(session.provider);
-    await provider.refund(session.id, amountCents);
-
-    session.status = BillingCheckoutStatus.REFUNDED;
-    return this.checkoutRepo.save(session);
+      const saved = await manager.save(session);
+      return { ...saved, creditsDue, creditsTakenBack };
+    });
   }
 
   // Platform-admin-only — explicit tenantId param rather than
@@ -529,3 +948,9 @@ export class CheckoutService {
     });
   }
 }
+
+// Credits already spent can't be taken back, so creditsTakenBack can be less than creditsDue.
+export type RefundedCheckoutSession = BillingCheckoutSession & {
+  creditsDue: number;
+  creditsTakenBack: number;
+};

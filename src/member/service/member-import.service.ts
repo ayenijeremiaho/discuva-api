@@ -32,7 +32,7 @@ import { ConfigService } from '@nestjs/config';
 import { Admin } from '../../admin/entity/admin.entity';
 import {
   normalizePhoneNumber,
-  phoneRegionFromLocale,
+  requestPhoneRegion,
 } from '../../utility/decorators/normalize-phone.decorator';
 import type { CountryCode } from 'libphonenumber-js';
 
@@ -80,7 +80,9 @@ export class MemberImportService {
   private readonly logger = new Logger(MemberImportService.name);
   private readonly churchName: string;
   private readonly churchAddress: string;
-  private readonly defaultPhoneRegion: CountryCode;
+  private get defaultPhoneRegion(): CountryCode {
+    return requestPhoneRegion();
+  }
 
   constructor(
     private readonly verification: TenantVerificationService,
@@ -101,9 +103,6 @@ export class MemberImportService {
   ) {
     this.churchName = this.configService.get<string>('CHURCH_NAME');
     this.churchAddress = this.configService.get<string>('CHURCH_ADDRESS');
-    this.defaultPhoneRegion = phoneRegionFromLocale(
-      this.configService.get<string>('CURRENCY_LOCALE', 'en-NG'),
-    );
   }
 
   async generateTemplate(): Promise<Buffer> {

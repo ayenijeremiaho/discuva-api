@@ -23,17 +23,18 @@ import {
 import { PaginationResponseDto } from '../../utility/dto/pagination-response.dto';
 import { UtilityService } from '../../utility/service/utility.service';
 import { AuditLogService } from '../../utility/service/audit-log.service';
-import { ConfigService } from '@nestjs/config';
 import type { CountryCode } from 'libphonenumber-js';
 import {
   invalidPhoneMessage,
   normalizePhoneNumber,
-  phoneRegionFromLocale,
+  requestPhoneRegion,
 } from '../../utility/decorators/normalize-phone.decorator';
 
 @Injectable()
 export class GroupService {
-  private readonly defaultPhoneRegion: CountryCode;
+  private get defaultPhoneRegion(): CountryCode {
+    return requestPhoneRegion();
+  }
 
   constructor(
     @InjectRepository(Group)
@@ -43,12 +44,7 @@ export class GroupService {
     @InjectRepository(FirstTimer)
     private readonly firstTimerRepo: Repository<FirstTimer>,
     private readonly auditLogService: AuditLogService,
-    configService: ConfigService,
-  ) {
-    this.defaultPhoneRegion = phoneRegionFromLocale(
-      configService.get<string>('CURRENCY_LOCALE', 'en-NG'),
-    );
-  }
+  ) {}
 
   private readonly logger = new Logger(GroupService.name);
 

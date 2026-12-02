@@ -68,6 +68,20 @@ export class Event extends BaseEntity {
   @Column({ name: 'thank_you_sent_at', nullable: true, type: 'timestamptz' })
   thankYouSentAt: Date | null;
 
+  @Column({ name: 'cancelled_at', type: 'timestamptz', nullable: true })
+  cancelledAt: Date | null;
+
+  @Column({
+    name: 'cancel_reason',
+    type: 'varchar',
+    length: 500,
+    nullable: true,
+  })
+  cancelReason: string | null;
+
+  @Column({ name: 'cancelled_by', type: 'uuid', nullable: true })
+  cancelledBy: string | null;
+
   @Column({ nullable: true })
   @Index()
   recurringEventId: string;
@@ -86,6 +100,16 @@ export class Event extends BaseEntity {
   @ManyToOne(() => Group, { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({ name: 'audience_group_id' })
   audienceGroup?: Group | null;
+
+  // Shown on Discover's events, with an optional poster; off by default.
+  @Column({ name: 'show_on_discover', default: false })
+  showOnDiscover: boolean;
+
+  @Column({ type: 'varchar', name: 'poster_url', nullable: true })
+  posterUrl: string | null;
+
+  @Column({ type: 'varchar', name: 'poster_public_id', nullable: true })
+  posterPublicId: string | null;
 
   @OneToMany(() => ServiceSlot, (slot) => slot.event, { cascade: true })
   serviceSlots: ServiceSlot[];

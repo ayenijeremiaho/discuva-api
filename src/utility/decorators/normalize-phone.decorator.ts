@@ -2,9 +2,11 @@ import { Transform } from 'class-transformer';
 import { registerDecorator, type ValidationOptions } from 'class-validator';
 import {
   getExampleNumber,
+  isSupportedCountry,
   parsePhoneNumberFromString,
   type CountryCode,
 } from 'libphonenumber-js';
+import { ClsServiceManager } from 'nestjs-cls';
 import examples from 'libphonenumber-js/mobile/examples';
 
 // Only used for local-format numbers; an explicit country code always wins.
@@ -17,10 +19,37 @@ export function phoneRegionFromLocale(locale?: string): CountryCode {
   ) as CountryCode;
 }
 
+const supported = (code?: unknown): CountryCode | null => {
+  const c = typeof code === 'string' ? code.trim().toUpperCase() : '';
+  return c.length === 2 && isSupportedCountry(c) ? c : null;
+};
+
+// The church's country from sign-up, else its currency's country (GHS → GH), else the deployment default.
+export function churchPhoneRegion(church: {
+  requestDetails?: Record<string, unknown> | null;
+  currency?: string | null;
+}): CountryCode {
+  return (
+    supported(church.requestDetails?.countryCode) ??
+    supported(church.currency?.slice(0, 2)) ??
+    deploymentPhoneRegion()
+  );
+}
+
+// The region of the church this request is for, set by TenantMiddleware.
+export function requestPhoneRegion(): CountryCode {
+  const cls = ClsServiceManager.getClsService();
+  return (
+    (cls.isActive()
+      ? (cls.get('phoneRegion') as CountryCode | undefined)
+      : undefined) ?? deploymentPhoneRegion()
+  );
+}
+
 // Returns E.164 (e.g. "+2348012345678"), or null if not a valid number.
 export function normalizePhoneNumber(
   raw: string,
-  defaultRegion: CountryCode = FALLBACK_REGION,
+  defaultRegion: CountryCode = requestPhoneRegion(),
 ): string | null {
   const trimmed = raw.trim();
   if (!trimmed) return null;
@@ -44,14 +73,14 @@ export function NormalizePhone(
     return (
       normalizePhoneNumber(
         value,
-        options.defaultRegion ?? deploymentPhoneRegion(),
+        options.defaultRegion ?? requestPhoneRegion(),
       ) ?? value
     );
   });
 }
 
 export function invalidPhoneMessage(
-  region: CountryCode = deploymentPhoneRegion(),
+  region: CountryCode = requestPhoneRegion(),
 ): string {
   const example = getExampleNumber(region, examples)?.formatNational();
   const country = new Intl.DisplayNames(['en'], { type: 'region' }).of(region);

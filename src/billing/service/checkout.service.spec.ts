@@ -24,11 +24,13 @@ const mockPlanQuery = {
 };
 const mockPlanRepo = {
   findOneBy: jest.fn(),
+  findBy: jest.fn().mockResolvedValue([]),
   find: jest.fn(),
   createQueryBuilder: jest.fn(() => mockPlanQuery),
 };
 const mockSubscriptionRepo = {
   findOneBy: jest.fn(),
+  findBy: jest.fn().mockResolvedValue([]),
   save: jest.fn(),
   update: jest.fn(),
 };
@@ -37,6 +39,7 @@ const mockCheckoutRepo = {
   save: jest.fn(),
   update: jest.fn(),
   findOneBy: jest.fn(),
+  findOne: jest.fn().mockResolvedValue(null),
   find: jest.fn(),
 };
 const mockManager = {
@@ -57,6 +60,7 @@ const mockCacheService = {
   get: jest.fn().mockResolvedValue(undefined),
   set: jest.fn().mockResolvedValue(undefined),
   del: jest.fn().mockResolvedValue(1),
+  delForTenant: jest.fn().mockResolvedValue(1),
 };
 
 const mockProvider = {
@@ -67,6 +71,7 @@ const mockProvider = {
   cancelSubscription: jest.fn().mockResolvedValue(undefined),
   refund: jest.fn().mockResolvedValue(undefined),
   verifyAndParseWebhook: jest.fn(),
+  verifyCharge: jest.fn(),
 };
 const mockRegistry = {
   get: jest.fn().mockReturnValue(mockProvider),
@@ -406,6 +411,78 @@ describe('CheckoutService', () => {
   });
 
   describe('handleWebhookEvent', () => {
+    const pack = {
+      id: 'topup_1',
+      tenantId: 'tenant-1',
+      type: 'credit_pack',
+      credits: 150,
+      amountCents: 1500000,
+      currency: 'NGN',
+      provider: 'paystack',
+      status: 'pending',
+    };
+
+    it('adds bought credits only after the provider itself confirms the payment', async () => {
+      mockProvider.verifyAndParseWebhook.mockReturnValue({
+        type: 'charge.succeeded',
+        providerReference: 'topup_1',
+        raw: {},
+      });
+      mockCheckoutRepo.findOne.mockResolvedValueOnce(pack);
+      mockProvider.verifyCharge.mockResolvedValueOnce({
+        paid: true,
+        amountCents: 1500000,
+        currency: 'NGN',
+      });
+      mockManager.findOne.mockResolvedValueOnce({ ...pack });
+      (mockManager as any).query = jest.fn();
+
+      await service.handleWebhookEvent('paystack', Buffer.from('{}'), 'sig');
+
+      expect(mockProvider.verifyCharge).toHaveBeenCalledWith('topup_1');
+      expect((mockManager as any).query).toHaveBeenCalledWith(
+        expect.stringContaining(
+          'ON CONFLICT ON CONSTRAINT uq_credit_ledger_source DO NOTHING',
+        ),
+        ['tenant-1', 150, 'topup_1'],
+      );
+    });
+
+    it('holds the credits when the provider reports a different amount', async () => {
+      mockProvider.verifyAndParseWebhook.mockReturnValue({
+        type: 'charge.succeeded',
+        providerReference: 'topup_1',
+        raw: {},
+      });
+      mockCheckoutRepo.findOne.mockResolvedValueOnce(pack);
+      mockProvider.verifyCharge.mockResolvedValueOnce({
+        paid: true,
+        amountCents: 100,
+        currency: 'NGN',
+      });
+      mockManager.findOne.mockClear();
+
+      await service.handleWebhookEvent('paystack', Buffer.from('{}'), 'sig');
+
+      expect(mockManager.findOne).not.toHaveBeenCalled();
+    });
+
+    it('fails the webhook when the provider cannot be reached, so it is sent again', async () => {
+      mockProvider.verifyAndParseWebhook.mockReturnValue({
+        type: 'charge.succeeded',
+        providerReference: 'topup_1',
+        raw: {},
+      });
+      mockCheckoutRepo.findOne.mockResolvedValueOnce(pack);
+      mockProvider.verifyCharge.mockRejectedValueOnce(new Error('timeout'));
+      mockManager.findOne.mockClear();
+
+      await expect(
+        service.handleWebhookEvent('paystack', Buffer.from('{}'), 'sig'),
+      ).rejects.toThrow('retry later');
+      expect(mockManager.findOne).not.toHaveBeenCalled();
+    });
+
     it('is a safe no-op when the session reference is unknown (already processed or forged)', async () => {
       mockProvider.verifyAndParseWebhook.mockReturnValue({
         type: 'charge.succeeded',
@@ -461,7 +538,8 @@ describe('CheckoutService', () => {
           (24 * 60 * 60 * 1000),
       );
       expect(expectedDays).toBe(30); // default SUBSCRIPTION_PERIOD_DAYS
-      expect(mockCacheService.del).toHaveBeenCalledWith(
+      expect(mockCacheService.delForTenant).toHaveBeenCalledWith(
+        'tenant-1',
         'plan-features:tenant-1',
       );
     });
@@ -610,11 +688,12 @@ describe('CheckoutService', () => {
 
       await service.handleWebhookEvent('paystack', Buffer.from('{}'), 'sig');
 
-      expect(mockSubscriptionRepo.save).toHaveBeenCalledWith(
-        expect.objectContaining({
+      expect(mockSubscriptionRepo.update).toHaveBeenCalledWith(
+        { tenantId: 'tenant-1' },
+        {
           billingProviderSubscriptionId: 'SUB_ldbeenw0zsxrmvz',
           currentPeriodEnd: new Date('2026-09-14T16:51:00.000Z'),
-        }),
+        },
       );
     });
 
@@ -636,11 +715,9 @@ describe('CheckoutService', () => {
 
       await service.handleWebhookEvent('paystack', Buffer.from('{}'), 'sig');
 
-      expect(mockSubscriptionRepo.save).toHaveBeenCalledWith(
-        expect.objectContaining({
-          billingProviderSubscriptionId: 'SUB_123',
-          currentPeriodEnd: existingPeriodEnd,
-        }),
+      expect(mockSubscriptionRepo.update).toHaveBeenCalledWith(
+        { tenantId: 'tenant-1' },
+        { billingProviderSubscriptionId: 'SUB_123' },
       );
     });
 
@@ -714,7 +791,11 @@ describe('CheckoutService', () => {
 
       expect(mockProvider.cancelSubscription).toHaveBeenCalledWith('SUB_123');
       expect(mockSubscriptionRepo.save).toHaveBeenCalledWith(
-        expect.objectContaining({ cancelAtPeriodEnd: true, planId: 'pro' }),
+        expect.objectContaining({
+          cancelAtPeriodEnd: true,
+          planId: 'pro',
+          canceledAt: expect.any(Date),
+        }),
       );
     });
 
@@ -798,15 +879,35 @@ describe('CheckoutService', () => {
   });
 
   describe('refundCheckoutSession', () => {
+    // Credits left of the paid kind, as the take-back query sees them.
+    const ledger = (left: number, inserted = true) => {
+      (mockManager as any).query = jest.fn(async (sql: string) => {
+        if (sql.includes('AS left')) return [{ left }];
+        if (sql.includes('INSERT INTO credit_ledger'))
+          return inserted ? [{ id: 'l1' }] : [];
+        return [];
+      });
+    };
+    const ledgerInsert = () =>
+      (mockManager as any).query.mock.calls.find(([sql]: [string]) =>
+        sql.includes('INSERT INTO credit_ledger'),
+      );
+
+    beforeEach(() => {
+      ledger(0);
+      mockManager.save.mockImplementation(async (v) => v);
+      mockProvider.refund.mockResolvedValue(undefined);
+    });
+
     it('throws NotFoundException for an unknown session', async () => {
-      mockCheckoutRepo.findOneBy.mockResolvedValue(null);
+      mockManager.findOne.mockResolvedValue(null);
       await expect(
         service.refundCheckoutSession('unknown-session'),
       ).rejects.toThrow(NotFoundException);
     });
 
     it('throws BadRequestException for a session that is not completed', async () => {
-      mockCheckoutRepo.findOneBy.mockResolvedValue({
+      mockManager.findOne.mockResolvedValue({
         id: 'sess-1',
         status: 'pending',
       });
@@ -815,21 +916,123 @@ describe('CheckoutService', () => {
       );
     });
 
-    it('calls the provider refund and marks the session refunded', async () => {
-      mockCheckoutRepo.findOneBy.mockResolvedValue({
+    it('locks the session so two refunds of one payment cannot both run', async () => {
+      mockManager.findOne.mockResolvedValue({
         id: 'sess-1',
         status: 'completed',
         provider: 'paystack',
+        type: 'subscription',
       });
-      mockCheckoutRepo.save.mockImplementation((v) => v);
+      await service.refundCheckoutSession('sess-1');
+      expect(mockManager.findOne).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ lock: { mode: 'pessimistic_write' } }),
+      );
+    });
+
+    it('calls the provider refund and marks the session refunded', async () => {
+      mockManager.findOne.mockResolvedValue({
+        id: 'sess-1',
+        status: 'completed',
+        provider: 'paystack',
+        type: 'subscription',
+        amountCents: 200000,
+      });
 
       const result = await service.refundCheckoutSession('sess-1', 50000);
+      expect(result.refundedAmountCents).toBe(50000);
 
       expect(mockProvider.refund).toHaveBeenCalledWith('sess-1', 50000);
       expect(result.status).toBe('refunded');
-      expect(mockCheckoutRepo.save).toHaveBeenCalledWith(
-        expect.objectContaining({ status: 'refunded' }),
-      );
+      expect(result.creditsDue).toBe(0);
+      expect(ledgerInsert()).toBeUndefined();
+    });
+
+    describe('a credit pack payment', () => {
+      const pack = () => ({
+        id: 'topup_1',
+        tenantId: 'tenant-1',
+        status: 'completed',
+        provider: 'paystack',
+        type: 'credit_pack',
+        credits: 500,
+        amountCents: 1000000,
+      });
+
+      it('takes all the credits back on a full refund', async () => {
+        mockManager.findOne.mockResolvedValue(pack());
+        ledger(800);
+        const result = await service.refundCheckoutSession('topup_1');
+        expect(result).toEqual(
+          expect.objectContaining({
+            creditsDue: 500,
+            creditsTakenBack: 500,
+            refundedAmountCents: 1000000,
+          }),
+        );
+        const [, params] = ledgerInsert();
+        expect(params.slice(0, 6)).toEqual([
+          'tenant-1',
+          'paid',
+          -500,
+          'pack_refunded',
+          'billing_session',
+          'topup_1',
+        ]);
+      });
+
+      it('takes back a share of the credits on a part refund', async () => {
+        mockManager.findOne.mockResolvedValue(pack());
+        ledger(800);
+        const result = await service.refundCheckoutSession('topup_1', 250000);
+        expect(result.creditsDue).toBe(125);
+        expect(result.creditsTakenBack).toBe(125);
+      });
+
+      it('takes only what is left when some were already spent, and says so', async () => {
+        mockManager.findOne.mockResolvedValue(pack());
+        ledger(200);
+        const result = await service.refundCheckoutSession('topup_1');
+        expect(result.creditsDue).toBe(500);
+        expect(result.creditsTakenBack).toBe(200);
+        expect(ledgerInsert()[1][2]).toBe(-200);
+      });
+
+      it('still refunds the money when every credit was already spent', async () => {
+        mockManager.findOne.mockResolvedValue(pack());
+        ledger(0);
+        const result = await service.refundCheckoutSession('topup_1');
+        expect(result.creditsTakenBack).toBe(0);
+        expect(mockProvider.refund).toHaveBeenCalledWith('topup_1', undefined);
+        expect(result.status).toBe('refunded');
+      });
+
+      it('takes nothing when the provider refuses the refund', async () => {
+        mockManager.findOne.mockResolvedValue(pack());
+        ledger(800);
+        mockProvider.refund.mockRejectedValueOnce(new Error('refused'));
+        mockDataSource.transaction.mockImplementationOnce(async (cb) => {
+          // A thrown error rolls the transaction back; the ledger row never commits.
+          await expect(cb(mockManager)).rejects.toThrow('refused');
+          throw new Error('refused');
+        });
+        await expect(service.refundCheckoutSession('topup_1')).rejects.toThrow(
+          'refused',
+        );
+        expect(mockManager.save).not.toHaveBeenCalledWith(
+          expect.objectContaining({ status: 'refunded' }),
+        );
+      });
+
+      it('runs the take-back under the church credits lock', async () => {
+        mockManager.findOne.mockResolvedValue(pack());
+        ledger(800);
+        await service.refundCheckoutSession('topup_1');
+        expect((mockManager as any).query).toHaveBeenCalledWith(
+          expect.stringContaining('pg_advisory_xact_lock'),
+          ['tenant-1'],
+        );
+      });
     });
   });
 
@@ -842,6 +1045,442 @@ describe('CheckoutService', () => {
         order: { createdAt: 'DESC' },
       });
       expect(result).toEqual([{ id: 'sess-1' }]);
+    });
+  });
+
+  describe("the provider's own recurring billing", () => {
+    const future = () => new Date(Date.now() + 10 * 86_400_000);
+    const qb = (raw: unknown[]) => ({
+      insert: jest.fn().mockReturnThis(),
+      into: jest.fn().mockReturnThis(),
+      values: jest.fn().mockReturnThis(),
+      orIgnore: jest.fn().mockReturnThis(),
+      execute: jest.fn().mockResolvedValue({ raw }),
+    });
+    let errorLog: jest.SpyInstance;
+
+    beforeEach(() => {
+      errorLog = jest
+        .spyOn((service as any).logger, 'error')
+        .mockImplementation(() => undefined);
+      (mockProvider as any).cancelCustomerSubscriptions = jest
+        .fn()
+        .mockResolvedValue(1);
+      (mockCheckoutRepo as any).exists = jest.fn().mockResolvedValue(false);
+      mockPlanRepo.findOneBy.mockResolvedValue({
+        id: 'pro',
+        priceCents: 5000000,
+        currency: 'NGN',
+        billingInterval: 'monthly',
+        billingProviderPriceId: 'PLN_pro',
+      });
+      mockProvider.verifyCharge.mockResolvedValue({
+        paid: true,
+        amountCents: 5000000,
+        currency: 'NGN',
+      });
+    });
+
+    const renewal = (o: object = {}) => ({
+      type: 'charge.succeeded',
+      providerReference: 'paystack_renewal_1',
+      providerPlanCode: 'PLN_pro',
+      tenantId: 'tenant-1',
+      providerCustomerId: 'CUS_1',
+      raw: {},
+      ...o,
+    });
+
+    it('stops the subscription by customer when its code was never recorded', async () => {
+      mockSubscriptionRepo.findOneBy.mockResolvedValue({
+        tenantId: 'tenant-1',
+        planId: 'pro',
+        paymentProvider: 'paystack',
+        billingProviderSubscriptionId: null,
+        billingProviderCustomerId: 'CUS_1',
+        currentPeriodEnd: future(),
+      });
+      jest.spyOn(service, 'getBillingSummary').mockResolvedValue({} as never);
+      await service.cancelSubscription();
+      expect(mockProvider.cancelSubscription).not.toHaveBeenCalled();
+      expect(
+        (mockProvider as any).cancelCustomerSubscriptions,
+      ).toHaveBeenCalledWith('CUS_1', expect.objectContaining({ codes: [] }));
+      expect(mockSubscriptionRepo.save).toHaveBeenCalledWith(
+        expect.objectContaining({ billingProviderSubscriptionId: null }),
+      );
+    });
+
+    it('says loudly when there is no way to stop it, and still downgrades', async () => {
+      const sub = {
+        tenantId: 'tenant-1',
+        planId: 'pro',
+        paymentProvider: 'paystack',
+        billingProviderSubscriptionId: null,
+        billingProviderCustomerId: null,
+        currentPeriodEnd: future(),
+      };
+      mockSubscriptionRepo.findOneBy.mockResolvedValue(sub);
+      jest.spyOn(service, 'getBillingSummary').mockResolvedValue({} as never);
+      await service.cancelSubscription();
+      expect(errorLog).toHaveBeenCalledWith(
+        expect.stringContaining("Cancel it in the provider's dashboard"),
+      );
+      expect(mockSubscriptionRepo.save).toHaveBeenCalledWith(
+        expect.objectContaining({ cancelAtPeriodEnd: true }),
+      );
+    });
+
+    it('extends the paid period once for a verified renewal the provider made itself', async () => {
+      const end = future();
+      const sub = {
+        tenantId: 'tenant-1',
+        planId: 'pro',
+        status: 'active',
+        paymentProvider: 'paystack',
+        cancelAtPeriodEnd: false,
+        currentPeriodEnd: end,
+        billingProviderCustomerId: 'CUS_1',
+      };
+      mockSubscriptionRepo.findOneBy.mockResolvedValue(sub);
+      (mockCheckoutRepo as any).createQueryBuilder = jest.fn(() =>
+        qb([{ id: 'paystack_renewal_1' }]),
+      );
+      mockProvider.verifyAndParseWebhook.mockReturnValue(renewal());
+      await service.handleWebhookEvent('paystack', Buffer.from('{}'), 'sig');
+      expect(mockProvider.verifyCharge).toHaveBeenCalledWith(
+        'paystack_renewal_1',
+      );
+      const saved = mockSubscriptionRepo.save.mock.calls.at(-1)[0];
+      expect(saved.status).toBe('active');
+      expect(saved.currentPeriodEnd.getTime()).toBeGreaterThan(
+        end.getTime() + 25 * 86_400_000,
+      );
+
+      mockSubscriptionRepo.save.mockClear();
+      (mockCheckoutRepo as any).createQueryBuilder = jest.fn(() => qb([]));
+      await service.handleWebhookEvent('paystack', Buffer.from('{}'), 'sig');
+      expect(mockSubscriptionRepo.save).not.toHaveBeenCalled();
+    });
+
+    it('never extends for a renewal that does not check out with the provider', async () => {
+      mockSubscriptionRepo.findOneBy.mockResolvedValue({
+        tenantId: 'tenant-1',
+        planId: 'pro',
+        status: 'active',
+        paymentProvider: 'paystack',
+      });
+      mockProvider.verifyCharge.mockResolvedValue({
+        paid: true,
+        amountCents: 100,
+        currency: 'NGN',
+      });
+      (mockCheckoutRepo as any).createQueryBuilder = jest.fn(() => qb([{}]));
+      mockProvider.verifyAndParseWebhook.mockReturnValue(renewal());
+      await service.handleWebhookEvent('paystack', Buffer.from('{}'), 'sig');
+      expect(
+        (mockCheckoutRepo as any).createQueryBuilder,
+      ).not.toHaveBeenCalled();
+      expect(mockSubscriptionRepo.save).not.toHaveBeenCalled();
+    });
+
+    it('stops billing again and flags a refund when charged after asking to stop', async () => {
+      mockSubscriptionRepo.findOneBy.mockResolvedValue({
+        tenantId: 'tenant-1',
+        planId: 'pro',
+        status: 'active',
+        paymentProvider: 'paystack',
+        cancelAtPeriodEnd: true,
+        currentPeriodEnd: future(),
+        billingProviderCustomerId: 'CUS_1',
+      });
+      (mockCheckoutRepo as any).createQueryBuilder = jest.fn(() => qb([{}]));
+      mockProvider.verifyAndParseWebhook.mockReturnValue(renewal());
+      await service.handleWebhookEvent('paystack', Buffer.from('{}'), 'sig');
+      expect(errorLog).toHaveBeenCalledWith(
+        expect.stringContaining('refund it'),
+      );
+      expect(
+        (mockProvider as any).cancelCustomerSubscriptions,
+      ).toHaveBeenCalledWith('CUS_1', expect.objectContaining({ codes: [] }));
+      expect(mockSubscriptionRepo.save).not.toHaveBeenCalled();
+    });
+
+    it("moving to another plan stops the old plan's billing but keeps the new one", async () => {
+      mockCheckoutRepo.findOne.mockResolvedValue(null);
+      mockManager.findOne.mockImplementation(
+        async (entity: { name?: string }) =>
+          entity?.name === 'Subscription'
+            ? {
+                tenantId: 'tenant-1',
+                planId: 'basic',
+                status: 'active',
+                paymentProvider: 'paystack',
+                billingProviderSubscriptionId: 'SUB_old',
+                billingProviderCustomerId: 'CUS_1',
+              }
+            : {
+                id: 'sub_checkout_1',
+                tenantId: 'tenant-1',
+                type: 'subscription',
+                planId: 'pro',
+                provider: 'paystack',
+                status: 'pending',
+                providerCustomerId: 'CUS_1',
+              },
+      );
+      mockManager.findOneBy.mockResolvedValue({
+        id: 'pro',
+        billingInterval: 'monthly',
+        billingProviderPriceId: 'PLN_pro',
+      });
+      mockProvider.verifyAndParseWebhook.mockReturnValue({
+        type: 'charge.succeeded',
+        providerReference: 'sub_checkout_1',
+        raw: {},
+      });
+      await service.handleWebhookEvent('paystack', Buffer.from('{}'), 'sig');
+      expect(mockProvider.cancelSubscription).toHaveBeenCalledWith('SUB_old');
+      const saved = mockManager.save.mock.calls
+        .map(
+          (c: unknown[]) =>
+            c[c.length - 1] as {
+              planId?: string;
+              billingProviderSubscriptionId?: unknown;
+            },
+        )
+        .find((v) => v?.planId === 'pro' && 'billingProviderCustomerId' in v);
+      expect(saved?.billingProviderSubscriptionId).toBeNull();
+    });
+
+    const planSwitch = (status: string, sessionExtra: object = {}) => {
+      mockCheckoutRepo.findOne.mockResolvedValue(null);
+      mockManager.findOne.mockImplementation(
+        async (entity: { name?: string }) =>
+          entity?.name === 'Subscription'
+            ? {
+                tenantId: 'tenant-1',
+                planId: 'basic',
+                status,
+                paymentProvider: 'paystack',
+                billingProviderSubscriptionId: 'SUB_old',
+                billingProviderCustomerId: 'CUS_1',
+              }
+            : {
+                id: 'sub_checkout_1',
+                tenantId: 'tenant-1',
+                type: 'subscription',
+                planId: 'pro',
+                provider: 'paystack',
+                status: 'pending',
+                providerCustomerId: 'CUS_1',
+                ...sessionExtra,
+              },
+      );
+      mockManager.findOneBy.mockResolvedValue({
+        id: 'pro',
+        billingInterval: 'monthly',
+        billingProviderPriceId: 'PLN_pro',
+      });
+      mockProvider.verifyAndParseWebhook.mockReturnValue({
+        type: 'charge.succeeded',
+        providerReference: 'sub_checkout_1',
+        raw: {},
+      });
+    };
+    const savedSub = () =>
+      mockManager.save.mock.calls
+        .map((c: unknown[]) => c[c.length - 1] as Record<string, unknown>)
+        .find((v) => v?.planId === 'pro' && 'billingProviderCustomerId' in v);
+
+    it('stops the old plan even while its renewal is overdue', async () => {
+      planSwitch('past_due');
+      await service.handleWebhookEvent('paystack', Buffer.from('{}'), 'sig');
+      expect(mockProvider.cancelSubscription).toHaveBeenCalledWith('SUB_old');
+    });
+
+    it("a new plan's subscription announced before its payment waits on the checkout, never cancelled", async () => {
+      mockSubscriptionRepo.findOneBy.mockResolvedValue({
+        tenantId: 'tenant-1',
+        planId: 'basic',
+        billingProviderSubscriptionId: 'SUB_old',
+      });
+      mockPlanRepo.findOneBy.mockResolvedValue({
+        id: 'pro',
+        billingProviderPriceId: 'PLN_pro',
+      });
+      mockCheckoutRepo.findOne.mockResolvedValue({ id: 'sub_checkout_1' });
+      mockCheckoutRepo.update.mockResolvedValueOnce({ affected: 1 });
+      mockProvider.verifyAndParseWebhook.mockReturnValue({
+        type: 'subscription.created',
+        providerSubscriptionId: 'SUB_new',
+        tenantId: 'tenant-1',
+        providerPlanCode: 'PLN_pro',
+        raw: {},
+      });
+      await service.handleWebhookEvent('paystack', Buffer.from('{}'), 'sig');
+      expect(mockCheckoutRepo.update).toHaveBeenCalledWith(
+        { id: 'sub_checkout_1', status: 'pending' },
+        { providerSubscriptionId: 'SUB_new' },
+      );
+      expect(mockSubscriptionRepo.update).not.toHaveBeenCalled();
+
+      planSwitch('active', { providerSubscriptionId: 'SUB_new' });
+      await service.handleWebhookEvent('paystack', Buffer.from('{}'), 'sig');
+      expect(mockProvider.cancelSubscription).toHaveBeenCalledWith('SUB_old');
+      expect(mockProvider.cancelSubscription).not.toHaveBeenCalledWith(
+        'SUB_new',
+      );
+      expect(savedSub()?.billingProviderSubscriptionId).toBe('SUB_new');
+    });
+
+    it("never stops another church's subscription on a shared customer", async () => {
+      mockSubscriptionRepo.findOneBy.mockResolvedValue({
+        tenantId: 'tenant-1',
+        planId: 'pro',
+        paymentProvider: 'paystack',
+        billingProviderSubscriptionId: null,
+        billingProviderCustomerId: 'CUS_1',
+        currentPeriodEnd: future(),
+      });
+      mockSubscriptionRepo.findBy.mockResolvedValue([
+        {
+          tenantId: 'tenant-2',
+          planId: 'pro',
+          status: 'active',
+          paymentProvider: 'paystack',
+          billingProviderSubscriptionId: 'SUB_branch',
+        },
+        {
+          tenantId: 'tenant-3',
+          planId: 'basic',
+          status: 'active',
+          paymentProvider: 'paystack',
+          billingProviderSubscriptionId: null,
+        },
+      ]);
+      mockPlanRepo.findBy.mockResolvedValue([
+        { id: 'basic', billingProviderPriceId: 'PLN_basic' },
+      ]);
+      jest.spyOn(service, 'getBillingSummary').mockResolvedValue({} as never);
+      await service.cancelSubscription();
+      expect(
+        (mockProvider as any).cancelCustomerSubscriptions,
+      ).toHaveBeenCalledWith(
+        'CUS_1',
+        expect.objectContaining({
+          codes: ['SUB_branch'],
+          planCodes: ['PLN_basic'],
+        }),
+      );
+      mockSubscriptionRepo.findBy.mockResolvedValue([]);
+      mockPlanRepo.findBy.mockResolvedValue([]);
+    });
+
+    it('credits a renewal on a shared customer to the church on that plan, not the metadata church', async () => {
+      const onPlan = {
+        tenantId: 'tenant-2',
+        planId: 'pro',
+        status: 'active',
+        paymentProvider: 'paystack',
+        cancelAtPeriodEnd: false,
+        currentPeriodEnd: new Date(Date.now() + 3_600_000),
+        billingProviderCustomerId: 'CUS_1',
+      };
+      mockSubscriptionRepo.findBy.mockResolvedValue([
+        {
+          tenantId: 'tenant-1',
+          planId: 'free',
+          status: 'canceled',
+          billingProviderCustomerId: 'CUS_1',
+        },
+        onPlan,
+      ]);
+      (mockCheckoutRepo as any).createQueryBuilder = jest.fn(() => qb([{}]));
+      mockProvider.verifyAndParseWebhook.mockReturnValue(renewal());
+      await service.handleWebhookEvent('paystack', Buffer.from('{}'), 'sig');
+      expect(mockSubscriptionRepo.save).toHaveBeenCalledWith(
+        expect.objectContaining({ tenantId: 'tenant-2' }),
+      );
+      mockSubscriptionRepo.findBy.mockResolvedValue([]);
+    });
+
+    it('a new code whose checkout completed meanwhile goes on the subscription instead', async () => {
+      mockSubscriptionRepo.findOneBy.mockResolvedValue({
+        tenantId: 'tenant-1',
+        planId: 'basic',
+      });
+      mockPlanRepo.findOneBy.mockResolvedValue({
+        id: 'pro',
+        billingProviderPriceId: 'PLN_pro',
+      });
+      mockCheckoutRepo.findOne.mockResolvedValue({ id: 'sub_checkout_1' });
+      mockCheckoutRepo.update.mockResolvedValueOnce({ affected: 0 });
+      mockProvider.verifyAndParseWebhook.mockReturnValue({
+        type: 'subscription.created',
+        providerSubscriptionId: 'SUB_new',
+        tenantId: 'tenant-1',
+        providerPlanCode: 'PLN_pro',
+        raw: {},
+      });
+      await service.handleWebhookEvent('paystack', Buffer.from('{}'), 'sig');
+      expect(mockSubscriptionRepo.update).toHaveBeenCalledWith(
+        { tenantId: 'tenant-1' },
+        { billingProviderSubscriptionId: 'SUB_new' },
+      );
+    });
+
+    it('a church whose period is not ending never takes a shared renewal; the charge is flagged instead', async () => {
+      mockSubscriptionRepo.findBy.mockResolvedValue([
+        {
+          tenantId: 'tenant-1',
+          planId: 'pro',
+          status: 'active',
+          cancelAtPeriodEnd: true,
+          currentPeriodEnd: new Date(Date.now() + 3_600_000),
+          billingProviderCustomerId: 'CUS_1',
+        },
+        {
+          tenantId: 'tenant-2',
+          planId: 'pro',
+          status: 'active',
+          cancelAtPeriodEnd: false,
+          currentPeriodEnd: new Date(Date.now() + 20 * 86_400_000),
+          billingProviderCustomerId: 'CUS_1',
+        },
+      ]);
+      (mockCheckoutRepo as any).createQueryBuilder = jest.fn(() => qb([{}]));
+      mockProvider.verifyAndParseWebhook.mockReturnValue(renewal());
+      await service.handleWebhookEvent('paystack', Buffer.from('{}'), 'sig');
+      expect(errorLog).toHaveBeenCalledWith(
+        expect.stringContaining('tenant-1 was charged'),
+      );
+      expect(mockSubscriptionRepo.save).not.toHaveBeenCalled();
+      mockSubscriptionRepo.findBy.mockResolvedValue([]);
+    });
+
+    it('a cancellation notice mid-period keeps the plan until the period ends', async () => {
+      const sub = {
+        tenantId: 'tenant-1',
+        planId: 'pro',
+        status: 'active',
+        billingProviderSubscriptionId: 'SUB_1',
+        currentPeriodEnd: future(),
+      };
+      mockSubscriptionRepo.findOneBy.mockResolvedValue(sub);
+      mockProvider.verifyAndParseWebhook.mockReturnValue({
+        type: 'subscription.canceled',
+        providerSubscriptionId: 'SUB_1',
+        raw: {},
+      });
+      await service.handleWebhookEvent('paystack', Buffer.from('{}'), 'sig');
+      expect(mockSubscriptionRepo.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          planId: 'pro',
+          cancelAtPeriodEnd: true,
+          billingProviderSubscriptionId: null,
+        }),
+      );
     });
   });
 });

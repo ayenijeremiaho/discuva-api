@@ -1,3 +1,4 @@
+import { imageOnlyFilter } from '../../utility/upload/image-only.filter';
 import {
   BadRequestException,
   Body,
@@ -30,7 +31,7 @@ import { CloudinaryService } from '../../utility/service/cloudinary.service';
 import { AccountTypeService } from '../../account-type/account-type.service';
 import { TenantAssetService } from '../service/tenant-asset.service';
 import { isBranch, withNetworkBranding } from '../util/network-branding';
-import { phoneRegionFromLocale } from '../../utility/decorators/normalize-phone.decorator';
+import { churchPhoneRegion } from '../../utility/decorators/normalize-phone.decorator';
 import { TenantProfileService } from '../service/tenant-profile.service';
 import { TenantReportService } from '../service/tenant-report.service';
 import { CreateTenantReportDto } from '../dto/tenant-report.dto';
@@ -38,17 +39,6 @@ import { OrganisationTypeEnum } from '../enum/organisation-type.enum';
 import { Throttle } from '@nestjs/throttler';
 import { CurrentAdmin } from '../../admin/decorator/current-admin.decorator';
 import { Admin } from '../../admin/entity/admin.entity';
-
-function imageOnlyFilter(
-  _req: Express.Request,
-  file: Express.Multer.File,
-  cb: (error: Error | null, acceptFile: boolean) => void,
-) {
-  if (!file.mimetype.startsWith('image/')) {
-    return cb(new BadRequestException('Only image files are allowed'), false);
-  }
-  cb(null, true);
-}
 
 // Bypasses JWT auth but still goes through TenantMiddleware — the frontend
 // calls this on mount to get branding for the current subdomain before a
@@ -245,10 +235,8 @@ export class TenantInfoController {
       previousThemePreset: tenant.previousThemePreset,
       currency: tenant.currency,
       timezone: tenant.timezone,
-      // Same region the API uses to parse local-format phone numbers.
-      phoneRegion: phoneRegionFromLocale(
-        this.config.get<string>('CURRENCY_LOCALE', 'en-NG'),
-      ),
+      // Same region the API uses for this church's local-format phone numbers.
+      phoneRegion: churchPhoneRegion(own),
       assets,
       // A branch's admins see which parts of its look come from the network, and can go back to them.
       network: isBranch(own)

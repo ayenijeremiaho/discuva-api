@@ -20,6 +20,8 @@ import { Tenant } from '../../tenant/entity/tenant.entity';
 import { AppClsStore } from '../../tenant/interface/tenant-cls-store.interface';
 import { runInTenantContext } from '../../tenant/utility/run-in-tenant-context';
 import { buildAdminUrl } from '../../tenant/utility/tenant-url';
+import { ConnectionHealthService } from '../../connection-health/service/connection-health.service';
+import { ConnectionKind } from '../../connection-health/connection-health.constants';
 
 @Injectable()
 export class SocialOAuthConnectService {
@@ -37,6 +39,7 @@ export class SocialOAuthConnectService {
     private readonly configService: ConfigService,
     private readonly cls: ClsService<AppClsStore>,
     private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
+    private readonly health: ConnectionHealthService,
   ) {}
 
   // Called from an authenticated tenant admin request — tenantId comes
@@ -122,6 +125,18 @@ export class SocialOAuthConnectService {
           account.isConnected = true;
           account.connectedAt = new Date();
           await this.accountRepo.save(account);
+          const target = {
+            tenantId: tenant.id,
+            ref: account.id,
+            provider: account.platform,
+            label: account.displayName,
+          };
+          this.health.fixed(ConnectionKind.SOCIAL, target);
+          this.health.expiresAt(
+            ConnectionKind.SOCIAL,
+            account.refreshTokenEncrypted ? null : account.tokenExpiresAt,
+            target,
+          );
         },
       );
 

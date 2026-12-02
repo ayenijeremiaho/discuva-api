@@ -1,4 +1,5 @@
 import { EventAudienceEnum } from '../enums/event-audience.enum';
+import { seriesOccurrenceDates } from '../utility/series-occurrences';
 import {
   BadRequestException,
   ConflictException,
@@ -37,14 +38,12 @@ import { NetworkShareService } from '../../network-share/network-share.service';
 import {
   SlotBlueprint,
   addDays,
-  addMonths,
   blueprintToSlotDtos,
   localDate,
   slotDtosToBlueprint,
 } from '../types/slot-blueprint';
 
 export const SERIES_HORIZON_DAYS = 56;
-const MAX_OCCURRENCES = 1000;
 
 export interface SeriesSummary {
   id: string;
@@ -356,23 +355,7 @@ export class EventSeriesService {
   }
 
   occurrenceDates(series: EventSeries, until: string): string[] {
-    const dates: string[] = [];
-    const step = series.recurrenceInterval;
-    for (let k = 0; k < MAX_OCCURRENCES; k++) {
-      let date: string;
-      if (series.recurrencePattern === EventRecurrencePatternEnum.MONTHLY) {
-        date = addMonths(series.startDate, k * step);
-      } else if (
-        series.recurrencePattern === EventRecurrencePatternEnum.WEEKLY
-      ) {
-        date = addDays(series.startDate, k * step * 7);
-      } else {
-        date = addDays(series.startDate, k * step);
-      }
-      if (date > until || (series.endDate && date > series.endDate)) break;
-      dates.push(date);
-    }
-    return dates;
+    return seriesOccurrenceDates(series, until);
   }
 
   // Creates any occurrences missing up to the horizon (or `until`); dates at or before generatedThrough are never revisited.

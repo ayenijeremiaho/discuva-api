@@ -83,6 +83,7 @@ export class ServiceReminderScheduler {
       .leftJoin('slot.config', 'config')
       .where('slot.startTime > :now', { now })
       .andWhere('(config.id IS NULL OR config.sendServiceReminders = true)')
+      .andWhere('event.cancelled_at IS NULL')
       .andWhere('slot.startTime <= :until', {
         until: new Date(now.getTime() + furthest + SEND_WINDOW_MS),
       })

@@ -26,7 +26,7 @@ export class NetworkEventsScheduler {
     private readonly accounts: DiscuvaAccountService,
   ) {}
 
-  @Cron('30 3 * * *', { timeZone: CHURCH_TIMEZONE })
+  @Cron('0 3 * * *', { timeZone: CHURCH_TIMEZONE })
   async refreshAll(): Promise<void> {
     if (await this.accounts.networksOff()) return;
     if (!(await this.cache.acquireLock(LOCK, 900))) return;

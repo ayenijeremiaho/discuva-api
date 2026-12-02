@@ -312,4 +312,87 @@ describe('PaystackPaymentProvider', () => {
       expect(body.amount).toBeUndefined();
     });
   });
+
+  it("stops a customer's live subscriptions, keeping the plan just moved to and skipping stopped ones", async () => {
+    mockFetchOnce(200, {
+      status: true,
+      data: {
+        subscriptions: [
+          { subscription_code: 'SUB_old' },
+          { subscription_code: 'SUB_new' },
+          { subscription_code: 'SUB_done' },
+        ],
+      },
+    });
+    mockFetchOnce(200, {
+      status: true,
+      data: {
+        status: 'active',
+        email_token: 'tok_old',
+        plan: { plan_code: 'PLN_basic' },
+      },
+    });
+    mockFetchOnce(200, { status: true, data: {} });
+    mockFetchOnce(200, {
+      status: true,
+      data: {
+        status: 'active',
+        email_token: 'tok_new',
+        plan: { plan_code: 'PLN_pro' },
+      },
+    });
+    mockFetchOnce(200, {
+      status: true,
+      data: {
+        status: 'cancelled',
+        email_token: 'tok_done',
+        plan: { plan_code: 'PLN_basic' },
+      },
+    });
+
+    expect(
+      await provider.cancelCustomerSubscriptions('CUS_123', {
+        planCodes: ['PLN_pro'],
+      }),
+    ).toBe(1);
+    const calls = (global.fetch as jest.Mock).mock.calls.map((c) => [
+      c[0],
+      c[1]?.method,
+      c[1]?.body,
+    ]);
+    expect(calls.filter((c) => c[1] === 'POST')).toEqual([
+      [
+        expect.stringContaining('/subscription/disable'),
+        'POST',
+        JSON.stringify({ code: 'SUB_old', token: 'tok_old' }),
+      ],
+    ]);
+  });
+
+  it('reads the customer, church and plan from a recurring charge', () => {
+    const body = JSON.stringify({
+      event: 'charge.success',
+      data: {
+        reference: 'renewal_1',
+        plan: { plan_code: 'PLN_pro' },
+        customer: {
+          customer_code: 'CUS_123',
+          metadata: { tenantId: 'tenant-1' },
+        },
+      },
+    });
+    const event = provider.verifyAndParseWebhook(
+      Buffer.from(body),
+      createHmac('sha512', SECRET).update(body).digest('hex'),
+    );
+    expect(event).toEqual(
+      expect.objectContaining({
+        type: 'charge.succeeded',
+        providerReference: 'renewal_1',
+        providerPlanCode: 'PLN_pro',
+        providerCustomerId: 'CUS_123',
+        tenantId: 'tenant-1',
+      }),
+    );
+  });
 });

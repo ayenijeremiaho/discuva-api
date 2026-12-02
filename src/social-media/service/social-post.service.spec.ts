@@ -17,6 +17,7 @@ import {
   SocialPostStatus,
   SocialPostTargetStatus,
 } from '../enum/social-media.enum';
+import { connectionHealthTestProvider } from '../../connection-health/connection-health.testing';
 
 const mockPostRepo = {
   find: jest.fn(),
@@ -83,6 +84,7 @@ describe('SocialPostService', () => {
     );
     const module: TestingModule = await Test.createTestingModule({
       providers: [
+        connectionHealthTestProvider(),
         SocialPostService,
         { provide: getRepositoryToken(SocialPost), useValue: mockPostRepo },
         {

@@ -144,11 +144,13 @@ describe('PlatformSettingsService', () => {
         modes(2, 0, 0);
         await expect(
           set(PlatformSettingKey.CHURCH_NETWORK_MODE, 1),
-        ).rejects.toThrow('Set Global Profile to 1 or more first');
+        ).rejects.toThrow(
+          'Set Global Profile to Test organisations only or All organisations first',
+        );
         modes(1, 1, 0);
         await expect(
           set(PlatformSettingKey.CHURCH_NETWORK_MODE, 2),
-        ).rejects.toThrow('Set One Discuva Sign-in to 2 or more first');
+        ).rejects.toThrow('Set One Discuva Sign-in to All organisations first');
         modes(2, 2, 0);
         await expect(
           set(PlatformSettingKey.CHURCH_NETWORK_MODE, 2),
@@ -159,10 +161,12 @@ describe('PlatformSettingsService', () => {
         modes(2, 2, 2);
         await expect(
           set(PlatformSettingKey.DISCUVA_PROFILE_MODE, 0),
-        ).rejects.toThrow('Set Church Networks to 0 or less first');
+        ).rejects.toThrow('Set Church Networks to Off first');
         await expect(
           set(PlatformSettingKey.DISCUVA_ACCOUNT_MODE, 1),
-        ).rejects.toThrow('Set Global Profile to 1 or less first');
+        ).rejects.toThrow(
+          'Set Global Profile to Test organisations only or Off first',
+        );
       });
 
       it('always lets Church networks go back to 0', async () => {

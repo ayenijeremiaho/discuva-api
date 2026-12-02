@@ -18,6 +18,8 @@ import {
   CheckedChannel,
   YoutubeChannelCheckService,
 } from './youtube-channel-check.service';
+import { ConnectionHealthService } from '../../../connection-health/service/connection-health.service';
+import { ConnectionKind } from '../../../connection-health/connection-health.constants';
 
 // ANNOUNCING: live streams are announced. NEEDS_API_KEY: nothing is announced until the church adds its key.
 export type YoutubeIntegrationStatus =
@@ -45,6 +47,7 @@ export class TenantYoutubeIntegrationService {
     private readonly channelCheck: YoutubeChannelCheckService,
     @InjectRepository(TenantYoutubeIntegration)
     private readonly integrationRepo: Repository<TenantYoutubeIntegration>,
+    private readonly health: ConnectionHealthService,
   ) {}
 
   private currentTenantId(): string {
@@ -156,6 +159,11 @@ export class TenantYoutubeIntegrationService {
       await this.subscriptionService.unsubscribe(previousChannelId);
     }
     await this.subscriptionService.subscribe(channel.channelId);
+    this.health.fixed(ConnectionKind.YOUTUBE, {
+      tenantId,
+      provider: 'YouTube',
+      label: channel.channelTitle,
+    });
 
     return this.toSummary(integration);
   }
@@ -188,8 +196,10 @@ export class TenantYoutubeIntegrationService {
 
     if (isActive) {
       await this.subscriptionService.subscribe(integration.channelId);
+      this.health.fixed(ConnectionKind.YOUTUBE, { tenantId });
     } else {
       await this.subscriptionService.unsubscribe(integration.channelId);
+      this.health.removed(ConnectionKind.YOUTUBE, { tenantId });
     }
 
     return this.toSummary(integration);

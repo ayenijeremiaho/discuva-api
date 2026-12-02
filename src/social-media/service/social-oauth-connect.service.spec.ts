@@ -12,6 +12,7 @@ import { PlatformSocialAppService } from '../../platform-admin/service/platform-
 import { OAuthStateService } from '../oauth/oauth-state.service';
 import { SocialOAuthExchangerRegistry } from '../oauth/social-oauth-exchanger-registry.service';
 import { EncryptionService } from '../../utility/service/encryption.service';
+import { connectionHealthTestProvider } from '../../connection-health/connection-health.testing';
 
 jest.mock('../../tenant/utility/run-in-tenant-context', () => ({
   runInTenantContext: jest.fn((cls, txHost, envelope, fn) => fn()),
@@ -43,6 +44,7 @@ describe('SocialOAuthConnectService', () => {
     mockCls.get.mockReturnValue('tenant-1');
     const module: TestingModule = await Test.createTestingModule({
       providers: [
+        connectionHealthTestProvider(),
         SocialOAuthConnectService,
         {
           provide: getRepositoryToken(SocialAccount),

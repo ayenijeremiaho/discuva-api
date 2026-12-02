@@ -1002,6 +1002,8 @@ export class FollowUpService {
     });
 
     const ft = await manager.save(FirstTimer, firstTimer);
+    if (await this.matchPlannedVisit(ft))
+      ft.source = FirstTimerSourceEnum.DISCOVER;
 
     await manager.save(
       manager.create(FollowUpTask, {
@@ -1038,6 +1040,32 @@ export class FollowUpService {
       ? null
       : 'No active Follow-Up worker was available, so this first-timer is unassigned. Reassign it once a worker is active.';
     return ft;
+  }
+
+  // Someone who planned a visit on Discover and is now recorded as a first-timer (same email or phone, within the
+  // visit's window) came: the visit is marked Came and the first-timer's source becomes the Discuva listing. Once only.
+  private async matchPlannedVisit(ft: FirstTimer): Promise<boolean> {
+    const manager = this.txHost.tx;
+    // An UPDATE … RETURNING comes back as [rows, affected count].
+    const [matched]: [{ id: string }[], number] = await manager.query(
+      `UPDATE planned_visits SET status = 'CAME', first_timer_id = $1, updated_at = now()
+       WHERE id = (
+         SELECT id FROM planned_visits
+         WHERE status = 'EXPECTED'
+           AND (lower(email) = lower($2) OR phone = $3)
+           AND visit_date BETWEEN $4::date - COALESCE((SELECT visit_expiry_days FROM discover_settings WHERE id = 1), 7)
+                              AND $4::date + 1
+         ORDER BY abs($4::date - visit_date)
+         LIMIT 1
+       )
+       RETURNING id`,
+      [ft.id, ft.email ?? null, ft.phone || null, ft.visitedOn],
+    );
+    if (!matched.length) return false;
+    await manager.update(FirstTimer, ft.id, {
+      source: FirstTimerSourceEnum.DISCOVER,
+    });
+    return true;
   }
 
   async inviteFirstTimerToMembership(id: string): Promise<{ queued: boolean }> {

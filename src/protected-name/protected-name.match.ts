@@ -1,3 +1,4 @@
+import { withoutPrefix } from '../tenant/utility/address-prefix';
 // Words that don't tell two organisations apart, so "Grace Church" and "Grace Ministries" compare as "grace".
 const FILLER = new Set([
   'the',
@@ -91,7 +92,7 @@ export function addressMatches(
   address: string,
   entry: ProtectedEntry,
 ): boolean {
-  const parts = address.toLowerCase().split('-');
+  const parts = withoutPrefix(address.toLowerCase()).split('-');
   const whole = parts.join('');
   const keys = [...shortKeys(entry), compact(coreName(entry.name))].filter(
     Boolean,

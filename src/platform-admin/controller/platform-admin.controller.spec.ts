@@ -1,3 +1,4 @@
+import { DiscoverQueueService } from '../../discover/service/discover-queue.service';
 import { PhotoRemovalService } from '../../discuva-account/service/photo-removal.service';
 import { ProtectedNameService } from '../../protected-name/protected-name.service';
 import { AccountTypeAdminService } from '../../account-type/account-type-admin.service';
@@ -82,6 +83,15 @@ describe('PlatformAdminController (billing support routes)', () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [PlatformAdminController],
       providers: [
+        {
+          provide: DiscoverQueueService,
+          useValue: {
+            changed: jest.fn().mockResolvedValue(undefined),
+            changedFor: jest.fn().mockResolvedValue(undefined),
+            rebuildNow: jest.fn().mockResolvedValue(undefined),
+            switchChanged: jest.fn().mockResolvedValue(0),
+          },
+        },
         {
           provide: ProtectedNameService,
           useValue: mockProtectedNames,

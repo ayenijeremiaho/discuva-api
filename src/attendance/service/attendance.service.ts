@@ -163,6 +163,8 @@ export class AttendanceService {
     ]);
 
     this.assertMemberActive(member);
+    if (slot.event?.cancelledAt)
+      throw new BadRequestException('This event was cancelled.');
     await this.assertInAudience(member, slot);
 
     const isWorker = member.role === MemberRoleEnum.WORKER;

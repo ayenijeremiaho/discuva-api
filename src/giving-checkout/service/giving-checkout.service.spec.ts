@@ -1,7 +1,6 @@
 import { TenantVerificationService } from '../../utility/service/tenant-verification.service';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getDataSourceToken, getRepositoryToken } from '@nestjs/typeorm';
-import { ConfigService } from '@nestjs/config';
 import { ClsService } from 'nestjs-cls';
 import { TransactionHost } from '@nestjs-cls/transactional';
 import {
@@ -26,6 +25,8 @@ import { PledgeStatus, TitheSource } from '../../finance/enum/finance.enum';
 import { PledgeService } from '../../finance/service/pledge.service';
 import { EncryptionService } from '../../utility/service/encryption.service';
 import { CacheService } from '../../utility/service/cache.service';
+import { connectionHealthTestProvider } from '../../connection-health/connection-health.testing';
+import { TenantCurrencyService } from '../../utility/service/tenant-currency.service';
 
 jest.mock('../../tenant/utility/run-in-tenant-context', () => ({
   runInTenantContext: jest.fn((_cls, _txHost, _envelope, fn) => fn()),
@@ -98,13 +99,17 @@ describe('GivingCheckoutService', () => {
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
+        connectionHealthTestProvider(),
         {
           provide: TenantVerificationService,
           useValue: { assertVerified: jest.fn().mockResolvedValue(undefined) },
         },
         GivingCheckoutService,
         { provide: ClsService, useValue: mockCls },
-        { provide: ConfigService, useValue: { get: jest.fn(() => 'NGN') } },
+        {
+          provide: TenantCurrencyService,
+          useValue: { resolveCurrencyCode: jest.fn().mockResolvedValue('NGN') },
+        },
         { provide: EncryptionService, useValue: mockEncryptionService },
         { provide: CacheService, useValue: mockCacheService },
         { provide: GivingProviderRegistryService, useValue: mockRegistry },
@@ -155,6 +160,56 @@ describe('GivingCheckoutService', () => {
       const result = await service.getActiveProvider();
 
       expect(result).toEqual({ providerId: 'stripe', providerName: 'Stripe' });
+    });
+  });
+
+  describe('resolveTicketsAccount', () => {
+    it('uses the separate tickets account when one is on', async () => {
+      const qb = mockConfigQB({
+        providerId: 'paystack',
+        credentialsEncrypted: { secretKey: 'sk_events' },
+      });
+      const account = await service.resolveTicketsAccount('tenant-1');
+      expect(qb.andWhere).toHaveBeenCalledWith('config.purpose = :purpose', {
+        purpose: 'tickets',
+      });
+      expect(account).toEqual(
+        expect.objectContaining({
+          providerId: 'paystack',
+          purpose: 'tickets',
+          healthKind: 'payment_tickets',
+        }),
+      );
+    });
+
+    it('falls back to the giving account', async () => {
+      const qb = {
+        innerJoin: jest.fn().mockReturnThis(),
+        addSelect: jest.fn().mockReturnThis(),
+        where: jest.fn().mockReturnThis(),
+        andWhere: jest.fn().mockReturnThis(),
+        getOne: jest
+          .fn()
+          .mockResolvedValueOnce(null)
+          .mockResolvedValueOnce({
+            providerId: 'flutterwave',
+            credentialsEncrypted: { secretKey: 'x' },
+          }),
+      };
+      mockConfigRepo.createQueryBuilder.mockReturnValue(qb);
+      const account = await service.resolveTicketsAccount('tenant-1');
+      expect(account).toEqual(
+        expect.objectContaining({
+          providerId: 'flutterwave',
+          purpose: 'giving',
+          healthKind: 'payment_giving',
+        }),
+      );
+    });
+
+    it('is null when the church has no payment account', async () => {
+      mockConfigQB(null);
+      expect(await service.resolveTicketsAccount('tenant-1')).toBeNull();
     });
   });
 
@@ -413,6 +468,37 @@ describe('GivingCheckoutService', () => {
   });
 
   describe('handleWebhook', () => {
+    it('hands ticket and public-gift payments on the giving account to their own handlers', async () => {
+      mockConfigQB({
+        providerId: 'paystack',
+        credentialsEncrypted: { secretKey: 'sk_1' },
+      });
+      const tickets = jest.fn().mockResolvedValue(undefined);
+      const gifts = jest.fn().mockResolvedValue(undefined);
+      service.onReference('TKT-', tickets);
+      service.onReference('GIV-', gifts);
+      for (const [ref, handler] of [
+        ['TKT-NW-AAAA', tickets],
+        ['GIV-GC-AAAA', gifts],
+      ] as const) {
+        mockGivingProvider.verifyAndParseWebhook.mockReturnValue({
+          type: 'charge.succeeded',
+          providerReference: ref,
+          raw: {},
+        });
+        const body = Buffer.from('{}');
+        await service.handleWebhook('tenant-1', 'paystack', body, 'sig');
+        expect(handler).toHaveBeenCalledWith(
+          'tenant-1',
+          'paystack',
+          body,
+          'sig',
+        );
+      }
+      expect(mockCheckoutRepo.update).not.toHaveBeenCalled();
+      expect(mockManagerTx.save).not.toHaveBeenCalled();
+    });
+
     it('throws NotFoundException when no active config exists for that tenant/provider', async () => {
       mockConfigQB(null);
 

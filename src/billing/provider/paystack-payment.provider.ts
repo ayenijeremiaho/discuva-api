@@ -2,6 +2,7 @@ import {
   Injectable,
   InternalServerErrorException,
   Logger,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -11,7 +12,9 @@ import { Plan } from '../entity/plan.entity';
 import { BillingInterval } from '../enum/billing-interval.enum';
 import {
   CheckoutSession,
+  CustomerSubscriptionKeep,
   IPaymentProvider,
+  VerifiedCharge,
   NormalizedPaymentEvent,
   PAYSTACK_PROVIDER_NAME,
   PaymentCustomer,
@@ -181,6 +184,18 @@ export class PaystackPaymentProvider implements IPaymentProvider {
     };
   }
 
+  async verifyCharge(providerReference: string): Promise<VerifiedCharge> {
+    const data = await this.request(
+      'GET',
+      `/transaction/verify/${encodeURIComponent(providerReference)}`,
+    );
+    return {
+      paid: data?.status === 'success',
+      amountCents: typeof data?.amount === 'number' ? data.amount : null,
+      currency: data?.currency ?? null,
+    };
+  }
+
   async cancelSubscription(providerSubscriptionId: string): Promise<void> {
     // Paystack requires the subscription's email token (obtained via GET
     // /subscription/:code) alongside its code to disable it — fetch then
@@ -193,6 +208,40 @@ export class PaystackPaymentProvider implements IPaymentProvider {
       code: providerSubscriptionId,
       token: subscription.email_token,
     });
+  }
+
+  // The customer record lists its subscriptions; each one is read on its own (which always carries
+  // its plan and email token) and disabled if still live and not kept by code or plan.
+  async cancelCustomerSubscriptions(
+    providerCustomerId: string,
+    keep: CustomerSubscriptionKeep = {},
+  ): Promise<number> {
+    const customer = await this.request(
+      'GET',
+      `/customer/${encodeURIComponent(providerCustomerId)}`,
+    );
+    const codes = (
+      (customer?.subscriptions ?? []) as { subscription_code?: string }[]
+    )
+      .map((s) => s.subscription_code)
+      .filter((c): c is string => !!c);
+    let stopped = 0;
+    for (const code of codes) {
+      const sub = await this.request('GET', `/subscription/${code}`);
+      if (!['active', 'non-renewing', 'attention'].includes(sub?.status))
+        continue;
+      if (
+        keep.codes?.includes(code) ||
+        keep.planCodes?.includes(sub?.plan?.plan_code)
+      )
+        continue;
+      await this.request('POST', '/subscription/disable', {
+        code,
+        token: sub.email_token,
+      });
+      stopped++;
+    }
+    return stopped;
   }
 
   // Paystack refunds by transaction reference directly — no separate
@@ -222,7 +271,7 @@ export class PaystackPaymentProvider implements IPaymentProvider {
       timingSafeEqual(expectedBuf, actualBuf);
 
     if (!valid) {
-      throw new InternalServerErrorException('Invalid Paystack signature.');
+      throw new UnauthorizedException('Invalid Paystack signature.');
     }
 
     const payload = JSON.parse(rawBody.toString('utf-8'));
@@ -233,6 +282,13 @@ export class PaystackPaymentProvider implements IPaymentProvider {
       return {
         type: 'charge.succeeded',
         providerReference: data.reference,
+        providerCustomerId: data.customer?.customer_code,
+        tenantId: data.customer?.metadata?.tenantId,
+        // Present on a subscription's charges, including the renewals Paystack makes itself.
+        providerPlanCode:
+          data.plan && typeof data.plan === 'object'
+            ? data.plan.plan_code || undefined
+            : undefined,
         raw: payload,
       };
     }
@@ -250,6 +306,7 @@ export class PaystackPaymentProvider implements IPaymentProvider {
       return {
         type: 'subscription.canceled',
         providerSubscriptionId: data.subscription_code,
+        providerCustomerId: data.customer?.customer_code,
         raw: payload,
       };
     }
@@ -262,6 +319,10 @@ export class PaystackPaymentProvider implements IPaymentProvider {
         type: 'subscription.created',
         providerSubscriptionId: data.subscription_code,
         tenantId: data.customer?.metadata?.tenantId,
+        providerPlanCode:
+          data.plan && typeof data.plan === 'object'
+            ? data.plan.plan_code || undefined
+            : undefined,
         nextPaymentDate: data.next_payment_date
           ? new Date(data.next_payment_date)
           : undefined,

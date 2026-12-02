@@ -10,6 +10,8 @@ import { LiveAnnouncementService } from '../../../announcement/service/live-anno
 import { CacheService } from '../../../utility/service/cache.service';
 import { EncryptionService } from '../../../utility/service/encryption.service';
 import { AppClsStore } from '../../../tenant/interface/tenant-cls-store.interface';
+import { ConnectionHealthService } from '../../../connection-health/service/connection-health.service';
+import { ConnectionKind } from '../../../connection-health/connection-health.constants';
 
 interface YoutubeVideosListResponse {
   items?: {
@@ -37,6 +39,7 @@ export class YoutubeLiveDetectionService {
     private readonly encryptionService: EncryptionService,
     private readonly cls: ClsService<AppClsStore>,
     private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
+    private readonly health: ConnectionHealthService,
   ) {}
 
   // Called from the WebSub callback with both fields parsed out of the Atom
@@ -96,7 +99,11 @@ export class YoutubeLiveDetectionService {
         integration.apiKeyEncrypted,
       );
 
-      const snippet = await this.fetchSnippet(videoId, apiKey);
+      const snippet = await this.fetchSnippet(
+        videoId,
+        apiKey,
+        integration.tenantId,
+      );
       if (!snippet || snippet.liveBroadcastContent !== 'live') return;
       // The notification only carries a video id, not which channel it came
       // from at the Data API layer — without this check, any currently-live
@@ -144,6 +151,7 @@ export class YoutubeLiveDetectionService {
   private async fetchSnippet(
     videoId: string,
     apiKey: string,
+    tenantId: string,
   ): Promise<{
     title?: string;
     liveBroadcastContent?: string;
@@ -151,12 +159,22 @@ export class YoutubeLiveDetectionService {
   } | null> {
     const url = `https://www.googleapis.com/youtube/v3/videos?part=snippet&id=${videoId}&key=${apiKey}`;
     const response = await fetch(url);
+    const target = { tenantId, provider: 'YouTube' };
     if (!response.ok) {
+      const body = (await response.json().catch(() => null)) as {
+        error?: { message?: string };
+      } | null;
       this.logger.warn(
         `YouTube Data API request failed (${response.status}) for video ${videoId}`,
       );
+      this.health.failed(
+        ConnectionKind.YOUTUBE,
+        `${response.status} ${body?.error?.message ?? 'YouTube Data API request failed'}`,
+        target,
+      );
       return null;
     }
+    this.health.succeeded(ConnectionKind.YOUTUBE, target);
     const data = (await response.json()) as YoutubeVideosListResponse;
     return data.items?.[0]?.snippet ?? null;
   }

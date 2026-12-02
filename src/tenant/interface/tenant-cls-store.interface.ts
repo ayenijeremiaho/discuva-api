@@ -7,6 +7,8 @@ export interface AppClsStore extends ClsStore {
   tenantId: string;
   schemaName: string;
   clusterId: string;
+  // Region for local-format phone numbers (see churchPhoneRegion).
+  phoneRegion?: string;
   // Tasks to run once the tenant transaction commits (see utility/after-commit.ts).
   afterCommit?: Array<() => unknown>;
   // Tasks to run in a fresh transaction after the request's transaction rolls back.

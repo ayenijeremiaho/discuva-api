@@ -1,4 +1,7 @@
-import { InternalServerErrorException } from '@nestjs/common';
+import {
+  InternalServerErrorException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { createHmac } from 'node:crypto';
 import { PaystackGivingProvider } from './paystack-giving.provider';
 
@@ -94,6 +97,48 @@ describe('PaystackGivingProvider', () => {
       });
     });
 
+    it("reads a processed refund against the original charge's reference", () => {
+      const payload = JSON.stringify({
+        event: 'refund.processed',
+        data: {
+          reference: 'refund-uuid',
+          transaction_reference: 'TKT-BX-7M2J',
+          amount: 200000,
+        },
+      });
+      const result = provider.verifyAndParseWebhook(
+        Buffer.from(payload),
+        sign(payload),
+        credentials,
+      );
+      expect(result).toMatchObject({
+        type: 'refund.processed',
+        providerReference: 'TKT-BX-7M2J',
+        refundedMinor: 200000,
+      });
+    });
+
+    it('reads a refund on its way as started, against the original charge', () => {
+      const payload = JSON.stringify({
+        event: 'refund.pending',
+        data: {
+          reference: 'refund-uuid',
+          transaction_reference: 'TKT-BX-7M2J',
+          amount: 200000,
+        },
+      });
+      const result = provider.verifyAndParseWebhook(
+        Buffer.from(payload),
+        sign(payload),
+        credentials,
+      );
+      expect(result).toMatchObject({
+        type: 'refund.started',
+        providerReference: 'TKT-BX-7M2J',
+        refundedMinor: 200000,
+      });
+    });
+
     it('extracts the transaction id, channel, amounts and card summary', () => {
       const payload = JSON.stringify({
         event: 'charge.success',
@@ -146,7 +191,7 @@ describe('PaystackGivingProvider', () => {
           'not-a-real-signature',
           credentials,
         ),
-      ).toThrow(InternalServerErrorException);
+      ).toThrow(UnauthorizedException);
     });
 
     it('maps a non-success event to charge.failed', () => {

@@ -81,6 +81,14 @@ import { PlatformAdminModule } from './platform-admin/platform-admin.module';
 import { CommunicationProviderModule } from './communication-provider/communication-provider.module';
 import { GivingCheckoutModule } from './giving-checkout/giving-checkout.module';
 import { NetworkShareModule } from './network-share/network-share.module';
+import { DiscoverModule } from './discover/discover.module';
+import { ConnectionHealthModule } from './connection-health/connection-health.module';
+import { TicketsModule } from './tickets/tickets.module';
+import { EventCancelModule } from './event-cancel/event-cancel.module';
+import { PublicGivingModule } from './public-giving/public-giving.module';
+import { CreditsModule } from './credits/credits.module';
+import { AdvertsModule } from './adverts/adverts.module';
+import { DiscoverTermsModule } from './discover-terms/discover-terms.module';
 import { NetworkOverseerModule } from './network-overseer/network-overseer.module';
 import { BranchModule } from './branch/branch.module';
 import { FormsModule } from './forms/forms.module';
@@ -262,6 +270,14 @@ import { MemberDirectoryModule } from './member-directory/member-directory.modul
     GivingCheckoutModule,
     BranchModule,
     NetworkShareModule,
+    DiscoverModule,
+    ConnectionHealthModule,
+    TicketsModule,
+    EventCancelModule,
+    PublicGivingModule,
+    CreditsModule,
+    AdvertsModule,
+    DiscoverTermsModule,
     NetworkOverseerModule,
     FormsModule,
     PagesModule,

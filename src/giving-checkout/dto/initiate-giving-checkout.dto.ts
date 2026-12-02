@@ -1,11 +1,5 @@
-import {
-  IsInt,
-  IsNotEmpty,
-  IsOptional,
-  IsString,
-  IsUUID,
-  Min,
-} from 'class-validator';
+import { IsInt, IsOptional, IsUUID, Min } from 'class-validator';
+import { IsOwnUrl } from '../../utility/decorators/is-own-url.decorator';
 
 export class InitiateGivingCheckoutDto {
   @IsInt()
@@ -25,11 +19,9 @@ export class InitiateGivingCheckoutDto {
   @IsUUID()
   pledgeId?: string;
 
-  @IsString()
-  @IsNotEmpty()
+  @IsOwnUrl()
   successUrl: string;
 
-  @IsString()
-  @IsNotEmpty()
+  @IsOwnUrl()
   cancelUrl: string;
 }

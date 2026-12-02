@@ -31,6 +31,8 @@ import { UtilityService } from '../../utility/service/utility.service';
 import { AppClsStore } from '../../tenant/interface/tenant-cls-store.interface';
 import { buildJobEnvelope } from '../../tenant/utility/job-envelope';
 import { SocialPostPublishJobData } from '../processor/social-post-publish.processor';
+import { ConnectionHealthService } from '../../connection-health/service/connection-health.service';
+import { ConnectionKind } from '../../connection-health/connection-health.constants';
 
 @Injectable()
 export class SocialPostService {
@@ -48,6 +50,7 @@ export class SocialPostService {
     @InjectQueue('social-post-publish')
     private readonly publishQueue: Queue<SocialPostPublishJobData>,
     private readonly cls: ClsService<AppClsStore>,
+    private readonly health: ConnectionHealthService,
   ) {}
 
   async create(dto: CreateSocialPostDto, adminId: string): Promise<SocialPost> {
@@ -163,6 +166,17 @@ export class SocialPostService {
       target.errorMessage = result.error ?? null;
       target.publishedAt = result.success ? new Date() : null;
       if (result.externalPostId) target.externalPostId = result.externalPostId;
+      const health = {
+        ref: target.account.id,
+        provider: target.account.platform,
+        label: target.account.displayName,
+      };
+      if (result.success) this.health.succeeded(ConnectionKind.SOCIAL, health);
+      else
+        this.health.failed(ConnectionKind.SOCIAL, result.error, {
+          ...health,
+          configOnly: true,
+        });
     }
     await this.targetRepo.save(post.targets);
 

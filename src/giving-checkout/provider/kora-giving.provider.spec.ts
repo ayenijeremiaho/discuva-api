@@ -1,4 +1,7 @@
-import { InternalServerErrorException } from '@nestjs/common';
+import {
+  InternalServerErrorException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { createHmac } from 'node:crypto';
 import { KoraGivingProvider } from './kora-giving.provider';
 
@@ -97,7 +100,7 @@ describe('KoraGivingProvider', () => {
           'bogus',
           credentials,
         ),
-      ).toThrow(InternalServerErrorException);
+      ).toThrow(UnauthorizedException);
     });
   });
 });

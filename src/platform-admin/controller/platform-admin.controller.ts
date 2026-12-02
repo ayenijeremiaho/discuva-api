@@ -82,12 +82,14 @@ import { SetGivingProviderActiveDto } from '../dto/set-giving-provider-active.dt
 import { SetPaymentProviderActiveDto } from '../dto/set-payment-provider-active.dto';
 import { UpdatePlatformSettingDto } from '../dto/platform-setting.dto';
 import { PlatformSettingKey } from '../enum/platform-setting-key.enum';
+import { DiscoverQueueService } from '../../discover/service/discover-queue.service';
 import {
   KNOWN_SOCIAL_SCOPES,
   SCOPE_SEPARATOR,
 } from '../constant/known-social-scopes.constant';
 import { CheckoutService } from '../../billing/service/checkout.service';
 import { SocialPlatform } from '../../social-media/enum/social-media.enum';
+import { ChangeTenantAddressDto } from '../dto/change-tenant-address.dto';
 
 // Route shapes match MULTI_TENANT_MIGRATION.md §4.10's capability list.
 //
@@ -105,6 +107,7 @@ import { SocialPlatform } from '../../social-media/enum/social-media.enum';
 @Controller('platform')
 export class PlatformAdminController {
   constructor(
+    private readonly discover: DiscoverQueueService,
     private readonly tenantReports: TenantReportService,
     private readonly platformAdminAuthService: PlatformAdminAuthService,
     private readonly tenantService: PlatformTenantService,
@@ -433,6 +436,17 @@ export class PlatformAdminController {
 
   @UseGuards(PlatformAdminGuard)
   @RequiresPlatformPermission(PlatformAdminPermission.TENANTS_WRITE)
+  @Patch('tenants/:id/address')
+  changeTenantAddress(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ChangeTenantAddressDto,
+    @CurrentPlatformAdmin() admin: PlatformAdminAuth,
+  ) {
+    return this.tenantService.changeAddress(id, dto, admin.id);
+  }
+
+  @UseGuards(PlatformAdminGuard)
+  @RequiresPlatformPermission(PlatformAdminPermission.TENANTS_WRITE)
   @Patch('tenants/:id/approve')
   async approveTenant(
     @Param('id') id: string,
@@ -708,7 +722,14 @@ export class PlatformAdminController {
     @Param('key') key: PlatformSettingKey,
     @Body() dto: UpdatePlatformSettingDto,
   ) {
-    return this.platformSettingsService.upsert(key, dto);
+    const before =
+      key === PlatformSettingKey.DISCOVER_MODE
+        ? await this.platformSettingsService.getNumber(key)
+        : 0;
+    const saved = await this.platformSettingsService.upsert(key, dto);
+    if (key === PlatformSettingKey.DISCOVER_MODE)
+      await this.discover.switchChanged(before, dto.value);
+    return saved;
   }
 
   @UseGuards(PlatformAdminGuard)

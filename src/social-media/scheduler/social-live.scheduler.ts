@@ -7,6 +7,7 @@ import {
   MoreThan,
   MoreThanOrEqual,
   Repository,
+  IsNull,
 } from 'typeorm';
 import { ClsService } from 'nestjs-cls';
 import { TransactionHost } from '@nestjs-cls/transactional';
@@ -192,6 +193,7 @@ export class SocialLiveScheduler {
       where: {
         startTime: LessThanOrEqual(new Date(now.getTime() + LEAD_MS)),
         endTime: MoreThanOrEqual(now),
+        event: { cancelledAt: IsNull() },
       },
       relations: { event: true },
       order: { startTime: 'ASC' },

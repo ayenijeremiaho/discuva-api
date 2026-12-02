@@ -2,6 +2,7 @@ import {
   Injectable,
   InternalServerErrorException,
   Logger,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { timingSafeEqual } from 'node:crypto';
 import {
@@ -41,7 +42,13 @@ export class FlutterwaveGivingProvider implements IGivingProvider {
         currency: params.currency,
         redirect_url: params.successUrl,
         customer: { email: params.payerEmail, name: params.payerName },
-        meta: { cancel_url: params.cancelUrl },
+        meta: {
+          cancel_url: params.cancelUrl,
+          ...(params.label && { purpose: params.label }),
+        },
+        ...(params.label && {
+          customizations: { title: params.label.slice(0, 100) },
+        }),
       }),
     });
     const json: any = await response.json().catch(() => ({}));
@@ -71,7 +78,7 @@ export class FlutterwaveGivingProvider implements IGivingProvider {
       timingSafeEqual(expectedBuf, actualBuf);
 
     if (!valid) {
-      throw new InternalServerErrorException('Invalid Flutterwave signature.');
+      throw new UnauthorizedException('Invalid Flutterwave signature.');
     }
 
     const payload = JSON.parse(rawBody.toString('utf-8'));

@@ -12,6 +12,7 @@ export enum DepartmentCapability {
   MANAGE_FOLLOW_UP = 'MANAGE_FOLLOW_UP',
   FRONT_DESK_OPERATIONS = 'FRONT_DESK_OPERATIONS',
   PLAN_SERVICE_PROGRAMME = 'PLAN_SERVICE_PROGRAMME',
+  EVENT_DOOR_CHECK_IN = 'EVENT_DOOR_CHECK_IN',
 }
 
 export const DepartmentCapabilityLabels: Record<DepartmentCapability, string> =
@@ -27,4 +28,6 @@ export const DepartmentCapabilityLabels: Record<DepartmentCapability, string> =
       'Front Desk Operations (manual check-in, session reports)',
     [DepartmentCapability.PLAN_SERVICE_PROGRAMME]:
       'Service Programme Planning (build orders of service on the app)',
+    [DepartmentCapability.EVENT_DOOR_CHECK_IN]:
+      'Event door check-in (check ticket holders in on the app)',
   };

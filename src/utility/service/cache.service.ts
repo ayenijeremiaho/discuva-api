@@ -199,12 +199,47 @@ export class CacheService implements OnModuleInit, OnApplicationShutdown {
     return this.getByKey<T>(this.globalKey(rawKey));
   }
 
+  // One MGET for many keys (one billed command); missing keys come back undefined, in order.
+  async getManyGlobal<T>(rawKeys: string[]): Promise<(T | undefined)[]> {
+    if (!rawKeys.length) return [];
+    const raws = await this.redis.mget(rawKeys.map((k) => this.globalKey(k)));
+    return raws.map((raw) => {
+      if (raw === null) return undefined;
+      try {
+        return JSON.parse(raw) as T;
+      } catch {
+        return raw as unknown as T;
+      }
+    });
+  }
+
   async setGlobal<T>(
     rawKey: string,
     value: T,
     ttl: number = 300,
   ): Promise<void> {
     await this.setByKey(this.globalKey(rawKey), value, ttl);
+  }
+
+  // True only for the first caller inside the TTL; a cheap "at most once per window" gate.
+  async setGlobalIfAbsent(
+    rawKey: string,
+    ttlSeconds: number,
+  ): Promise<boolean> {
+    try {
+      return (
+        (await this.redis.set(
+          this.globalKey(rawKey),
+          '1',
+          'EX',
+          ttlSeconds,
+          'NX',
+        )) === 'OK'
+      );
+    } catch (err) {
+      this.logger.warn(`Cache NX failed: ${rawKey}: ${(err as Error).message}`);
+      return true;
+    }
   }
 
   async delGlobal(rawKey: string): Promise<number> {
@@ -260,12 +295,74 @@ export class CacheService implements OnModuleInit, OnApplicationShutdown {
     );
   }
 
+  // Several counters in one round trip, recording the hash in an index set so a job can collect it later.
+  async countGlobal(
+    rawKey: string,
+    fields: Record<string, number>,
+    ttlSeconds: number,
+    index?: { key: string; member: string },
+  ): Promise<void> {
+    const entries = Object.entries(fields).filter(([, by]) => by > 0);
+    if (!entries.length) return;
+    await this.redis.eval(
+      `for i = 1, #ARGV - 3, 2 do redis.call('HINCRBY', KEYS[1], ARGV[i], ARGV[i + 1]) end
+       redis.call('EXPIRE', KEYS[1], ARGV[#ARGV - 2])
+       if ARGV[#ARGV - 1] ~= '' then
+         redis.call('SADD', KEYS[2], ARGV[#ARGV])
+         redis.call('EXPIRE', KEYS[2], ARGV[#ARGV - 2])
+       end`,
+      2,
+      this.globalKey(rawKey),
+      this.globalKey(index?.key ?? rawKey),
+      ...entries.flat(),
+      ttlSeconds,
+      index ? '1' : '',
+      index?.member ?? '',
+    );
+  }
+
+  async hashGetAllGlobal(rawKey: string): Promise<Record<string, string>> {
+    return this.redis.hgetall(this.globalKey(rawKey));
+  }
+
+  // Moves a counter hash into `holdKey` (adding to anything a failed run left there) and returns the held total.
+  // Counts that land after the move start a fresh hash, so none are lost between reading and deleting.
+  async hashTakeGlobal(
+    rawKey: string,
+    holdKey: string,
+    ttlSeconds: number,
+  ): Promise<Record<string, string>> {
+    const flat = (await this.redis.eval(
+      `local v = redis.call('HGETALL', KEYS[1])
+       for i = 1, #v, 2 do redis.call('HINCRBY', KEYS[2], v[i], v[i + 1]) end
+       redis.call('DEL', KEYS[1])
+       redis.call('EXPIRE', KEYS[2], ARGV[1])
+       return redis.call('HGETALL', KEYS[2])`,
+      2,
+      this.globalKey(rawKey),
+      this.globalKey(holdKey),
+      ttlSeconds,
+    )) as string[];
+    const out: Record<string, string> = {};
+    for (let i = 0; i < flat.length; i += 2) out[flat[i]] = flat[i + 1];
+    return out;
+  }
+
+  async membersGlobal(rawKey: string): Promise<string[]> {
+    return this.redis.smembers(this.globalKey(rawKey));
+  }
+
   async hashGetAll(rawKey: string): Promise<Record<string, string>> {
     return this.redis.hgetall(this.scopedKey(rawKey));
   }
 
   async del(rawKey: string): Promise<number> {
     return this.delByKey(this.scopedKey(rawKey));
+  }
+
+  // For code with no church on the request (webhooks, schedulers, console): clears that church's key.
+  async delForTenant(tenantId: string, rawKey: string): Promise<number> {
+    return this.delByKey(`tenant:${tenantId}:${rawKey}`);
   }
 
   async has(rawKey: string): Promise<boolean> {
@@ -301,6 +398,10 @@ export class CacheService implements OnModuleInit, OnApplicationShutdown {
 
   async flushTenant(tenantId: string): Promise<void> {
     await this.delByPattern(`tenant:${tenantId}:*`);
+  }
+
+  async flushGlobalNamespace(namespace: string): Promise<void> {
+    await this.delByPattern(this.globalKey(`${namespace}:*`));
   }
 
   async flushNamespace(namespace: string): Promise<void> {

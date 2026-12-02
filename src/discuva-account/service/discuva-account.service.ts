@@ -146,7 +146,7 @@ export class DiscuvaAccountService {
     return !!tenantId && (await this.testTenantIds()).has(tenantId);
   }
 
-  private async testTenantIds(): Promise<Set<string>> {
+  async testTenantIds(): Promise<Set<string>> {
     if (
       this.testTenants &&
       Date.now() - this.testTenants.at < TEST_TENANTS_TTL_MS

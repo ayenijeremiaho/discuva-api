@@ -193,6 +193,7 @@ export class EventReminderService {
       .andWhere('r.lastSentAt IS NULL')
       .andWhere('r.fireAt <= :now', { now })
       .andWhere('slot.startTime > :now', { now })
+      .andWhere('event.cancelled_at IS NULL')
       .getMany();
 
     for (const reminder of toFire) {

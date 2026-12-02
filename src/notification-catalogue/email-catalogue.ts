@@ -8,6 +8,8 @@ import * as path from 'node:path';
 import * as Handlebars from 'handlebars';
 import { EmailCategory } from '../utility/email-provider/email-category.enum';
 import { EXTRA_EMAIL_CATALOGUE } from './email-catalogue.extra';
+import { DISCOVER_EMAIL_CATALOGUE } from './email-catalogue.discover';
+import { TICKETS_EMAIL_CATALOGUE } from './email-catalogue.tickets';
 import { withRecipient } from './recipient';
 
 export enum EmailTemplateKey {
@@ -302,6 +304,8 @@ const CORE_EMAIL_CATALOGUE: Record<EmailTemplateKey, EmailTemplate> = {
 export const EMAIL_CATALOGUE: Record<string, EmailTemplate> = {
   ...CORE_EMAIL_CATALOGUE,
   ...EXTRA_EMAIL_CATALOGUE,
+  ...DISCOVER_EMAIL_CATALOGUE,
+  ...TICKETS_EMAIL_CATALOGUE,
 };
 
 export function isCatalogueEmail(name: string): boolean {

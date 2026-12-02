@@ -7,6 +7,7 @@ export function memoryGateCache() {
   return {
     store,
     getGlobal: jest.fn(async (k: string) => store.get(k)),
+    getManyGlobal: jest.fn(async (ks: string[]) => ks.map((k) => store.get(k))),
     setGlobal: jest.fn(async (k: string, v: unknown) => {
       store.set(k, v);
     }),

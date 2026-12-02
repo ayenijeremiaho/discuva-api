@@ -59,5 +59,6 @@ import { FinanceModule } from '../finance/finance.module';
     TenantGivingProviderService,
     GivingCheckoutService,
   ],
+  exports: [GivingCheckoutService, GivingProviderRegistryService],
 })
 export class GivingCheckoutModule {}

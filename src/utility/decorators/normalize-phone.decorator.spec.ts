@@ -1,12 +1,71 @@
 import { plainToInstance } from 'class-transformer';
 import { IsOptional, validate } from 'class-validator';
+import { ClsServiceManager } from 'nestjs-cls';
 import {
+  churchPhoneRegion,
   IsNormalizedPhone,
   invalidPhoneMessage,
   NormalizePhone,
   normalizePhoneNumber,
   phoneRegionFromLocale,
+  requestPhoneRegion,
 } from './normalize-phone.decorator';
+
+describe('churchPhoneRegion', () => {
+  it('uses the country the church gave at sign-up', () => {
+    expect(
+      churchPhoneRegion({
+        requestDetails: { countryCode: 'GH' },
+        currency: 'NGN',
+      }),
+    ).toBe('GH');
+  });
+
+  it("falls back to the currency's country", () => {
+    expect(churchPhoneRegion({ requestDetails: null, currency: 'BWP' })).toBe(
+      'BW',
+    );
+  });
+
+  it('ignores codes that are not countries and uses the deployment default', () => {
+    expect(
+      churchPhoneRegion({
+        requestDetails: { countryCode: 'ZZ' },
+        currency: 'EUR',
+      }),
+    ).toBe(phoneRegionFromLocale(process.env.CURRENCY_LOCALE));
+  });
+});
+
+describe("a church's own region", () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  const inChurch = (region: string) =>
+    jest.spyOn(ClsServiceManager, 'getClsService').mockReturnValue({
+      isActive: () => true,
+      get: (k: string) => (k === 'phoneRegion' ? region : undefined),
+    } as never);
+
+  it('reads the region set for this request', () => {
+    inChurch('BW');
+    expect(requestPhoneRegion()).toBe('BW');
+  });
+
+  it('parses a Ghana local number for a church in Kumasi', () => {
+    inChurch('GH');
+    expect(normalizePhoneNumber('024 123 4567')).toBe('+233241234567');
+  });
+
+  it('parses a Botswana local number for a church in Maun', () => {
+    inChurch('BW');
+    expect(normalizePhoneNumber('71 123 456')).toBe('+26771123456');
+  });
+
+  it("says which country's numbers it expects", () => {
+    inChurch('GH');
+    expect(invalidPhoneMessage()).toContain('outside Ghana');
+  });
+});
 
 describe('phoneRegionFromLocale', () => {
   it('extracts a country region from a locale', () => {

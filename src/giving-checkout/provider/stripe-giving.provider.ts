@@ -2,6 +2,7 @@ import {
   Injectable,
   InternalServerErrorException,
   Logger,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import {
@@ -39,7 +40,9 @@ export class StripeGivingProvider implements IGivingProvider {
       'line_items[0][quantity]': '1',
       'line_items[0][price_data][currency]': params.currency,
       'line_items[0][price_data][unit_amount]': String(params.amountCents),
-      'line_items[0][price_data][product_data][name]': `Giving — ${params.payerName}`,
+      'line_items[0][price_data][product_data][name]':
+        params.label ?? `Giving — ${params.payerName}`,
+      ...(params.label && { 'metadata[purpose]': params.label }),
     });
 
     const response = await fetch(`${this.baseUrl}/checkout/sessions`, {
@@ -82,9 +85,7 @@ export class StripeGivingProvider implements IGivingProvider {
     const v1 = parts.v1;
 
     if (!timestamp || !v1) {
-      throw new InternalServerErrorException(
-        'Invalid Stripe signature header.',
-      );
+      throw new UnauthorizedException('Invalid Stripe signature header.');
     }
 
     const expected = createHmac('sha256', credentials.webhookSecret)
@@ -97,7 +98,7 @@ export class StripeGivingProvider implements IGivingProvider {
       timingSafeEqual(expectedBuf, actualBuf);
 
     if (!valid) {
-      throw new InternalServerErrorException('Invalid Stripe signature.');
+      throw new UnauthorizedException('Invalid Stripe signature.');
     }
 
     const payload = JSON.parse(rawBody.toString('utf-8'));

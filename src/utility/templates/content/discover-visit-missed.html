@@ -1,0 +1,12 @@
+{{#if heading}}<h1>{{ heading }}</h1>{{/if}}
+{{{ message_html }}}
+{{#if nextMeetings.length}}<p style="font-weight: 600; font-size: 14px; text-transform: uppercase; letter-spacing: 0.05em; color: #8A817C; margin-top: 25px;">When we meet</p>
+<ul>{{#each nextMeetings}}<li>{{ this }}</li>{{/each}}</ul>{{/if}}
+{{#if listingUrl}}<table class="body-action" align="center" width="100%" cellpadding="0" cellspacing="0" role="presentation">
+                      <tr>
+                        <td align="center">
+                          <a href="{{listingUrl}}" class="button" target="_blank">Plan another visit</a>
+                        </td>
+                      </tr>
+                    </table>{{/if}}
+{{{ closing_html }}}

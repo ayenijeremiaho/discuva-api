@@ -4341,6 +4341,790 @@
       ]
     },
     {
+      "name": "Platform Admin - Discover",
+      "item": [
+        {
+          "name": "Hidden on Discover",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/platform/discover/hidden",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "discover",
+                "hidden"
+              ]
+            },
+            "description": "tenants:read. Every listing and event staff have hidden."
+          }
+        },
+        {
+          "name": "Church on Discover",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/platform/discover/tenants/{{tenantId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "discover",
+                "tenants",
+                "{{tenantId}}"
+              ]
+            },
+            "description": "tenants:read. The listing, its upcoming events and the last 10 decisions."
+          }
+        },
+        {
+          "name": "Hide a listing",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/discover/tenants/{{tenantId}}/hide",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "discover",
+                "tenants",
+                "{{tenantId}}",
+                "hide"
+              ]
+            },
+            "description": "tenants:write. Hidden at once; logged; the church's owners are emailed the reason.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Misleading information\",\n  \"details\": \"The meeting times list an address the church no longer uses.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Restore a listing",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/platform/discover/tenants/{{tenantId}}/restore",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "discover",
+                "tenants",
+                "{{tenantId}}",
+                "restore"
+              ]
+            },
+            "description": "tenants:write. Logged; owners are told."
+          }
+        },
+        {
+          "name": "Hide an event",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/discover/events/{{eventId}}/hide",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "discover",
+                "events",
+                "{{eventId}}",
+                "hide"
+              ]
+            },
+            "description": "tenants:write. Only this event; the listing stays.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Misuses someone\\u2019s name\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Restore an event",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/platform/discover/events/{{eventId}}/restore",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "discover",
+                "events",
+                "{{eventId}}",
+                "restore"
+              ]
+            },
+            "description": "tenants:write."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Platform Admin - Credits",
+      "item": [
+        {
+          "name": "Credits summary",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/platform/credits/summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "credits",
+                "summary"
+              ]
+            },
+            "description": "billing:read. Money received for packs vs credits issued; mismatch flags a difference."
+          }
+        },
+        {
+          "name": "Credit packs",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/platform/credits/packs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "credits",
+                "packs"
+              ]
+            },
+            "description": "billing:read."
+          }
+        },
+        {
+          "name": "Add credit pack",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/credits/packs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "credits",
+                "packs"
+              ]
+            },
+            "description": "billing:write.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"credits\": 150,\n  \"priceMinor\": 1500000,\n  \"note\": \"Most chosen\",\n  \"position\": 1\n}"
+            }
+          }
+        },
+        {
+          "name": "Edit credit pack",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/credits/packs/{{creditPackId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "credits",
+                "packs",
+                "{{creditPackId}}"
+              ]
+            },
+            "description": "billing:write. Never changes credits already bought.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isActive\": false\n}"
+            }
+          }
+        },
+        {
+          "name": "Church credits",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/platform/credits/tenants/{{platformTenantId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "credits",
+                "tenants",
+                "{{platformTenantId}}"
+              ]
+            },
+            "description": "billing:read. Balance, last 30 entries, adjustments."
+          }
+        },
+        {
+          "name": "Pending adjustments",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/platform/credits/adjustments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "credits",
+                "adjustments"
+              ]
+            },
+            "description": "credits:adjust."
+          }
+        },
+        {
+          "name": "Adjust credits",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/credits/adjustments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "credits",
+                "adjustments"
+              ]
+            },
+            "description": "credits:adjust. Above the approval setting it waits for a second staff member. `kind`: `paid` (default) or `promo` (welcome/free credits). A negative amount takes back only what is left of that kind: the response's `appliedAmount` is what was really removed and `short` is how many were already spent; 409 when none of that kind is left.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tenantId\": \"{{platformTenantId}}\",\n  \"amount\": 20,\n  \"reason\": \"Goodwill after an outage\",\n  \"kind\": \"paid\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Refund a billing session (credit pack takes credits back)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amountCents\": 250000\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/platform/billing-sessions/{{billingSessionId}}/refund",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "billing-sessions",
+                "{{billingSessionId}}",
+                "refund"
+              ]
+            },
+            "description": "Platform admin. Refunds a completed checkout through its provider; omit amountCents for a full refund. For a credit pack, the credits it bought are taken back in the same transaction (the same share as the money on a part refund); credits already spent can't be taken. Response adds `creditsDue` and `creditsTakenBack`, and the session stores `refundedAmountCents`. If the provider refuses, nothing changes."
+          }
+        },
+        {
+          "name": "Approve adjustment",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/platform/credits/adjustments/{{adjustmentId}}/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "credits",
+                "adjustments",
+                "{{adjustmentId}}",
+                "approve"
+              ]
+            },
+            "description": "credits:adjust. Not by the person who asked."
+          }
+        },
+        {
+          "name": "Decline adjustment",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/platform/credits/adjustments/{{adjustmentId}}/decline",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "credits",
+                "adjustments",
+                "{{adjustmentId}}",
+                "decline"
+              ]
+            },
+            "description": "credits:adjust."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Platform Admin - Adverts",
+      "item": [
+        {
+          "name": "Review queue",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/platform/adverts/review?view=waiting",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "adverts",
+                "review"
+              ],
+              "query": [
+                {
+                  "key": "view",
+                  "value": "waiting",
+                  "description": "waiting (default) or live: approved adverts not yet ended"
+                }
+              ]
+            },
+            "description": "ads:review. Waiting: oldest first. Live (?view=live): approved, not ended, soonest first."
+          }
+        },
+        {
+          "name": "Advert detail",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/platform/adverts/{{advertId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "adverts",
+                "{{advertId}}"
+              ]
+            },
+            "description": "ads:review."
+          }
+        },
+        {
+          "name": "Approve",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/platform/adverts/{{advertId}}/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "adverts",
+                "{{advertId}}",
+                "approve"
+              ]
+            },
+            "description": "ads:review."
+          }
+        },
+        {
+          "name": "Needs changes",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/adverts/{{advertId}}/needs-changes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "adverts",
+                "{{advertId}}",
+                "needs-changes"
+              ]
+            },
+            "description": "ads:review. The church keeps its days.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"Please remove the promise words.\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Reject",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/adverts/{{advertId}}/reject",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "adverts",
+                "{{advertId}}",
+                "reject"
+              ]
+            },
+            "description": "ads:review. Every credit back.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"Promises wealth in return for seed.\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Stop",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/adverts/{{advertId}}/stop",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "adverts",
+                "{{advertId}}",
+                "stop"
+              ]
+            },
+            "description": "ads:review. Approved adverts; days from today on come back.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"The event was cancelled.\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Ad places",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/platform/ad-settings/places",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "ad-settings",
+                "places"
+              ]
+            },
+            "description": "ads:review."
+          }
+        },
+        {
+          "name": "Edit ad place",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/ad-settings/places/V1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "ad-settings",
+                "places",
+                "V1"
+              ]
+            },
+            "description": "ads:manage.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"creditsPerDay\": 20,\n  \"weekendPremiumPct\": 25\n}"
+            }
+          }
+        },
+        {
+          "name": "Ad packages",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/platform/ad-settings/packages",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "ad-settings",
+                "packages"
+              ]
+            },
+            "description": "ads:review."
+          }
+        },
+        {
+          "name": "Edit ad package",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/ad-settings/packages/standard",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "ad-settings",
+                "packages",
+                "standard"
+              ]
+            },
+            "description": "ads:manage.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"radiusKm\": 10\n}"
+            }
+          }
+        },
+        {
+          "name": "Terms versions",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/platform/ad-settings/terms",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "ad-settings",
+                "terms"
+              ]
+            },
+            "description": "ads:review."
+          }
+        },
+        {
+          "name": "Publish terms version",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/ad-settings/terms",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "ad-settings",
+                "terms"
+              ]
+            },
+            "description": "ads:manage. Advertisers accept it again on their next advert.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"url\": \"https://discuva.org/discover/terms\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Platform Admin - Connections",
+      "item": [
+        {
+          "name": "Connection problems across churches",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/platform/connections?kind=email&search=&page=1&limit=25",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "connections"
+              ],
+              "query": [
+                {
+                  "key": "kind",
+                  "value": "email",
+                  "disabled": true
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "25",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "tenants:read. Failing and warning connections across churches, newest failure first, with church name, what's paused and reminders sent. Paginated (limit max 100)."
+          }
+        },
+        {
+          "name": "Connection summary",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/platform/connections/summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "connections",
+                "summary"
+              ]
+            },
+            "description": "tenants:read. Counts of working, failing and warning connections, plus providers failing for many churches at once (outages)."
+          }
+        },
+        {
+          "name": "Remind church now",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/platform/connections/:id/remind",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "connections",
+                ":id",
+                "remind"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "tenants:write. Emails and pushes the church's owners and admins about this connection now. Returns { sent: false } if it's working."
+          }
+        }
+      ]
+    },
+    {
       "name": "Member Directory",
       "description": "Opt-in professional/business discoverability — members search each other by name, occupation, business, or skills. Gated on module `member_directory` (tenant admin toggle), Pro plan (`PlanFeature.MEMBER_DIRECTORY`), and JwtAuthGuard for the member-facing routes / AdminGuard (MEMBER_DIRECTORY_READ) for the analytics route.",
       "item": [
@@ -5898,7 +6682,7 @@
                 }
               ]
             },
-            "description": "ADMIN only. Cannot delete past events."
+            "description": "ADMIN only. Cannot delete past events. 409 when tickets, planned visits or adverts are attached: cancel the event instead."
           },
           "response": [
             {
@@ -5912,6 +6696,124 @@
               "status": "Not Found",
               "code": 404,
               "body": "{\n  \"statusCode\": 404,\n  \"message\": \"Event not found\"\n}"
+            },
+            {
+              "name": "409 Conflict",
+              "status": "Conflict",
+              "code": 409,
+              "body": "{\n  \"statusCode\": 409,\n  \"message\": \"This event has 42 ticket orders, 7 planned visits, so it can't be deleted. Cancel it instead: everyone is told and your records stay.\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Cancel Event Preview",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}/cancel-preview?scope=date",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events",
+                "{{eventId}}",
+                "cancel-preview"
+              ],
+              "query": [
+                {
+                  "key": "scope",
+                  "value": "date"
+                }
+              ],
+              "variable": [
+                {
+                  "key": "eventId",
+                  "value": "{{eventId}}"
+                }
+              ]
+            },
+            "description": "ADMIN (events:write). Who cancelling would tell and what happens to ticket money, planned visits and adverts. scope=date (default) or following (this and later dates of a repeating event)."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"event\": {\n    \"id\": \"uuid\",\n    \"name\": \"Youth Conference 2026\",\n    \"startTime\": \"2026-12-13T09:00:00.000Z\",\n    \"repeats\": false,\n    \"onDiscover\": true\n  },\n  \"dates\": 1,\n  \"paidOrders\": 35,\n  \"paidMinor\": 35000000,\n  \"currency\": \"NGN\",\n  \"freeOrders\": 7,\n  \"plannedVisits\": 7,\n  \"adverts\": {\n    \"adverts\": 1,\n    \"credits\": 90\n  },\n  \"members\": 120,\n  \"serving\": 4,\n  \"programme\": 3,\n  \"departments\": 1,\n  \"told\": 169,\n  \"nobodyToTell\": false\n}"
+            }
+          ]
+        },
+        {
+          "name": "Cancel Event",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events",
+                "{{eventId}}",
+                "cancel"
+              ],
+              "variable": [
+                {
+                  "key": "eventId",
+                  "value": "{{eventId}}"
+                }
+              ]
+            },
+            "description": "ADMIN (events:write). Cancels the event (scope following: this and later dates, and stops the series). Ticket holders and planned visitors are emailed, members get a push (and an email with emailMembers), adverts stop with unused credits returned, and every reminder for it stops.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"The venue is no longer available on this date.\",\n  \"scope\": \"date\",\n  \"emailMembers\": false\n}"
+            }
+          },
+          "response": [
+            {
+              "name": "201 Created",
+              "status": "Created",
+              "code": 201,
+              "body": "{\n  \"cancelled\": 1,\n  \"told\": 169,\n  \"toRefund\": 35\n}"
+            },
+            {
+              "name": "400 Already cancelled",
+              "status": "Bad Request",
+              "code": 400,
+              "body": "{\n  \"statusCode\": 400,\n  \"message\": \"This event is already cancelled.\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Cancelled Events With Refunds Due",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/events/cancelled/refunds-due",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events",
+                "cancelled",
+                "refunds-due"
+              ]
+            },
+            "description": "ADMIN (events:read). Cancelled events whose paid ticket orders aren't all marked refunded yet (at most 20)."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "[\n  {\n    \"id\": \"uuid\",\n    \"name\": \"Youth Conference 2026\",\n    \"startTime\": \"2026-12-13T09:00:00.000Z\",\n    \"toRefund\": 23\n  }\n]"
             }
           ]
         },
@@ -22795,6 +23697,26 @@
             }
           },
           "response": []
+        },
+        {
+          "name": "Ticket payment webhook",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/webhooks/tickets/{{tenantId}}/paystack",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "webhooks",
+                "tickets",
+                "{{tenantId}}",
+                "paystack"
+              ]
+            },
+            "description": "Called by the church's own gateway (Paystack, Flutterwave, Korapay, Stripe, Monnify) for ticket payments. Verified against the tickets account, then the giving account. Only TKT- references are handled."
+          }
         }
       ]
     },
@@ -25300,6 +26222,169 @@
             "description": "FOLLOW_UP_READ. The same report as a branded PDF download."
           },
           "response": []
+        },
+        {
+          "name": "Expected visitors",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/follow-up/expected-visitors?view=open&page=1&days=14",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "follow-up",
+                "expected-visitors"
+              ],
+              "query": [
+                {
+                  "key": "view",
+                  "value": "open"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "days",
+                  "value": "14"
+                }
+              ]
+            },
+            "description": "FOLLOW_UP_READ. 20 a page. view: open (default), requests, came, expired, cancelled. days narrows Expected and Join requests to the next N days; eventId to one event."
+          }
+        },
+        {
+          "name": "Expected visitors summary",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/follow-up/expected-visitors/summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "follow-up",
+                "expected-visitors",
+                "summary"
+              ]
+            },
+            "description": "FOLLOW_UP_READ. This month's planned visits and how many came, plus open visits and group requests."
+          }
+        },
+        {
+          "name": "They came",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/follow-up/expected-visitors/{{visitId}}/came",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "follow-up",
+                "expected-visitors",
+                "{{visitId}}",
+                "came"
+              ]
+            },
+            "description": "FOLLOW_UP_WRITE. Records them as a first-timer from the Discuva listing. phone is needed only if the visitor gave none.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"08030000000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Answer a join request",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/follow-up/expected-visitors/{{visitId}}/decision",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "follow-up",
+                "expected-visitors",
+                "{{visitId}}",
+                "decision"
+              ]
+            },
+            "description": "FOLLOW_UP_WRITE. Groups only, before the date. Yes emails the address; no sends a kind note.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"accept\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Delete an expected visitor",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/follow-up/expected-visitors/{{visitId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "follow-up",
+                "expected-visitors",
+                "{{visitId}}"
+              ]
+            },
+            "description": "FOLLOW_UP_WRITE. For fake visits. Nobody is emailed."
+          }
+        },
+        {
+          "name": "Expected visitors events",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/follow-up/expected-visitors/events",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "follow-up",
+                "expected-visitors",
+                "events"
+              ]
+            },
+            "description": "FOLLOW_UP_READ. Events people planned to attend, for the Event filter."
+          }
         }
       ]
     },
@@ -29855,6 +30940,1500 @@
               "body": "[\n  {\n    \"key\": \"sunday_school\",\n    \"enabled\": true,\n    \"displayName\": \"Sunday School\"\n  },\n  {\n    \"key\": \"evangelism\",\n    \"enabled\": false,\n    \"displayName\": \"Evangelism\"\n  }\n]"
             }
           ]
+        }
+      ]
+    },
+    {
+      "name": "Connections (Admin)",
+      "item": [
+        {
+          "name": "List connections",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/connections",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "connections"
+              ]
+            },
+            "description": "Admin (COMMUNICATION_PROVIDERS_READ). Every connection the church has set up (email, giving payments, SMS, connected social accounts, YouTube; missing ones as not_connected) with state (working, warning, failing, provider_down, not_connected), problem, effect (what's paused), lastSuccessAt, lastFailureAt, failingSince, expiresAt."
+          }
+        },
+        {
+          "name": "Connection problems",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/connections/problems",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "connections",
+                "problems"
+              ]
+            },
+            "description": "Admin (COMMUNICATION_PROVIDERS_READ). Only connections that are failing or need attention soon, for the admin portal banner."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Event Tickets (Admin)",
+      "item": [
+        {
+          "name": "Tickets tab",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}/tickets",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events",
+                "{{eventId}}",
+                "tickets"
+              ]
+            },
+            "description": "events:read. Settings, ticket types, sales so far, latest buyers and what selling needs (payment, email, SMS, plan)."
+          }
+        },
+        {
+          "name": "Update ticket settings",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}/tickets/settings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events",
+                "{{eventId}}",
+                "tickets",
+                "settings"
+              ]
+            },
+            "description": "events:write. Turn sales on or off, whole-event limit, refund policy, self check-in (off/free/all), Finance fund.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"selling\": true,\n  \"eventLimit\": 300,\n  \"refundPolicy\": \"Refunds up to 48 hours before the event.\",\n  \"selfCheckin\": \"off\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Add ticket type",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}/tickets/types",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events",
+                "{{eventId}}",
+                "tickets",
+                "types"
+              ]
+            },
+            "description": "events:write. Up to 20 per event; priceMinor 0 is a free registration.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Regular\",\n  \"note\": \"Open seating\",\n  \"priceMinor\": 500000,\n  \"quantity\": 200,\n  \"maxPerOrder\": 10,\n  \"lowAt\": 20,\n  \"lowNotify\": true,\n  \"lowShowBuyers\": true\n}"
+            }
+          }
+        },
+        {
+          "name": "Edit ticket type",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}/tickets/types/{{ticketTypeId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events",
+                "{{eventId}}",
+                "tickets",
+                "types",
+                "{{ticketTypeId}}"
+              ]
+            },
+            "description": "events:write. Price can't change once sold; quantity can't go below sold.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantity\": 250\n}"
+            }
+          }
+        },
+        {
+          "name": "Remove ticket type",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}/tickets/types/{{ticketTypeId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events",
+                "{{eventId}}",
+                "tickets",
+                "types",
+                "{{ticketTypeId}}"
+              ]
+            },
+            "description": "events:write. Deletes an unsold type; a sold one is only taken off sale."
+          }
+        },
+        {
+          "name": "Transactions",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}/tickets/orders?status=paid&search=&page=1&limit=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events",
+                "{{eventId}}",
+                "tickets",
+                "orders"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "paid"
+                },
+                {
+                  "key": "search",
+                  "value": ""
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "events:read. Paginated, newest first."
+          }
+        },
+        {
+          "name": "Transactions CSV",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}/tickets/orders.csv",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events",
+                "{{eventId}}",
+                "tickets",
+                "orders.csv"
+              ]
+            },
+            "description": "events:read. CSV download of every order (up to 5,000)."
+          }
+        },
+        {
+          "name": "Mark refunded",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}/tickets/orders/{{ticketOrderId}}/refunded",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events",
+                "{{eventId}}",
+                "tickets",
+                "orders",
+                "{{ticketOrderId}}",
+                "refunded"
+              ]
+            },
+            "description": "events:write. After refunding in the gateway's dashboard; puts the places back on sale."
+          }
+        },
+        {
+          "name": "Message history",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}/tickets/messages",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events",
+                "{{eventId}}",
+                "tickets",
+                "messages"
+              ]
+            },
+            "description": "events:write. Last 20 messages with counts per channel."
+          }
+        },
+        {
+          "name": "Message audience",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}/tickets/messages/audience?who=all&kind=update",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events",
+                "{{eventId}}",
+                "tickets",
+                "messages",
+                "audience"
+              ],
+              "query": [
+                {
+                  "key": "who",
+                  "value": "all"
+                },
+                {
+                  "key": "kind",
+                  "value": "update"
+                }
+              ]
+            },
+            "description": "events:write. People reached in total and by email, SMS and push."
+          }
+        },
+        {
+          "name": "Message buyers",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}/tickets/messages",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events",
+                "{{eventId}}",
+                "tickets",
+                "messages"
+              ]
+            },
+            "description": "events:write. Sends through the church's own email and SMS, and push for app users. Promotions only to buyers who agreed.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"who\": \"all\",\n  \"kind\": \"change\",\n  \"channels\": [\n    \"email\",\n    \"sms\",\n    \"push\"\n  ],\n  \"subject\": \"change of time\",\n  \"body\": \"Doors now open at 6:00 pm, not 6:30.\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Send me a test",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}/tickets/messages/test",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events",
+                "{{eventId}}",
+                "tickets",
+                "messages",
+                "test"
+              ]
+            },
+            "description": "events:write. The email alone, to you.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"who\": \"all\",\n  \"kind\": \"change\",\n  \"channels\": [\n    \"email\"\n  ],\n  \"subject\": \"change of time\",\n  \"body\": \"Doors now open at 6:00 pm, not 6:30.\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Door: counts",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}/tickets/door",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events",
+                "{{eventId}}",
+                "tickets",
+                "door"
+              ]
+            },
+            "description": "tickets:check_in. The event and how many are in of how many tickets."
+          }
+        },
+        {
+          "name": "Door: look up",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}/tickets/door/lookup?q=TKT-NW-7K4Q",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events",
+                "{{eventId}}",
+                "tickets",
+                "door",
+                "lookup"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "TKT-NW-7K4Q"
+                }
+              ]
+            },
+            "description": "tickets:check_in. Exact TKT- code (scan) or search by name, email or code."
+          }
+        },
+        {
+          "name": "Door: check in",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}/tickets/door/{{ticketOrderId}}/check-in",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events",
+                "{{eventId}}",
+                "tickets",
+                "door",
+                "{{ticketOrderId}}",
+                "check-in"
+              ]
+            },
+            "description": "tickets:check_in. count is optional; default everyone still to come on the ticket.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"count\": 3\n}"
+            }
+          }
+        },
+        {
+          "name": "Open doors",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/tickets/doors",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tickets",
+                "doors"
+              ]
+            },
+            "description": "tickets:check_in. Ticketed events whose door is open now, with counts."
+          }
+        },
+        {
+          "name": "Ticket income report",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/finance/reports/ticket-income?fromDate=2026-11-01&toDate=2026-11-30",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "finance",
+                "reports",
+                "ticket-income"
+              ],
+              "query": [
+                {
+                  "key": "fromDate",
+                  "value": "2026-11-01"
+                },
+                {
+                  "key": "toDate",
+                  "value": "2026-11-30"
+                }
+              ]
+            },
+            "description": "Finance plan, finance:report. Ticket money paid, fees, refunds and net, by fund and by event, in the church's own days. Nothing is posted to the journal."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Door Check-in (Member app)",
+      "item": [
+        {
+          "name": "Open doors",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/door/events",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "door",
+                "events"
+              ]
+            },
+            "description": "Workers in a department with Event door check-in. Ticketed events from 3 hours before the start until the end, with counts."
+          }
+        },
+        {
+          "name": "Door: counts",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/door/events/{{eventId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "door",
+                "events",
+                "{{eventId}}"
+              ]
+            },
+            "description": "Event door check-in workers."
+          }
+        },
+        {
+          "name": "Door: look up",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/door/events/{{eventId}}/lookup?q=Ada",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "door",
+                "events",
+                "{{eventId}}",
+                "lookup"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "Ada"
+                }
+              ]
+            },
+            "description": "Event door check-in workers."
+          }
+        },
+        {
+          "name": "Door: check in",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/door/events/{{eventId}}/orders/{{ticketOrderId}}/check-in",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "door",
+                "events",
+                "{{eventId}}",
+                "orders",
+                "{{ticketOrderId}}",
+                "check-in"
+              ]
+            },
+            "description": "Event door check-in workers.",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Discuva Credits (Admin)",
+      "item": [
+        {
+          "name": "Credits page",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/credits?page=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "credits"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                }
+              ]
+            },
+            "description": "billing:read. Balance (paid + welcome), packs on sale and history."
+          }
+        },
+        {
+          "name": "Buy a credit pack",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/credits/checkout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "credits",
+                "checkout"
+              ]
+            },
+            "description": "billing:write. Verified churches only. Credits arrive after the webhook and a direct check with the provider.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"packId\": \"{{creditPackId}}\",\n  \"successUrl\": \"https://grace.discuva.org/credits?paid=1\",\n  \"cancelUrl\": \"https://grace.discuva.org/credits\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Adverts (Admin)",
+      "item": [
+        {
+          "name": "Promote an event",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/adverts/events/{{eventId}}/promote",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "adverts",
+                "events",
+                "{{eventId}}",
+                "promote"
+              ]
+            },
+            "description": "events:write. Event, packages with their quotes, places, balance, current terms and rules."
+          }
+        },
+        {
+          "name": "Quote",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/adverts/quote",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "adverts",
+                "quote"
+              ]
+            },
+            "description": "events:write. Server-side price; sold-out days are left out.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eventId\": \"{{eventId}}\",\n  \"packageKey\": \"standard\",\n  \"headline\": \"An evening of praise\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Submit advert",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/adverts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "adverts"
+              ]
+            },
+            "description": "billing:write. Spends credits at once; needs the current terms version. `termsVersion` and `acceptTerms` are needed only until the church has accepted the current Discover terms; sending them records the acceptance.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eventId\": \"{{eventId}}\",\n  \"packageKey\": \"standard\",\n  \"headline\": \"An evening of praise\",\n  \"termsVersion\": 1,\n  \"acceptTerms\": true\n}"
+            }
+          }
+        },
+        {
+          "name": "My adverts",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/adverts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "adverts"
+              ]
+            },
+            "description": "events:read. Latest 50."
+          }
+        },
+        {
+          "name": "Cancel advert",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/adverts/{{advertId}}/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "adverts",
+                "{{advertId}}",
+                "cancel"
+              ]
+            },
+            "description": "billing:write. Every credit back if more than the cancel window before the first day."
+          }
+        },
+        {
+          "name": "Resubmit after changes",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/adverts/{{advertId}}/resubmit",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "adverts",
+                "{{advertId}}",
+                "resubmit"
+              ]
+            },
+            "description": "events:write. Only after Needs changes.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"headline\": \"An evening of praise and prayer\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Discover (Admin)",
+      "item": [
+        {
+          "name": "Get Discover listing settings",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/discover-listing",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "discover-listing"
+              ]
+            },
+            "description": "Admin (CHURCH_PROFILE_WRITE). Whether Discover is on, whether the church is listed and why not (notListedReason: DISCOVER_OFF, NOT_VERIFIED, NOT_ACTIVE, TYPE_NOT_LISTED, SWITCHED_OFF), staff hide, open repeating services with their tick and note, published pages, chosen page, town, region, visit expiry days, and a live preview of the listing row. Also `terms` ({ version, url, accepted, needed }) for the Discover terms banner."
+          }
+        },
+        {
+          "name": "Update Discover listing settings",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/discover-listing",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "discover-listing"
+              ]
+            },
+            "description": "Admin (CHURCH_PROFILE_WRITE). Any field is optional. `listed` is owners only (403 otherwise). `pageId` must be a published page (400 otherwise). Notes are trimmed to 120 characters. visitExpiryDays 1–30. Rebuilds the listing straight away and returns the same view as GET.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"listed\": true,\n  \"hiddenSeries\": [\n    \"{{seriesId}}\"\n  ],\n  \"seriesNotes\": {\n    \"{{seriesId}}\": \"Interpreted in Yoruba\"\n  },\n  \"pageId\": \"{{pageId}}\",\n  \"town\": \"Opebi\",\n  \"region\": \"Lagos\",\n  \"visitExpiryDays\": 7,\n  \"posterStyle\": \"plum\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Event Discover settings",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}/discover",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events",
+                "{{eventId}}",
+                "discover"
+              ]
+            },
+            "description": "EVENTS_WRITE. Show on Discover, poster and guest ministers for one event."
+          }
+        },
+        {
+          "name": "Save event Discover settings",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}/discover",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events",
+                "{{eventId}}",
+                "discover"
+              ]
+            },
+            "description": "EVENTS_WRITE. Replaces the ministers list in order (max 12). Refused for events not open to everyone.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"showOnDiscover\": true,\n  \"ministers\": [\n    {\n      \"name\": \"Minister Ada Eze\",\n      \"role\": \"MUSIC_MINISTER\",\n      \"link\": \"https://youtube.com/@adaeze\"\n    },\n    {\n      \"name\": \"Pastor Kunle Adeyemi\",\n      \"role\": \"SPEAKER\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Upload event poster",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "poster",
+                  "type": "file",
+                  "src": ""
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}/discover/poster",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events",
+                "{{eventId}}",
+                "discover",
+                "poster"
+              ]
+            },
+            "description": "EVENTS_WRITE. Image only. Replaces and deletes the previous poster."
+          }
+        },
+        {
+          "name": "Remove event poster",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}/discover/poster",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events",
+                "{{eventId}}",
+                "discover",
+                "poster"
+              ]
+            },
+            "description": "EVENTS_WRITE."
+          }
+        },
+        {
+          "name": "Upload minister photo",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "photo",
+                  "type": "file",
+                  "src": ""
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}/discover/minister-photo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "events",
+                "{{eventId}}",
+                "discover",
+                "minister-photo"
+              ]
+            },
+            "description": "EVENTS_WRITE. Returns photoUrl and photoPublicId to include in the next save."
+          }
+        },
+        {
+          "name": "Discover insights",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/discover-listing/insights?month=2026-11",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "discover-listing",
+                "insights"
+              ],
+              "query": [
+                {
+                  "key": "month",
+                  "value": "2026-11"
+                }
+              ]
+            },
+            "description": "church_profile:write. Views, planned visits, came, tickets, weekly views and advert results; free plans get this month's totals only."
+          }
+        },
+        {
+          "name": "Discover terms status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/discover-terms",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "discover-terms"
+              ]
+            },
+            "description": "Any admin. The current Discover terms ({ version, url }), the church's latest acceptance ({ version, acceptedAt, acceptedByName } or null) and `needed` (false until the console publishes terms)."
+          }
+        },
+        {
+          "name": "Accept Discover terms",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/discover-terms/accept",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "discover-terms",
+                "accept"
+              ]
+            },
+            "description": "Accept the current Discover terms for the church, once per version. `via`: listing (owners only), tickets (events:write), giving (tithe:write), advert (billing:write), banner (church_profile:write); owners may always accept. Old version → 409 DISCOVER_TERMS_REQUIRED. Showing the listing, starting ticket sales and switching on public giving return the same 409 until accepted.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": 1,\n  \"via\": \"tickets\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Discover (Public)",
+      "item": [
+        {
+          "name": "Search Discover",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/discover?q=grace&type=church&lat=6.6&lng=3.35&page=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "discover"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "grace"
+                },
+                {
+                  "key": "type",
+                  "value": "church"
+                },
+                {
+                  "key": "lat",
+                  "value": "6.6"
+                },
+                {
+                  "key": "lng",
+                  "value": "3.35"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                }
+              ]
+            },
+            "description": "No sign-in. 20 listings a page. q matches name or town; type church or group; lat and lng together sort by distance within 100 km and add distanceKm. 404 while Discover is off. Cached 5 minutes."
+          }
+        },
+        {
+          "name": "Discover map pins",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/discover/map?south=6.4&west=3.2&north=6.8&east=3.6&type=church",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "discover",
+                "map"
+              ],
+              "query": [
+                {
+                  "key": "south",
+                  "value": "6.4"
+                },
+                {
+                  "key": "west",
+                  "value": "3.2"
+                },
+                {
+                  "key": "north",
+                  "value": "6.8"
+                },
+                {
+                  "key": "east",
+                  "value": "3.6"
+                },
+                {
+                  "key": "type",
+                  "value": "church"
+                }
+              ]
+            },
+            "description": "No sign-in. Up to 200 pins inside the visible map area."
+          }
+        },
+        {
+          "name": "Discover listing",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/discover/{{churchAddress}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "discover",
+                "{{churchAddress}}"
+              ]
+            },
+            "description": "No sign-in. One listing with all its meeting times. 404 when it isn't listed."
+          }
+        },
+        {
+          "name": "Discover sitemap",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/discover/sitemap",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "discover",
+                "sitemap"
+              ]
+            },
+            "description": "No sign-in. Every listed address with its last update, for the website's sitemap."
+          }
+        },
+        {
+          "name": "Discover available",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/discover/available",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "discover",
+                "available"
+              ]
+            },
+            "description": "No sign-in. { on: true } only when Discover is open to everyone; the website shows it in its menu then."
+          }
+        },
+        {
+          "name": "Plan a visit",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/discover/{{churchAddress}}/visits",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "discover",
+                "{{churchAddress}}",
+                "visits"
+              ]
+            },
+            "description": "No sign-in, 5 an hour per IP. Churches: an expected visit and a confirmation email. Groups: a join request for the leaders. `website` is a hidden bot trap and must be empty. For Plan to attend, send eventId instead of date. A phone without a country code is read as a number in the church's own country.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Tolu Adebayo\",\n  \"email\": \"tolu@example.com\",\n  \"phone\": \"08030000000\",\n  \"date\": \"2026-11-22\",\n  \"seriesId\": \"{{seriesId}}\",\n  \"time\": \"08:00\",\n  \"website\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "View a planned visit",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/discover/visits/{{visitToken}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "discover",
+                "visits",
+                "{{visitToken}}"
+              ]
+            },
+            "description": "No sign-in. The visitor's own link from their emails."
+          }
+        },
+        {
+          "name": "Cancel a planned visit",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/discover/visits/{{visitToken}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "discover",
+                "visits",
+                "{{visitToken}}"
+              ]
+            },
+            "description": "No sign-in. Cancels an open visit and its booked emails."
+          }
+        },
+        {
+          "name": "Events near me",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/discover/events?q=worship&lat=6.6&lng=3.35&from=2026-11-20T00:00:00Z&to=2026-11-23T00:00:00Z&includeServices=true",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "discover",
+                "events"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "worship"
+                },
+                {
+                  "key": "lat",
+                  "value": "6.6"
+                },
+                {
+                  "key": "lng",
+                  "value": "3.35"
+                },
+                {
+                  "key": "from",
+                  "value": "2026-11-20T00:00:00Z"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-11-23T00:00:00Z"
+                },
+                {
+                  "key": "includeServices",
+                  "value": "true"
+                },
+                {
+                  "key": "church",
+                  "value": "grace",
+                  "description": "Optional: a church's address; only its events (the church page's See all).",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "No sign-in. Public upcoming events, soonest first. from/to are the visitor's window (max 62 days). includeServices adds nearby churches' next regular service on page 1."
+          }
+        },
+        {
+          "name": "Discover event",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/discover/events/{{eventId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "discover",
+                "events",
+                "{{eventId}}"
+              ]
+            },
+            "description": "No sign-in. One public event with all its ministers."
+          }
+        },
+        {
+          "name": "Event tickets",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/discover/events/{{eventId}}/tickets",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "discover",
+                "events",
+                "{{eventId}}",
+                "tickets"
+              ]
+            },
+            "description": "Public. Ticket types, places left, running-low label, and whether sales are open (block: NOT_SELLING, EMAIL_NOT_READY, NOT_ON_PLAN, PAYMENTS_NOT_READY)."
+          }
+        },
+        {
+          "name": "Buy tickets",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/discover/events/{{eventId}}/tickets",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "discover",
+                "events",
+                "{{eventId}}",
+                "tickets"
+              ]
+            },
+            "description": "Public, 10 per hour. Holds the places and returns the church's checkout URL (null for free registrations), the TKT- reference and the ticket link token.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Ada Okafor\",\n  \"email\": \"ada@example.com\",\n  \"phone\": \"08030000001\",\n  \"items\": [\n    {\n      \"ticketTypeId\": \"{{ticketTypeId}}\",\n      \"quantity\": 2\n    }\n  ],\n  \"keepInTouch\": true\n}"
+            }
+          }
+        },
+        {
+          "name": "View my ticket",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/discover/tickets/{{ticketToken}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "discover",
+                "tickets",
+                "{{ticketToken}}"
+              ]
+            },
+            "description": "Public. The buyer's ticket from the link in their email."
+          }
+        },
+        {
+          "name": "Stop promotions",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/discover/tickets/{{ticketToken}}/stop-promotions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "discover",
+                "tickets",
+                "{{ticketToken}}",
+                "stop-promotions"
+              ]
+            },
+            "description": "Public. Unsubscribes this email from the church's promotions; event updates still arrive."
+          }
+        },
+        {
+          "name": "Self check-in",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/discover/tickets/{{ticketToken}}/check-in",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "discover",
+                "tickets",
+                "{{ticketToken}}",
+                "check-in"
+              ]
+            },
+            "description": "Public, 20 per hour. Only when the church allows it; at the venue (within 250 m) or with the venue code; from 1 hour before the start until the end.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"latitude\": 6.6018,\n  \"longitude\": 3.3515,\n  \"accuracy\": 25\n}"
+            }
+          }
+        },
+        {
+          "name": "Discover featured adverts",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/discover/featured?lat=6.6&lng=3.35",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "discover",
+                "featured"
+              ],
+              "query": [
+                {
+                  "key": "lat",
+                  "value": "6.6"
+                },
+                {
+                  "key": "lng",
+                  "value": "3.35"
+                },
+                {
+                  "key": "exclude",
+                  "value": "",
+                  "description": "Event being viewed (optional)",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Public. { places: { V1: [...] }, credit: { on, days } }. Approved adverts showing today whose reach covers the point. Cached 5 minutes."
+          }
+        },
+        {
+          "name": "Discover page seen",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/discover/seen",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "discover",
+                "seen"
+              ]
+            },
+            "description": "Public. Counts a listing or event view, adverts shown and the one tapped, in Redis only. 204.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event\": \"11111111-1111-4111-8111-111111111111\",\n  \"shown\": [\n    \"22222222-2222-4222-8222-222222222222\"\n  ],\n  \"tapped\": \"22222222-2222-4222-8222-222222222222\"\n}"
+            }
+          }
         }
       ]
     },
@@ -40433,7 +43012,7 @@
                 "giving-providers"
               ]
             },
-            "description": "TITHE_READ. Returns { tenantId, catalog, ownConfigs } — catalog is the platform-wide vendor list (paystack, flutterwave, kora, stripe), ownConfigs is this tenant's own BYOK config summary for each configured one (never includes credentials). tenantId lets the frontend build this tenant's own webhook URL ({apiHost}/v1/webhooks/giving/:tenantId/:provider, no subdomain) to hand to the payment provider's dashboard."
+            "description": "TITHE_READ. Returns { tenantId, catalog, ownConfigs } — catalog is the platform-wide vendor list (paystack, flutterwave, kora, stripe), ownConfigs is this tenant's own BYOK config summary for each configured one (never includes credentials). tenantId lets the frontend build this tenant's own webhook URL ({apiHost}/v1/webhooks/giving/:tenantId/:provider, no subdomain) to hand to the payment provider's dashboard. Each config includes purpose (giving | tickets); ticketsAccount says whether tickets use the giving account or a separate one."
           },
           "response": [
             {
@@ -40443,6 +43022,26 @@
               "body": "{\n  \"tenantId\": \"3f9e2b41-7a2c-4e11-9c3d-8a1f6b2e0d55\",\n  \"catalog\": [\n    { \"id\": \"paystack\", \"name\": \"Paystack\", \"isActive\": true },\n    { \"id\": \"flutterwave\", \"name\": \"Flutterwave\", \"isActive\": true },\n    { \"id\": \"kora\", \"name\": \"Korapay\", \"isActive\": true },\n    { \"id\": \"stripe\", \"name\": \"Stripe\", \"isActive\": true }\n  ],\n  \"ownConfigs\": [\n    { \"providerId\": \"paystack\", \"providerName\": \"Paystack\", \"isActive\": true }\n  ]\n}"
             }
           ]
+        },
+        {
+          "name": "Use Giving Account for Tickets",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/finance/giving-providers/tickets/use-giving",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "finance",
+                "giving-providers",
+                "tickets",
+                "use-giving"
+              ]
+            },
+            "description": "Phase 5.2, tithe:write. Switches off any separate tickets account so ticket sales go through the giving account. Saved ticket keys are kept."
+          }
         },
         {
           "name": "Set Giving Provider Credentials",
@@ -40486,6 +43085,53 @@
           ]
         },
         {
+          "name": "Set Tickets Account Credentials",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/finance/giving-providers/paystack?purpose=tickets",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "finance",
+                "giving-providers",
+                "paystack"
+              ],
+              "query": [
+                {
+                  "key": "purpose",
+                  "value": "tickets"
+                }
+              ]
+            },
+            "description": "Phase 5.2. Same as the giving version but for a separate event-tickets account (purpose=tickets). One tickets account can be active; with none active, tickets use the giving account.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"credentials\": {\n    \"secretKey\": \"sk_live_xxxxxxxxxxxx\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"providerId\": \"paystack\",\n  \"providerName\": \"Paystack\",\n  \"isActive\": true\n}"
+            }
+          ]
+        },
+        {
           "name": "Set Giving Provider Active",
           "request": {
             "method": "PATCH",
@@ -40507,6 +43153,46 @@
               ]
             },
             "description": "TITHE_WRITE. Enable/disable an already-configured provider without touching its stored credentials. Enabling deactivates any other provider already active for this tenant.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isActive\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Set Tickets Account Active",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/finance/giving-providers/paystack?purpose=tickets",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "finance",
+                "giving-providers",
+                "paystack"
+              ],
+              "query": [
+                {
+                  "key": "purpose",
+                  "value": "tickets"
+                }
+              ]
+            },
+            "description": "Phase 5.2. Same as the giving version but for a separate event-tickets account (purpose=tickets). One tickets account can be active; with none active, tickets use the giving account.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"isActive\": true\n}",
@@ -45713,6 +48399,51 @@
           "response": []
         },
         {
+          "name": "Change Address Before Approval",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{platformAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/platform/tenants/{{platformTenantId}}/address",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "tenants",
+                "{{platformTenantId}}",
+                "address"
+              ]
+            },
+            "description": "TENANTS_WRITE. Only while the request waits for approval (409 otherwise). Keeps the type's prefix (ngo- for NGOs, grp- for communities), checked like sign-up. Logs ADDRESS_CHANGED and emails the requester unless notify is false. Returns { subdomain, notified }.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"subdomain\": \"worldwidegospelkumasi\",\n  \"notify\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
           "name": "Approve Tenant (Release Held Signup)",
           "request": {
             "method": "PATCH",
@@ -47168,6 +49899,39 @@
             "description": "Platform admin (tenants:read). The whole tree with paths, level names and member counts, plus the last 20 moves. No members' details."
           },
           "response": []
+        },
+        {
+          "name": "Set Discover switch",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/platform/settings/discover_mode",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "platform",
+                "settings",
+                "discover_mode"
+              ]
+            },
+            "description": "Platform admin (BILLING_WRITE). 0 off, 1 test churches (DISCUVA_ACCOUNT_TEST_TENANTS), 2 everyone. Raising it queues one listing build per eligible church; lowering it queues nothing and keeps existing rows.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"value\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
         }
       ]
     },
@@ -47713,7 +50477,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/v1/signup/subdomain-availability?subdomain=grace-chapel",
+              "raw": "{{baseUrl}}/v1/signup/subdomain-availability?subdomain=ngo-hopecare&orgType=MINISTRY",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -47725,7 +50489,12 @@
               "query": [
                 {
                   "key": "subdomain",
-                  "value": "grace-chapel"
+                  "value": "ngo-hopecare"
+                },
+                {
+                  "key": "orgType",
+                  "value": "MINISTRY",
+                  "description": "Optional. CHURCH, MINISTRY (ngo- prefix) or GROUP (grp- prefix). Without it, the plain church shape."
                 }
               ]
             },
@@ -50501,6 +53270,305 @@
                 }
               }
             }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Public Giving",
+      "item": [
+        {
+          "name": "Public Giving Page",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/discover/give/{{subdomain}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "discover",
+                "give",
+                "{{subdomain}}"
+              ]
+            },
+            "description": "Public. What the church's public giving page shows. on:false when switched off, unverified or with no options shown; paused:true shows bank details instead."
+          },
+          "response": [
+            {
+              "name": "OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"church\": {\n    \"name\": \"Grace Chapel\",\n    \"address\": \"grace\",\n    \"logoUrl\": null\n  },\n  \"on\": true,\n  \"currency\": \"NGN\",\n  \"minMinor\": 50000,\n  \"options\": [\n    {\n      \"id\": \"uuid\",\n      \"name\": \"Offering\",\n      \"description\": null\n    }\n  ],\n  \"paused\": false,\n  \"bankAccounts\": []\n}"
+            }
+          ]
+        },
+        {
+          "name": "Give (Public)",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/discover/give/{{subdomain}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "discover",
+                "give",
+                "{{subdomain}}"
+              ]
+            },
+            "description": "Public, 5 per hour per IP. Starts a gift on the church's own giving account; returns the gateway checkout link. Leave website empty (honeypot).",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"givingOptionId\": \"uuid\",\n  \"amountMinor\": 500000,\n  \"name\": \"Tolu Adebayo\",\n  \"email\": \"tolu@example.com\",\n  \"keepInTouch\": false\n}"
+            }
+          },
+          "response": [
+            {
+              "name": "OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"checkoutUrl\": \"https://checkout.paystack.com/...\",\n  \"reference\": \"GIV-GC-7K4Q\",\n  \"token\": \"grace.xxxx\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Public Gift Status",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/discover/give/gifts/{{giftToken}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "discover",
+                "give",
+                "gifts",
+                "{{giftToken}}"
+              ]
+            },
+            "description": "Public. The thank-you page after paying."
+          },
+          "response": [
+            {
+              "name": "OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"status\": \"paid\",\n  \"reference\": \"GIV-GC-7K4Q\",\n  \"amount\": \"₦5,000\",\n  \"purpose\": \"Offering\",\n  \"firstName\": \"Tolu\",\n  \"email\": \"tolu@example.com\",\n  \"church\": {\n    \"name\": \"Grace Chapel\",\n    \"address\": \"grace\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Public Giving Settings",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/finance/public-giving",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "finance",
+                "public-giving"
+              ]
+            },
+            "description": "ADMIN (tithe:read). Switch, smallest gift, link, options and what's ready."
+          },
+          "response": [
+            {
+              "name": "OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"isOn\": true,\n  \"minMinor\": 50000,\n  \"currency\": \"NGN\",\n  \"link\": \"https://discuva.org/give/grace\",\n  \"options\": [\n    {\n      \"id\": \"uuid\",\n      \"name\": \"Offering\",\n      \"showPublic\": true\n    }\n  ],\n  \"ready\": {\n    \"verified\": true,\n    \"givingAccount\": true,\n    \"paymentsWorking\": true,\n    \"optionsShown\": true\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Update Public Giving Settings",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/finance/public-giving",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "finance",
+                "public-giving"
+              ]
+            },
+            "description": "ADMIN (tithe:write).",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isOn\": true,\n  \"minMinor\": 50000\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Show Giving Option Publicly",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/finance/public-giving/options/{{givingOptionId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "finance",
+                "public-giving",
+                "options",
+                "{{givingOptionId}}"
+              ]
+            },
+            "description": "ADMIN (tithe:write). Shows or hides a giving option on the public page.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"showPublic\": true\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Gifts Without An Account",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/finance/public-gifts?month=2026-11&page=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "finance",
+                "public-gifts"
+              ],
+              "query": [
+                {
+                  "key": "month",
+                  "value": "2026-11"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                }
+              ]
+            },
+            "description": "ADMIN (tithe:read). Paid public gifts for a month, newest first, with totals."
+          },
+          "response": []
+        },
+        {
+          "name": "Gifts Without An Account CSV",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/finance/public-gifts.csv?month=2026-11",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "finance",
+                "public-gifts.csv"
+              ],
+              "query": [
+                {
+                  "key": "month",
+                  "value": "2026-11"
+                }
+              ]
+            },
+            "description": "ADMIN (tithe:read). The month as CSV."
+          },
+          "response": []
+        },
+        {
+          "name": "Gift Member Suggestions",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/finance/public-gifts/{{giftId}}/suggestions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "finance",
+                "public-gifts",
+                "{{giftId}}",
+                "suggestions"
+              ]
+            },
+            "description": "ADMIN (tithe:read). Members whose email matches the giver's. Never applied automatically."
+          },
+          "response": []
+        },
+        {
+          "name": "Link Gift To Member",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/finance/public-gifts/{{giftId}}/link",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "finance",
+                "public-gifts",
+                "{{giftId}}",
+                "link"
+              ]
+            },
+            "description": "ADMIN (tithe:write). Moves the gift into the member's giving history.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"memberId\": \"uuid\"\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Unlink Gift",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/finance/public-gifts/{{giftId}}/link",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "finance",
+                "public-gifts",
+                "{{giftId}}",
+                "link"
+              ]
+            },
+            "description": "ADMIN (tithe:write). Undoes a link."
           },
           "response": []
         }

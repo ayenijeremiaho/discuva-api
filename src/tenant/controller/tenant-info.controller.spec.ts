@@ -1,3 +1,4 @@
+import { DiscoverQueueService } from '../../discover/service/discover-queue.service';
 import { ProtectedNameService } from '../../protected-name/protected-name.service';
 import { AccountTypeService } from '../../account-type/account-type.service';
 import { TenantReportService } from '../service/tenant-report.service';
@@ -109,6 +110,15 @@ describe('TenantInfoController', () => {
       controllers: [TenantInfoController],
       providers: [
         {
+          provide: DiscoverQueueService,
+          useValue: {
+            changed: jest.fn().mockResolvedValue(undefined),
+            changedFor: jest.fn().mockResolvedValue(undefined),
+            rebuildNow: jest.fn().mockResolvedValue(undefined),
+            switchChanged: jest.fn().mockResolvedValue(0),
+          },
+        },
+        {
           provide: ProtectedNameService,
           useValue: mockProtectedNames,
         },
@@ -144,6 +154,20 @@ describe('TenantInfoController', () => {
   });
 
   describe('getInfo', () => {
+    it("gives the apps the church's own country for phone numbers", async () => {
+      mockTenantRepo.findOneBy.mockResolvedValue({
+        ...baseTenant,
+        currency: 'GHS',
+        requestDetails: { countryCode: 'GH' },
+      });
+      mockTenantAssetService.forDisplay.mockResolvedValue({
+        assets: {},
+        fromNetwork: [],
+      });
+      const result = await controller.getInfo();
+      expect(result.phoneRegion).toBe('GH');
+    });
+
     it('falls back to the LOGO_URL env default when the tenant has no logo of its own', async () => {
       mockTenantRepo.findOneBy.mockResolvedValue(baseTenant);
       mockTenantAssetService.forDisplay.mockResolvedValue({
@@ -168,7 +192,7 @@ describe('TenantInfoController', () => {
         previousThemePreset: null,
         currency: 'NGN',
         timezone: 'UTC',
-        phoneRegion: 'GB',
+        phoneRegion: 'NG',
         assets: { 'login-backdrop': 'https://cdn.example.com/login.jpg' },
         network: null,
         networkRootId: undefined,

@@ -1,3 +1,4 @@
+import { imageOnlyFilter } from '../../utility/upload/image-only.filter';
 import {
   BadRequestException,
   Body,
@@ -33,17 +34,6 @@ import { TestimonialSubmissionStatus } from '../enum/page.enum';
 import { BuilderTemplateService } from '../../builder-template/service/builder-template.service';
 import { BuilderTemplateKind } from '../../builder-template/enum/builder-template-kind.enum';
 import { SaveBuilderTemplateDto } from '../../builder-template/dto/save-builder-template.dto';
-
-function imageOnlyFilter(
-  _req: Express.Request,
-  file: Express.Multer.File,
-  cb: (error: Error | null, acceptFile: boolean) => void,
-) {
-  if (!file.mimetype.startsWith('image/')) {
-    return cb(new BadRequestException('Only image files are allowed'), false);
-  }
-  cb(null, true);
-}
 
 @RequiresModule('pages')
 @UseGuards(AdminGuard, ModuleEnabledGuard)

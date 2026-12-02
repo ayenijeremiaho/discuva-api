@@ -4,6 +4,8 @@ export enum FirstTimerSourceEnum {
   REFERRAL = 'REFERRAL',
   SUNDAY_SCHOOL = 'SUNDAY_SCHOOL',
   APP_SIGNUP = 'APP_SIGNUP',
+  // Planned a visit from the church's public listing on Discuva.
+  DISCOVER = 'DISCOVER',
 }
 
 export enum FollowUpTaskTypeEnum {

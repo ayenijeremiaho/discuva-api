@@ -16,6 +16,7 @@ import { AuditLogService } from '../../utility/service/audit-log.service';
 import { MeetingFormatEnum } from '../../utility/enum/meeting-format.enum';
 
 const mockEventRepo = {
+  query: jest.fn().mockResolvedValue([{ orders: 0, visits: 0, adverts: 0 }]),
   findOne: jest.fn(),
   findAndCount: jest.fn(),
   find: jest.fn(),
@@ -635,6 +636,27 @@ describe('EventService', () => {
       await service.deleteEvent('event-future', 'actor-1');
 
       expect(mockEventRepo.remove).toHaveBeenCalledWith(event);
+    });
+
+    it('refuses to delete an event people are attached to, pointing to Cancel', async () => {
+      const futureDate = new Date();
+      futureDate.setDate(futureDate.getDate() + 5);
+      mockEventRepo.findOne.mockResolvedValue({
+        id: 'event-tickets',
+        endTime: futureDate,
+        serviceSlots: [],
+      });
+      mockEventRepo.remove.mockClear();
+      mockEventRepo.query.mockResolvedValueOnce([
+        { orders: 42, visits: 7, adverts: 1 },
+      ]);
+
+      await expect(
+        service.deleteEvent('event-tickets', 'actor-1'),
+      ).rejects.toThrow(
+        "This event has 42 ticket orders, 7 planned visits, 1 advert, so it can't be deleted. Cancel it instead",
+      );
+      expect(mockEventRepo.remove).not.toHaveBeenCalled();
     });
   });
 

@@ -1,4 +1,5 @@
 import { Global, Module } from '@nestjs/common';
+import { DiscoverTermsModule } from '../discover-terms/discover-terms.module';
 import { ConfigModule } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
@@ -61,6 +62,7 @@ import { UtilityModule } from '../utility/utility.module';
 @Global()
 @Module({
   imports: [
+    DiscoverTermsModule,
     ConfigModule.forFeature(platformAdminJwtConfig),
     ConfigModule.forFeature(platformAdminRefreshJwtConfig),
     PassportModule,

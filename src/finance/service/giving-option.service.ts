@@ -24,7 +24,7 @@ export class GivingOptionService {
     private readonly auditLogService: AuditLogService,
   ) {}
 
-  private async resolveFund(fundId?: string): Promise<Fund | null> {
+  private async resolveFund(fundId?: string | null): Promise<Fund | null> {
     if (!fundId) return null;
     const fund = await this.fundRepo.findOne({ where: { id: fundId } });
     if (!fund) throw new NotFoundException('Fund not found.');
@@ -96,6 +96,7 @@ export class GivingOptionService {
       name: dto.name ?? givingOption.name,
       description: dto.description ?? givingOption.description,
       isActive: dto.isActive ?? givingOption.isActive,
+      showPublic: dto.showPublic ?? givingOption.showPublic,
       fund,
     });
     const saved = await this.givingOptionRepo.save(givingOption);

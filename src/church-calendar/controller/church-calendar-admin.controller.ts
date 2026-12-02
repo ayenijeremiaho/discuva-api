@@ -1,3 +1,4 @@
+import { imageOnlyFilter } from '../../utility/upload/image-only.filter';
 import {
   BadRequestException,
   Body,
@@ -29,17 +30,6 @@ import {
   CreateChurchCalendarDto,
   UpdateChurchCalendarDto,
 } from '../dto/church-calendar.dto';
-
-function imageOnlyFilter(
-  _req: Express.Request,
-  file: Express.Multer.File,
-  cb: (error: Error | null, acceptFile: boolean) => void,
-) {
-  if (!file.mimetype.startsWith('image/')) {
-    return cb(new BadRequestException('Only image files are allowed'), false);
-  }
-  cb(null, true);
-}
 
 @RequiresModule('church_calendar')
 @RequiresPlan(PlanFeature.CHURCH_CALENDAR)

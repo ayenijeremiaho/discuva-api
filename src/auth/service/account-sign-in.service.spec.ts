@@ -40,6 +40,7 @@ const accounts = {
   isOn: jest.fn(),
   isProfileOn: jest.fn().mockResolvedValue(false),
   isNetworkOn: jest.fn().mockResolvedValue(false),
+  readModeOn: jest.fn().mockResolvedValue(false),
   linkHere: jest.fn(),
   recordConsent: jest.fn(),
   accountFor: jest.fn(),
@@ -133,6 +134,7 @@ describe('AccountSignInService', () => {
       profile: false,
       network: false,
       inNetwork: false,
+      discover: false,
     });
   });
 
@@ -143,6 +145,14 @@ describe('AccountSignInService', () => {
     await expect(service.available()).resolves.toEqual(
       expect.objectContaining({ network: true, inNetwork: true }),
     );
+  });
+
+  it('says whether Discover is on for this church', async () => {
+    accounts.readModeOn.mockResolvedValueOnce(true);
+    await expect(service.available()).resolves.toEqual(
+      expect.objectContaining({ discover: true }),
+    );
+    expect(accounts.readModeOn).toHaveBeenCalledWith('discover_mode');
   });
 
   describe('joining a church', () => {

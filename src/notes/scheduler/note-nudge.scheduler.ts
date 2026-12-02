@@ -40,7 +40,7 @@ export class NoteNudgeScheduler {
     private readonly push: PushNotificationService,
   ) {}
 
-  @Cron('5 * * * *')
+  @Cron('0 * * * *')
   async run(now = new Date()): Promise<void> {
     const acquired = await this.cacheService.acquireLock(LOCK, 900);
     if (!acquired) return;

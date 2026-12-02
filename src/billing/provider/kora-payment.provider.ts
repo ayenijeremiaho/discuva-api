@@ -2,6 +2,7 @@ import {
   Injectable,
   InternalServerErrorException,
   Logger,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -11,6 +12,7 @@ import { Plan } from '../entity/plan.entity';
 import {
   CheckoutSession,
   IPaymentProvider,
+  VerifiedCharge,
   KORA_PROVIDER_NAME,
   NormalizedPaymentEvent,
   PaymentCustomer,
@@ -155,6 +157,19 @@ export class KoraPaymentProvider implements IPaymentProvider {
   // locally regardless), so resolving cleanly here is equivalent in
   // practice to every other provider's failure path, without pretending
   // there's something real to call.
+  async verifyCharge(providerReference: string): Promise<VerifiedCharge> {
+    const data = await this.request(
+      'GET',
+      `/charges/${encodeURIComponent(providerReference)}`,
+    );
+    return {
+      paid: data?.status === 'success',
+      amountCents:
+        data?.amount != null ? Math.round(Number(data.amount) * 100) : null,
+      currency: data?.currency ?? null,
+    };
+  }
+
   async cancelSubscription(_providerSubscriptionId: string): Promise<void> {
     this.logger.debug(
       'KoraPaymentProvider.cancelSubscription is a no-op — Korapay has no server-side subscription object to cancel.',
@@ -188,7 +203,9 @@ export class KoraPaymentProvider implements IPaymentProvider {
     rawBody: Buffer,
     signatureHeader: string,
   ): NormalizedPaymentEvent {
-    const payload = JSON.parse(rawBody.toString('utf-8'));
+    if (!this.secretKey)
+      throw new UnauthorizedException('Korapay is not set up.');
+    const payload = parseKoraBody(rawBody);
     const data = payload.data ?? {};
 
     const expected = createHmac('sha256', this.secretKey)
@@ -201,7 +218,7 @@ export class KoraPaymentProvider implements IPaymentProvider {
       timingSafeEqual(expectedBuf, actualBuf);
 
     if (!valid) {
-      throw new InternalServerErrorException('Invalid Korapay signature.');
+      throw new UnauthorizedException('Invalid Korapay signature.');
     }
 
     const event = payload.event as string;
@@ -218,4 +235,15 @@ export class KoraPaymentProvider implements IPaymentProvider {
       raw: payload,
     };
   }
+}
+
+// Korapay signs the parsed data, so the body is read before the signature check; junk is refused like a bad signature.
+export function parseKoraBody(rawBody: Buffer): ReturnType<typeof JSON.parse> {
+  try {
+    const parsed = JSON.parse(rawBody.toString('utf-8'));
+    if (parsed && typeof parsed === 'object') return parsed;
+  } catch {
+    // Not JSON: refused below.
+  }
+  throw new UnauthorizedException('Invalid Korapay signature.');
 }

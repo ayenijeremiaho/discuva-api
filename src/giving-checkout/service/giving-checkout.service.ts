@@ -6,16 +6,21 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { ClsService } from 'nestjs-cls';
-import { GivingPaymentDetails } from '../interface/giving-provider.interface';
+import {
+  GivingPaymentDetails,
+  isRefundEvent,
+} from '../interface/giving-provider.interface';
 import { TransactionHost } from '@nestjs-cls/transactional';
 import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 import { randomUUID } from 'node:crypto';
 import { GivingProvider } from '../entity/giving-provider.entity';
-import { TenantGivingProviderConfig } from '../entity/tenant-giving-provider-config.entity';
+import {
+  PaymentPurpose,
+  TenantGivingProviderConfig,
+} from '../entity/tenant-giving-provider-config.entity';
 import {
   GivingCheckoutSession,
   GivingCheckoutStatus,
@@ -34,13 +39,30 @@ import { Pledge } from '../../finance/entity/pledge.entity';
 import { PledgeService } from '../../finance/service/pledge.service';
 import { runInTenantContext } from '../../tenant/utility/run-in-tenant-context';
 import { InitiateGivingCheckoutDto } from '../dto/initiate-giving-checkout.dto';
+import { ConnectionHealthService } from '../../connection-health/service/connection-health.service';
+import { ConnectionKind } from '../../connection-health/connection-health.constants';
+import { TenantCurrencyService } from '../../utility/service/tenant-currency.service';
 
 export interface ActiveGivingProvider {
   providerId: string;
   providerName: string;
 }
 
-interface ResolvedGivingConfig {
+export interface ResolvedTicketsAccount {
+  providerId: string;
+  credentials: Record<string, string>;
+  purpose: PaymentPurpose;
+  healthKind: ConnectionKind;
+}
+
+export type ReferenceHandler = (
+  tenantId: string,
+  providerId: string,
+  rawBody: Buffer,
+  signature: string,
+) => Promise<void>;
+
+export interface ResolvedGivingConfig {
   providerId: string;
   credentials: Record<string, string>;
 }
@@ -55,6 +77,7 @@ interface ResolvedGivingConfig {
 @Injectable()
 export class GivingCheckoutService {
   private readonly logger = new Logger(GivingCheckoutService.name);
+  private readonly referenceHandlers = new Map<string, ReferenceHandler>();
 
   // Only checks what the provider reported; providers that report nothing are trusted as before.
   static chargeMismatch(
@@ -80,7 +103,6 @@ export class GivingCheckoutService {
   constructor(
     private readonly verification: TenantVerificationService,
     private readonly cls: ClsService<AppClsStore>,
-    private readonly configService: ConfigService,
     private readonly encryptionService: EncryptionService,
     private readonly cacheService: CacheService,
     private readonly givingProviderRegistry: GivingProviderRegistryService,
@@ -101,6 +123,8 @@ export class GivingCheckoutService {
     @InjectRepository(Pledge)
     private readonly pledgeRepo: Repository<Pledge>,
     private readonly pledgeService: PledgeService,
+    private readonly health: ConnectionHealthService,
+    private readonly tenantCurrency: TenantCurrencyService,
   ) {}
 
   private currentTenantId(): string {
@@ -109,10 +133,6 @@ export class GivingCheckoutService {
       throw new ForbiddenException('No tenant context for this request.');
     }
     return tenantId;
-  }
-
-  private cacheKey(tenantId: string): string {
-    return givingProviderCacheKey(tenantId);
   }
 
   // Cached 300s per tenant, invalidated immediately on write by
@@ -136,10 +156,11 @@ export class GivingCheckoutService {
   // charged transaction finish.
   private async resolveActiveConfig(
     tenantId: string,
+    purpose = PaymentPurpose.GIVING,
   ): Promise<ResolvedGivingConfig | undefined> {
     return this.cacheService
       .getOrSet(
-        this.cacheKey(tenantId),
+        givingProviderCacheKey(tenantId, purpose),
         async () => {
           const config = await this.configRepo
             .createQueryBuilder('config')
@@ -150,6 +171,7 @@ export class GivingCheckoutService {
             )
             .addSelect('config.credentialsEncrypted')
             .where('config.tenantId = :tenantId', { tenantId })
+            .andWhere('config.purpose = :purpose', { purpose })
             .andWhere('config.isActive = true')
             .andWhere('provider.isActive = true')
             .getOne();
@@ -167,12 +189,80 @@ export class GivingCheckoutService {
       .then((cached) => cached ?? undefined);
   }
 
+  // The giving account's own payments: what the public giving page charges through.
+  givingConfig(tenantId: string): Promise<ResolvedGivingConfig | undefined> {
+    return this.resolveActiveConfig(tenantId);
+  }
+
+  // A gateway sends every payment on an account to that account's one webhook address, so ticket and
+  // public-gift payments taken through the giving account arrive here; each module handles its own prefix.
+  onReference(prefix: string, handler: ReferenceHandler): void {
+    this.referenceHandlers.set(prefix, handler);
+  }
+
+  // A ticket webhook may come from the tickets account or the giving account on the same gateway: both are tried, tickets first.
+  async ticketWebhookCredentials(
+    tenantId: string,
+    providerId: string,
+  ): Promise<
+    { purpose: PaymentPurpose; credentials: Record<string, string> }[]
+  > {
+    const configs = await this.configRepo
+      .createQueryBuilder('config')
+      .addSelect('config.credentialsEncrypted')
+      .where('config.tenantId = :tenantId', { tenantId })
+      .andWhere('config.providerId = :providerId', { providerId })
+      .getMany();
+    return configs
+      .sort((a, b) =>
+        a.purpose === b.purpose
+          ? 0
+          : a.purpose === PaymentPurpose.TICKETS
+            ? -1
+            : 1,
+      )
+      .map((c) => ({
+        purpose: c.purpose,
+        credentials: this.encryptionService.decryptFields(
+          c.credentialsEncrypted as Record<string, string>,
+        ),
+      }));
+  }
+
+  // Where ticket money goes: the separate tickets account if one is on, otherwise the giving account.
+  async resolveTicketsAccount(
+    tenantId: string,
+  ): Promise<ResolvedTicketsAccount | null> {
+    const separate = await this.resolveActiveConfig(
+      tenantId,
+      PaymentPurpose.TICKETS,
+    );
+    if (separate)
+      return {
+        ...separate,
+        purpose: PaymentPurpose.TICKETS,
+        healthKind: ConnectionKind.PAYMENT_TICKETS,
+      };
+    const giving = await this.resolveActiveConfig(tenantId);
+    if (!giving) return null;
+    return {
+      ...giving,
+      purpose: PaymentPurpose.GIVING,
+      healthKind: ConnectionKind.PAYMENT_GIVING,
+    };
+  }
+
   // Member-app-facing — whether to show a "Give via Checkout" option at
   // all. Never returns credentials.
   async getActiveProvider(): Promise<ActiveGivingProvider | null> {
     const tenantId = this.currentTenantId();
     const config = await this.resolveActiveConfig(tenantId);
     if (!config) return null;
+    // While the church's account is broken, members get the bank details instead.
+    if (
+      !(await this.health.isUsable(ConnectionKind.PAYMENT_GIVING, { tenantId }))
+    )
+      return null;
 
     const provider = await this.providerRepo.findOneBy({
       id: config.providerId,
@@ -253,7 +343,7 @@ export class GivingCheckoutService {
 
     const member = await this.memberRepo.findOneByOrFail({ id: memberId });
 
-    const currency = this.configService.get<string>('CURRENCY_CODE', 'NGN');
+    const currency = await this.tenantCurrency.resolveCurrencyCode();
 
     if (dto.givingOptionId) {
       const exists = await this.givingOptionRepo.exists({
@@ -279,16 +369,23 @@ export class GivingCheckoutService {
     const provider = this.givingProviderRegistry.get(config.providerId);
     const reference = `giving_${randomUUID()}`;
 
-    const session = await provider.createCheckoutSession({
-      amountCents: dto.amountCents,
-      currency,
-      payerEmail: member.email,
-      payerName: `${member.firstname} ${member.lastname}`.trim(),
-      reference,
-      successUrl: dto.successUrl,
-      cancelUrl: dto.cancelUrl,
-      credentials: config.credentials,
-    });
+    const target = { tenantId, provider: config.providerId };
+    const session = await provider
+      .createCheckoutSession({
+        amountCents: dto.amountCents,
+        currency,
+        payerEmail: member.email,
+        payerName: `${member.firstname} ${member.lastname}`.trim(),
+        reference,
+        successUrl: dto.successUrl,
+        cancelUrl: dto.cancelUrl,
+        credentials: config.credentials,
+      })
+      .catch((err: unknown) => {
+        this.health.failed(ConnectionKind.PAYMENT_GIVING, err, target);
+        throw err;
+      });
+    this.health.succeeded(ConnectionKind.PAYMENT_GIVING, target);
 
     await this.checkoutRepo.save(
       this.checkoutRepo.create({
@@ -325,6 +422,9 @@ export class GivingCheckoutService {
       .addSelect('config.credentialsEncrypted')
       .where('config.tenantId = :tenantId', { tenantId })
       .andWhere('config.providerId = :providerId', { providerId })
+      .andWhere('config.purpose = :purpose', {
+        purpose: PaymentPurpose.GIVING,
+      })
       .andWhere('config.isActive = true')
       .getOne();
 
@@ -344,6 +444,18 @@ export class GivingCheckoutService {
       credentials,
     );
 
+    const ref = event.providerReference ?? '';
+    for (const [prefix, handler] of this.referenceHandlers)
+      if (ref.startsWith(prefix))
+        return handler(tenantId, providerId, rawBody, signature);
+
+    // A refund that names only the provider's own payment id may be for a ticket: tickets look it up.
+    if (isRefundEvent(event.type)) {
+      const tickets = this.referenceHandlers.get('TKT-');
+      if (!ref && event.providerTransactionId && tickets)
+        return tickets(tenantId, providerId, rawBody, signature);
+      return;
+    }
     if (event.type !== 'charge.succeeded' || !event.providerReference) {
       if (event.providerReference) {
         await this.checkoutRepo.update(
@@ -399,6 +511,10 @@ export class GivingCheckoutService {
     });
 
     if (!completedSession) return;
+    this.health.succeeded(ConnectionKind.PAYMENT_GIVING, {
+      tenantId,
+      provider: providerId,
+    });
 
     const tenant = await this.tenantRepo.findOneByOrFail({ id: tenantId });
 

@@ -4,7 +4,6 @@ import {
   Injectable,
   Logger,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import {
   SmsBalance,
   SmsEncoding,
@@ -28,8 +27,11 @@ import {
 import type { CountryCode } from 'libphonenumber-js';
 import {
   normalizePhoneNumber,
-  phoneRegionFromLocale,
+  requestPhoneRegion,
 } from '../../utility/decorators/normalize-phone.decorator';
+import { ConnectionHealthService } from '../../connection-health/service/connection-health.service';
+import { ConnectionKind } from '../../connection-health/connection-health.constants';
+import { CacheService } from '../../utility/service/cache.service';
 
 // Characters Termii documents as forcing UCS-2/unicode encoding (70 chars per
 // segment instead of 160) even though some of these are otherwise ordinary
@@ -65,6 +67,8 @@ const usageTypeOf = (sourceType?: string): string =>
     class_session_reminder: EmailCategory.CLASS_SESSION_REMINDER,
   })[sourceType ?? ''] ?? ANNOUNCEMENT_USAGE;
 
+const LOW_SMS_BALANCE: Record<string, number> = { NGN: 1000, DEFAULT: 5 };
+
 function chunk<T>(items: T[], size: number): T[][] {
   const batches: T[][] = [];
   for (let i = 0; i < items.length; i += size) {
@@ -76,20 +80,19 @@ function chunk<T>(items: T[], size: number): T[][] {
 @Injectable()
 export class SmsService {
   private readonly logger = new Logger(SmsService.name);
-  private readonly defaultPhoneRegion: CountryCode;
+  private get defaultPhoneRegion(): CountryCode {
+    return requestPhoneRegion();
+  }
 
   constructor(
     private readonly smsProviderRegistry: SmsProviderRegistryService,
     private readonly credentialResolver: SmsCredentialResolverService,
     @InjectRepository(SmsDeliveryLog)
     private readonly deliveryLogRepo: Repository<SmsDeliveryLog>,
-    configService: ConfigService,
     private readonly usage: NotificationUsageService,
-  ) {
-    this.defaultPhoneRegion = phoneRegionFromLocale(
-      configService.get<string>('CURRENCY_LOCALE', 'en-NG'),
-    );
-  }
+    private readonly health: ConnectionHealthService,
+    private readonly cache: CacheService,
+  ) {}
 
   calculateSegments(message: string): SegmentCalculation {
     const characterCount = message.length;
@@ -222,6 +225,9 @@ export class SmsService {
       } catch (err: any) {
         const message = err?.message ?? String(err);
         this.logger.error(`SMS batch of ${batch.length} failed: ${message}`);
+        this.health.failed(ConnectionKind.SMS, err, {
+          provider: config.providerId,
+        });
         failures.push(message);
         logs.forEach((log) => {
           log.status = 'FAILED';
@@ -231,10 +237,32 @@ export class SmsService {
       }
     }
 
+    if (acceptedCount > 0) {
+      this.health.succeeded(ConnectionKind.SMS, {
+        provider: config.providerId,
+      });
+      this.checkBalance(config).catch(() => undefined);
+    }
     const failedCount = to.length - acceptedCount;
     this.usage.record('sms', usageType, 'sent', acceptedCount);
     this.usage.record('sms', usageType, 'failed', failedCount);
     return { acceptedCount, failedCount, failures };
+  }
+
+  // Read after a send at most every 30 minutes, so a running-low warning comes before texts stop.
+  private async checkBalance(config: ResolvedSmsConfig): Promise<void> {
+    if (!(await this.cache.acquireLock('sms-balance-check', 1800))) return;
+    const { balance, currency } = await this.smsProviderRegistry
+      .get(config.providerId)
+      .getBalance(config.credentials);
+    const low =
+      LOW_SMS_BALANCE[currency?.toUpperCase()] ?? LOW_SMS_BALANCE.DEFAULT;
+    if (balance < low)
+      this.health.warn(
+        ConnectionKind.SMS,
+        `${balance.toLocaleString('en-GB')} ${currency} left on your SMS account. Top up before texts stop.`,
+        { provider: config.providerId },
+      );
   }
 
   private assertSendingWindowOpen(now = new Date()): void {

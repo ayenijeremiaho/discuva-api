@@ -2,6 +2,7 @@ import {
   Injectable,
   InternalServerErrorException,
   Logger,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -11,6 +12,7 @@ import { Plan } from '../entity/plan.entity';
 import {
   CheckoutSession,
   IPaymentProvider,
+  VerifiedCharge,
   MONNIFY_PROVIDER_NAME,
   NormalizedPaymentEvent,
   PaymentCustomer,
@@ -122,6 +124,21 @@ export class MonnifyPaymentProvider implements IPaymentProvider {
   }
 
   // Nothing to cancel on Monnify's side — there is no subscription object.
+  async verifyCharge(providerReference: string): Promise<VerifiedCharge> {
+    const body = await this.api.queryTransaction(
+      this.credentials,
+      providerReference,
+    );
+    return {
+      paid: body?.paymentStatus === 'PAID',
+      amountCents:
+        body?.amountPaid != null
+          ? Math.round(Number(body.amountPaid) * 100)
+          : null,
+      currency: body?.currencyCode ?? null,
+    };
+  }
+
   async cancelSubscription(_providerSubscriptionId: string): Promise<void> {
     this.logger.debug(
       'MonnifyPaymentProvider.cancelSubscription is a no-op — Monnify has no server-side subscription object.',
@@ -149,7 +166,7 @@ export class MonnifyPaymentProvider implements IPaymentProvider {
         this.credentials.secretKey,
       )
     ) {
-      throw new InternalServerErrorException('Invalid Monnify signature.');
+      throw new UnauthorizedException('Invalid Monnify signature.');
     }
 
     const payload = JSON.parse(rawBody.toString('utf-8'));

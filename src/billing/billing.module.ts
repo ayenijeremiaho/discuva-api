@@ -65,6 +65,7 @@ import { PlatformAdminModule } from '../platform-admin/platform-admin.module';
     CheckoutService,
     FeatureUsageService,
     PlanFeatureResolverService,
+    PaymentProviderRegistryService,
   ],
 })
 export class BillingModule {}

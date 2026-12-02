@@ -24,7 +24,7 @@ export class BibleCharacterDuelScheduler {
     private readonly duels: BibleCharacterDuelService,
   ) {}
 
-  @Cron('20 * * * *')
+  @Cron('0 * * * *')
   async run(): Promise<void> {
     const acquired = await this.cacheService.acquireLock(LOCK, 900);
     if (!acquired) return;

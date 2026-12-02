@@ -6,6 +6,11 @@
 // site needed the identical string, rather than each computing it
 // independently. No channel dimension here (unlike communication
 // providers) — giving has exactly one "channel".
-export function givingProviderCacheKey(tenantId: string): string {
-  return `giving-provider-config:${tenantId}`;
+export function givingProviderCacheKey(
+  tenantId: string,
+  purpose: 'giving' | 'tickets' = 'giving',
+): string {
+  return purpose === 'giving'
+    ? `giving-provider-config:${tenantId}`
+    : `ticket-provider-config:${tenantId}`;
 }

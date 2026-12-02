@@ -2,8 +2,8 @@ import { DataSource } from 'typeorm';
 import type { CountryCode } from 'libphonenumber-js';
 import dbConfig from './config/db.config';
 import {
+  churchPhoneRegion,
   normalizePhoneNumber,
-  phoneRegionFromLocale,
 } from './utility/decorators/normalize-phone.decorator';
 
 // One-off backfill: rewrites stored phone numbers to E.164. Dry run unless --apply.
@@ -106,7 +106,6 @@ async function normalizeColumn(
 
 async function bootstrap() {
   const apply = process.argv.includes('--apply');
-  const region = phoneRegionFromLocale(process.env.CURRENCY_LOCALE);
 
   const dataSource = new DataSource({
     ...dbConfig(),
@@ -118,19 +117,27 @@ async function bootstrap() {
   });
   await dataSource.initialize();
 
-  const tenants: { subdomain: string; schema_name: string }[] =
-    await dataSource.query(
-      `SELECT subdomain, schema_name FROM tenants WHERE is_active = true ORDER BY created_at`,
-    );
+  const tenants: {
+    subdomain: string;
+    schema_name: string;
+    request_details: Record<string, unknown> | null;
+    currency: string | null;
+  }[] = await dataSource.query(
+    `SELECT subdomain, schema_name, request_details, currency FROM tenants WHERE is_active = true ORDER BY created_at`,
+  );
 
   console.log(
-    `${apply ? 'APPLYING' : 'DRY RUN'} — ${tenants.length} tenant(s), default region ${region}\n`,
+    `${apply ? 'APPLYING' : 'DRY RUN'} — ${tenants.length} tenant(s)\n`,
   );
 
   let totalChanged = 0;
   let totalIssues = 0;
 
   for (const tenant of tenants) {
+    const region = churchPhoneRegion({
+      requestDetails: tenant.request_details,
+      currency: tenant.currency,
+    });
     const ctx: Context = {
       dataSource,
       schema: `"${tenant.schema_name.replaceAll('"', '""')}"`,
@@ -146,7 +153,7 @@ async function bootstrap() {
     totalChanged += changed;
     totalIssues += issues.length;
     console.log(
-      `  ${tenant.subdomain}: ${changed} ${apply ? 'updated' : 'to update'}, ${issues.length} need review`,
+      `  ${tenant.subdomain} (${region}): ${changed} ${apply ? 'updated' : 'to update'}, ${issues.length} need review`,
     );
     for (const i of issues) {
       console.log(`    ${i.table} ${i.id}: "${i.value}" — ${i.reason}`);

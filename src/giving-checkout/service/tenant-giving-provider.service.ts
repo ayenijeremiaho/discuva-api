@@ -8,18 +8,29 @@ import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
 import { ClsService } from 'nestjs-cls';
 import { GivingProvider } from '../entity/giving-provider.entity';
-import { TenantGivingProviderConfig } from '../entity/tenant-giving-provider-config.entity';
+import {
+  PaymentPurpose,
+  TenantGivingProviderConfig,
+} from '../entity/tenant-giving-provider-config.entity';
 import { EncryptionService } from '../../utility/service/encryption.service';
 import { CacheService } from '../../utility/service/cache.service';
 import { AppClsStore } from '../../tenant/interface/tenant-cls-store.interface';
 import { UpsertGivingProviderConfigDto } from '../dto/upsert-giving-provider-config.dto';
 import { givingProviderCacheKey } from '../utility/giving-provider-cache-key';
+import { ConnectionHealthService } from '../../connection-health/service/connection-health.service';
+import { ConnectionKind } from '../../connection-health/connection-health.constants';
 
 export interface GivingProviderConfigSummary {
   providerId: string;
   providerName: string;
   isActive: boolean;
+  purpose: PaymentPurpose;
 }
+
+const kindOf = (purpose: PaymentPurpose) =>
+  purpose === PaymentPurpose.TICKETS
+    ? ConnectionKind.PAYMENT_TICKETS
+    : ConnectionKind.PAYMENT_GIVING;
 
 // Tenant-facing (AdminGuard) BYOK config for giving-checkout — a church's
 // own admin sets their own Paystack/Flutterwave/Kora/Stripe credentials to
@@ -38,6 +49,7 @@ export class TenantGivingProviderService {
     private readonly providerRepo: Repository<GivingProvider>,
     @InjectRepository(TenantGivingProviderConfig)
     private readonly configRepo: Repository<TenantGivingProviderConfig>,
+    private readonly health: ConnectionHealthService,
   ) {}
 
   private currentTenantId(): string {
@@ -48,8 +60,8 @@ export class TenantGivingProviderService {
     return tenantId;
   }
 
-  private cacheKey(tenantId: string): string {
-    return givingProviderCacheKey(tenantId);
+  private cacheKey(tenantId: string, purpose = PaymentPurpose.GIVING): string {
+    return givingProviderCacheKey(tenantId, purpose);
   }
 
   // Catalog (every registered giving vendor) plus this tenant's own config
@@ -71,6 +83,7 @@ export class TenantGivingProviderService {
     tenantId: string;
     catalog: GivingProvider[];
     ownConfigs: GivingProviderConfigSummary[];
+    ticketsAccount: 'giving' | 'separate';
   }> {
     const tenantId = this.currentTenantId();
     const allProviders = await this.providerRepo.find({
@@ -84,13 +97,19 @@ export class TenantGivingProviderService {
       providerId: c.providerId,
       providerName: providerById.get(c.providerId)?.name ?? c.providerId,
       isActive: c.isActive,
+      purpose: c.purpose,
     }));
 
     const catalog = allProviders.filter(
       (p) => p.isActive || configuredProviderIds.has(p.id),
     );
 
-    return { tenantId, catalog, ownConfigs };
+    const ticketsAccount = configs.some(
+      (c) => c.purpose === PaymentPurpose.TICKETS && c.isActive,
+    )
+      ? 'separate'
+      : 'giving';
+    return { tenantId, catalog, ownConfigs, ticketsAccount };
   }
 
   // A tenant can have exactly one active giving vendor at a time — mirrors
@@ -102,12 +121,14 @@ export class TenantGivingProviderService {
     manager: EntityManager,
     tenantId: string,
     keepProviderId: string,
+    purpose: PaymentPurpose,
   ): Promise<void> {
     await manager
       .createQueryBuilder()
       .update(TenantGivingProviderConfig)
       .set({ isActive: false })
       .where('tenantId = :tenantId', { tenantId })
+      .andWhere('purpose = :purpose', { purpose })
       .andWhere('providerId != :keepProviderId', { keepProviderId })
       .execute();
   }
@@ -115,8 +136,13 @@ export class TenantGivingProviderService {
   async upsertConfig(
     providerId: string,
     dto: UpsertGivingProviderConfigDto,
+    purpose = PaymentPurpose.GIVING,
   ): Promise<GivingProviderConfigSummary> {
-    await this.verification.assertVerified('set up online giving');
+    await this.verification.assertVerified(
+      purpose === PaymentPurpose.TICKETS
+        ? 'sell tickets'
+        : 'set up online giving',
+    );
     const tenantId = this.currentTenantId();
 
     const provider = await this.providerRepo.findOneBy({ id: providerId });
@@ -126,9 +152,13 @@ export class TenantGivingProviderService {
       );
     }
 
-    let config = await this.configRepo.findOneBy({ tenantId, providerId });
+    let config = await this.configRepo.findOneBy({
+      tenantId,
+      providerId,
+      purpose,
+    });
     if (!config) {
-      config = this.configRepo.create({ tenantId, providerId });
+      config = this.configRepo.create({ tenantId, providerId, purpose });
     }
     config.credentialsEncrypted = this.encryptionService.encryptFields(
       dto.credentials,
@@ -137,21 +167,24 @@ export class TenantGivingProviderService {
 
     await this.dataSource.transaction(async (manager) => {
       await manager.save(config);
-      await this.deactivateSiblings(manager, tenantId, providerId);
+      await this.deactivateSiblings(manager, tenantId, providerId, purpose);
     });
 
-    this.cacheService.del(this.cacheKey(tenantId));
+    this.cacheService.del(this.cacheKey(tenantId, purpose));
+    this.health.fixed(kindOf(purpose), { tenantId, provider: providerId });
 
     return {
       providerId: provider.id,
       providerName: provider.name,
       isActive: config.isActive,
+      purpose,
     };
   }
 
   async setActive(
     providerId: string,
     isActive: boolean,
+    purpose = PaymentPurpose.GIVING,
   ): Promise<GivingProviderConfigSummary> {
     const tenantId = this.currentTenantId();
     const provider = await this.providerRepo.findOneBy({ id: providerId });
@@ -160,7 +193,11 @@ export class TenantGivingProviderService {
         `No giving provider registered with id "${providerId}".`,
       );
     }
-    const config = await this.configRepo.findOneBy({ tenantId, providerId });
+    const config = await this.configRepo.findOneBy({
+      tenantId,
+      providerId,
+      purpose,
+    });
     if (!config) {
       throw new NotFoundException(
         `No credentials configured for "${providerId}" yet — set them before enabling.`,
@@ -171,16 +208,32 @@ export class TenantGivingProviderService {
     await this.dataSource.transaction(async (manager) => {
       await manager.save(config);
       if (isActive) {
-        await this.deactivateSiblings(manager, tenantId, providerId);
+        await this.deactivateSiblings(manager, tenantId, providerId, purpose);
       }
     });
 
-    this.cacheService.del(this.cacheKey(tenantId));
+    this.cacheService.del(this.cacheKey(tenantId, purpose));
+    if (isActive)
+      this.health.fixed(kindOf(purpose), { tenantId, provider: providerId });
+    else this.health.removed(kindOf(purpose), { tenantId });
 
     return {
       providerId: provider.id,
       providerName: provider.name,
       isActive: config.isActive,
+      purpose,
     };
+  }
+
+  // Option 1 on the payments page: tickets go through the giving account. Saved ticket keys are kept, just switched off.
+  async useGivingAccountForTickets(): Promise<{ ticketsAccount: 'giving' }> {
+    const tenantId = this.currentTenantId();
+    await this.configRepo.update(
+      { tenantId, purpose: PaymentPurpose.TICKETS, isActive: true },
+      { isActive: false },
+    );
+    this.cacheService.del(this.cacheKey(tenantId, PaymentPurpose.TICKETS));
+    this.health.removed(ConnectionKind.PAYMENT_TICKETS, { tenantId });
+    return { ticketsAccount: 'giving' };
   }
 }

@@ -1,0 +1,14 @@
+{{#if heading}}<h1>{{ heading }}</h1>{{/if}}
+{{{ message_html }}}
+<table class="attributes" width="100%" cellpadding="0" cellspacing="0" role="presentation">
+                      <tr>
+                        <td class="attributes_content">
+                          <table width="100%" cellpadding="0" cellspacing="0" role="presentation">
+                            <tr><td class="attributes_item"><strong>{{ eventTitle }}</strong> · {{ eventDate }}</td></tr>
+                            {{#if reference}}<tr><td class="attributes_item">Ticket code: {{ reference }}{{#if ticketUrl}} · <a href="{{ticketUrl}}" style="color: {{ brand_color }};">View ticket</a>{{/if}}</td></tr>{{/if}}
+                          </table>
+                        </td>
+                      </tr>
+                    </table>
+{{{ closing_html }}}
+{{#if unsubscribeUrl}}<p style="margin-top: 16px; font-size: 12px; color: #8A817C; text-align: center;">You agreed to hear about other events from {{ church_name }}. <a href="{{unsubscribeUrl}}" style="color: {{ brand_color }};">Unsubscribe</a></p>{{/if}}

@@ -49,12 +49,16 @@ export type ActiveTenant = Pick<
 >;
 
 const TENANTS_KEY = 'scheduler:active-tenants';
-const TENANTS_TTL_SECONDS = 600;
 const HOUR_MS = 3_600_000;
 const nextDueKey = (job: GatedJob, tenantId: string) =>
   `scheduler:next-due:${job}:${tenantId}`;
 const wokenKey = (job: GatedJob, tenantId: string) =>
   `scheduler:woken:${job}:${tenantId}`;
+
+// The list is cleared on any church change; it otherwise expires on the hourly tick every gated job already wakes the database at.
+export function secondsToNextHour(now = Date.now()): number {
+  return Math.max(60, Math.ceil((HOUR_MS - (now % HOUR_MS)) / 1000));
+}
 
 export interface GatedRunResult {
   succeeded: number;
@@ -98,7 +102,7 @@ export class SchedulerGateService {
       timezone,
     }));
     this.cacheService
-      .setGlobal(TENANTS_KEY, list, TENANTS_TTL_SECONDS)
+      .setGlobal(TENANTS_KEY, list, secondsToNextHour())
       .catch(() => undefined);
     return list;
   }
@@ -120,6 +124,29 @@ export class SchedulerGateService {
       return due === undefined || now.getTime() >= due;
     } catch {
       return true;
+    }
+  }
+
+  // Every church's marker in one Redis read per tick, so the gate's cost doesn't grow a command per church.
+  async dueTenantIds(
+    job: GatedJob,
+    tenantIds: string[],
+    now = new Date(),
+  ): Promise<Set<string>> {
+    try {
+      const marks = await this.cacheService.getManyGlobal<number>(
+        tenantIds.map((id) => nextDueKey(job, id)),
+      );
+      return new Set(
+        tenantIds.filter(
+          (_, i) => marks[i] === undefined || now.getTime() >= marks[i],
+        ),
+      );
+    } catch (err) {
+      this.logger.warn(
+        `Could not read ${job} markers, running every church: ${(err as Error).message}`,
+      );
+      return new Set(tenantIds);
     }
   }
 
@@ -183,8 +210,12 @@ export class SchedulerGateService {
   ): Promise<GatedRunResult> {
     const tenants = await this.activeTenants();
     const result: GatedRunResult = { succeeded: 0, failed: 0, skipped: 0 };
+    const due = await this.dueTenantIds(
+      job,
+      tenants.map((t) => t.id),
+    );
     for (const tenant of tenants) {
-      if (!(await this.shouldRun(job, tenant.id))) {
+      if (!due.has(tenant.id)) {
         result.skipped++;
         continue;
       }

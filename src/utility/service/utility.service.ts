@@ -131,6 +131,26 @@ export class UtilityService {
       .catch(this.emailQueueService.logFailure);
   }
 
+  // Always Discuva's own mail service, never the church's: for alerts about the church's email itself.
+  public sendSystemEmailWithTemplate(
+    to: string,
+    subject: string,
+    templateName: string,
+    templateData: Record<string, any>,
+  ): void {
+    this.emailQueueService
+      .queueEmailWithTemplate(
+        to,
+        subject,
+        templateName,
+        templateData,
+        undefined,
+        undefined,
+        'platform',
+      )
+      .catch(this.emailQueueService.logFailure);
+  }
+
   // Delegates to EmailQueueService.resolveTenantUrl — see its own doc
   // comment for why this exists alongside the auto-injected login_url/
   // admin_login_url template variables.

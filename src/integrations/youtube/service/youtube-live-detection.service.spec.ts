@@ -20,6 +20,7 @@ import { Tenant } from '../../../tenant/entity/tenant.entity';
 import { LiveAnnouncementService } from '../../../announcement/service/live-announcement.service';
 import { CacheService } from '../../../utility/service/cache.service';
 import { EncryptionService } from '../../../utility/service/encryption.service';
+import { connectionHealthTestProvider } from '../../../connection-health/connection-health.testing';
 
 const mockIntegrationRepo = {
   findOne: jest.fn(),
@@ -75,6 +76,7 @@ describe('YoutubeLiveDetectionService', () => {
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
+        connectionHealthTestProvider(),
         YoutubeLiveDetectionService,
         {
           provide: getRepositoryToken(TenantYoutubeIntegration),

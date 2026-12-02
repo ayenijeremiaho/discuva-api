@@ -2,7 +2,9 @@ import {
   Injectable,
   InternalServerErrorException,
   Logger,
+  UnauthorizedException,
 } from '@nestjs/common';
+import { parseKoraBody } from '../../billing/provider/kora-payment.provider';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import {
   GivingCheckoutParams,
@@ -38,6 +40,10 @@ export class KoraGivingProvider implements IGivingProvider {
         reference: params.reference,
         redirect_url: params.successUrl,
         customer: { email: params.payerEmail, name: params.payerName },
+        ...(params.label && {
+          narration: params.label.slice(0, 100),
+          metadata: { purpose: params.label.slice(0, 100) },
+        }),
       }),
     });
     const json: any = await response.json().catch(() => ({}));
@@ -63,7 +69,9 @@ export class KoraGivingProvider implements IGivingProvider {
     signatureHeader: string,
     credentials: GivingProviderCredentials,
   ): NormalizedGivingEvent {
-    const payload = JSON.parse(rawBody.toString('utf-8'));
+    if (!credentials.secretKey)
+      throw new UnauthorizedException('Korapay is not set up.');
+    const payload = parseKoraBody(rawBody);
     const data = payload.data ?? {};
 
     const expected = createHmac('sha256', credentials.secretKey)
@@ -76,7 +84,7 @@ export class KoraGivingProvider implements IGivingProvider {
       timingSafeEqual(expectedBuf, actualBuf);
 
     if (!valid) {
-      throw new InternalServerErrorException('Invalid Korapay signature.');
+      throw new UnauthorizedException('Invalid Korapay signature.');
     }
 
     const event = payload.event as string;

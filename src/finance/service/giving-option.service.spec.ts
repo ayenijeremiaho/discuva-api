@@ -171,5 +171,21 @@ describe('GivingOptionService', () => {
 
       expect(result.fund).toEqual({ id: 'fund-2' });
     });
+
+    it('clears the fund when fundId is null', async () => {
+      mockGivingOptionRepo.findOne.mockResolvedValue({
+        id: 'go-1',
+        name: 'Offering',
+        description: null,
+        isActive: true,
+        fund: { id: 'fund-1' },
+      });
+      mockGivingOptionRepo.save.mockImplementation((v) => Promise.resolve(v));
+
+      const result = await service.update('go-1', { fundId: null }, mockAdmin);
+
+      expect(result.fund).toBeNull();
+      expect(mockFundRepo.findOne).not.toHaveBeenCalled();
+    });
   });
 });

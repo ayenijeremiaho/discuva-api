@@ -26,7 +26,9 @@ export type CloudinaryFolder =
   | 'form-submissions'
   | 'page-images'
   | 'church-calendar-images'
-  | 'child-photos';
+  | 'child-photos'
+  | 'event-posters'
+  | 'event-ministers';
 
 const FILE_TYPES = ['image', 'video', 'raw'];
 const DELETE_BATCH = 100;

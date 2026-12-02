@@ -12,8 +12,6 @@ import { ALL_CAPABILITY_KEYS } from '../../billing/constant/capability-keys.cons
 import { CreatePlanDto } from '../dto/create-plan.dto';
 import { UpdatePlanDto } from '../dto/update-plan.dto';
 import { CacheService } from '../../utility/service/cache.service';
-import { ClsService } from 'nestjs-cls';
-import { AppClsStore } from '../../tenant/interface/tenant-cls-store.interface';
 import { RELEASED_FEATURES_KEY } from '../../billing/service/plan-feature-resolver.service';
 
 @Injectable()
@@ -24,7 +22,6 @@ export class PlatformPlanService {
     @InjectRepository(Subscription)
     private readonly subscriptionRepo: Repository<Subscription>,
     private readonly cacheService: CacheService,
-    private readonly cls: ClsService<AppClsStore>,
   ) {}
 
   async listPlans(): Promise<Plan[]> {
@@ -83,8 +80,9 @@ export class PlatformPlanService {
       });
       await Promise.all(
         subscriptions.map((s) =>
-          this.cls.runWith({ tenantId: s.tenantId } as AppClsStore, () =>
-            this.cacheService.del(`plan-features:${s.tenantId}`),
+          this.cacheService.delForTenant(
+            s.tenantId,
+            `plan-features:${s.tenantId}`,
           ),
         ),
       );

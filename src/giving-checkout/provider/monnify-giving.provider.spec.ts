@@ -1,4 +1,4 @@
-import { InternalServerErrorException } from '@nestjs/common';
+import { UnauthorizedException } from '@nestjs/common';
 import { createHmac } from 'node:crypto';
 import { MonnifyGivingProvider } from './monnify-giving.provider';
 
@@ -117,7 +117,7 @@ describe('MonnifyGivingProvider', () => {
       });
       expect(() =>
         provider.verifyAndParseWebhook(Buffer.from(body), 'bad', live),
-      ).toThrow(InternalServerErrorException);
+      ).toThrow(UnauthorizedException);
     });
 
     it('reads a paid transaction with channel, fees and card summary', () => {
@@ -185,11 +185,21 @@ describe('MonnifyGivingProvider', () => {
       expect(
         parse(
           event(
-            { paymentReference: 'giving_abc123', paymentStatus: 'REFUNDED' },
+            { transactionReference: 'MNFY|123', refundAmount: 5000 },
             'SUCCESSFUL_REFUND',
           ),
         ),
-      ).toMatchObject({ type: 'charge.failed', providerReference: undefined });
+      ).toMatchObject({
+        type: 'refund.processed',
+        providerTransactionId: 'MNFY|123',
+        refundedMinor: 500000,
+      });
+      expect(
+        parse(event({ transactionReference: 'MNFY|123' }, 'FAILED_REFUND')),
+      ).toMatchObject({
+        type: 'refund.failed',
+        providerTransactionId: 'MNFY|123',
+      });
     });
   });
 });

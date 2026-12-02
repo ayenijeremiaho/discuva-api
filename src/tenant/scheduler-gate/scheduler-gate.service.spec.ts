@@ -1,5 +1,8 @@
 import { Logger } from '@nestjs/common';
-import { SchedulerGateService } from './scheduler-gate.service';
+import {
+  SchedulerGateService,
+  secondsToNextHour,
+} from './scheduler-gate.service';
 import { memoryGateCache } from './scheduler-gate.testing';
 
 const HOUR = 3_600_000;
@@ -191,6 +194,50 @@ describe('SchedulerGateService', () => {
       expect(txHost.withTransaction).not.toHaveBeenCalled();
     });
 
+    it('reads every church marker in one Redis call per tick', async () => {
+      cache.store.set(
+        'scheduler:next-due:event-reminders:t1',
+        Date.now() + 30 * 60_000,
+      );
+      cache.getGlobal.mockClear();
+      const fn = jest.fn().mockResolvedValue(null);
+
+      const result = await gate.forEachDueTenant(
+        'event-reminders',
+        txHost as never,
+        logger,
+        fn,
+      );
+
+      expect(result).toEqual({ succeeded: 1, failed: 0, skipped: 1 });
+      expect(cache.getManyGlobal).toHaveBeenCalledTimes(1);
+      expect(cache.getManyGlobal).toHaveBeenCalledWith([
+        'scheduler:next-due:event-reminders:t1',
+        'scheduler:next-due:event-reminders:t2',
+      ]);
+      expect(cache.getGlobal).not.toHaveBeenCalledWith(
+        expect.stringContaining('next-due'),
+      );
+    });
+
+    it('runs every church if the batch read fails', async () => {
+      cache.getManyGlobal.mockRejectedValueOnce(new Error('redis down'));
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      const fn = jest.fn().mockResolvedValue(null);
+      const result = await gate.forEachDueTenant(
+        'event-reminders',
+        txHost as never,
+        logger,
+        fn,
+      );
+      expect(result).toEqual({ succeeded: 2, failed: 0, skipped: 0 });
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining('Could not read event-reminders markers'),
+      );
+    });
+
     it("a failing church isn't put to sleep, so it's retried next tick, and the rest still run", async () => {
       const fn = jest
         .fn()
@@ -355,5 +402,14 @@ describe('SchedulerGateService', () => {
       // 288 five-minute ticks a day without the gate; with nothing scheduled, one per hour.
       expect(runs).toBe(24);
     });
+  });
+});
+
+describe('secondsToNextHour', () => {
+  it('expires the church list on the hourly tick, never sooner than a minute', () => {
+    const at = (iso: string) => Date.parse(iso);
+    expect(secondsToNextHour(at('2026-11-24T10:00:00Z'))).toBe(3600);
+    expect(secondsToNextHour(at('2026-11-24T10:45:00Z'))).toBe(900);
+    expect(secondsToNextHour(at('2026-11-24T10:59:30Z'))).toBe(60);
   });
 });

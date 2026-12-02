@@ -26,7 +26,9 @@ export type TenantOnboardingEventType =
   | 'PROVISIONING_COMPLETED'
   | 'PROVISIONING_FAILED'
   // Created from a church's Network page as a branch under it.
-  | 'NETWORK_BRANCH_CREATED';
+  | 'NETWORK_BRANCH_CREATED'
+  // A platform admin changed the address while the request waited for approval.
+  | 'ADDRESS_CHANGED';
 
 // Control-plane table — lives in `public`, alongside `tenants` itself. A
 // platform-level audit trail for the onboarding lifecycle, distinct from

@@ -1,4 +1,5 @@
 import { TenantVerificationStatus } from '../../tenant/enum/tenant-verification-status.enum';
+import { DiscoverTermsService } from '../../discover-terms/service/discover-terms.service';
 import {
   ChurchRequestReview,
   ChurchRequestService,
@@ -29,6 +30,7 @@ import { TenantProvisioningService } from '../../tenant/service/tenant-provision
 import { TenantOnboardingStatus } from '../../tenant/enum/tenant-onboarding-status.enum';
 import { TenantOnboardingActorType } from '../../tenant/enum/tenant-onboarding-actor-type.enum';
 import { TenantOnboardingEvent } from '../../tenant/entity/tenant-onboarding-event.entity';
+import { CheckoutService } from '../../billing/service/checkout.service';
 import { CacheService } from '../../utility/service/cache.service';
 import { SessionSurface } from '../../auth/enum/session-surface.enum';
 import { JwtPayload } from '../../auth/interface/auth.interface';
@@ -43,6 +45,13 @@ import { SetModuleRolloutDto } from '../dto/set-module-rollout.dto';
 import { DiscountType } from '../../billing/enum/discount-type.enum';
 import { KNOWN_MODULES } from '../../church-settings/constants/known-modules.constant';
 import { RELEASED_FEATURES_KEY } from '../../billing/service/plan-feature-resolver.service';
+import { OrganisationTypeEnum } from '../../tenant/enum/organisation-type.enum';
+import { ChangeTenantAddressDto } from '../dto/change-tenant-address.dto';
+import {
+  addressFitsType,
+  prefixHint,
+} from '../../tenant/utility/address-prefix';
+import { subdomainToSchemaName } from '../../tenant/utility/schema-name';
 
 export interface TenantAdminContact {
   name: string;
@@ -54,9 +63,11 @@ export interface TenantAdminContact {
 
 export interface TenantWithHealth {
   id: string;
+  discoverTerms?: Awaited<ReturnType<DiscoverTermsService['status']>>;
   verificationStatus: TenantVerificationStatus;
   archivedAt: Date | null;
   subdomain: string;
+  orgType: OrganisationTypeEnum;
   name: string;
   logoUrl: string | null;
   tagline: string | null;
@@ -109,6 +120,8 @@ export interface TenantPage {
 }
 
 // Matches the console's "To verify": an unverified church, or a sign-up waiting for approval.
+const UNDEFINED_TABLE = '42P01';
+const UNIQUE_VIOLATION = '23505';
 const TO_VERIFY = `(t.verification_status = 'PENDING' OR t.onboarding_status = 'AWAITING_APPROVAL')`;
 
 @Injectable()
@@ -139,9 +152,11 @@ export class PlatformTenantService {
     private readonly churchRequests: ChurchRequestService,
     private readonly churchDeletion: ChurchDeletionService,
     private readonly cacheService: CacheService,
+    private readonly billing: CheckoutService,
     private readonly configService: ConfigService,
     private readonly cls: ClsService<AppClsStore>,
     private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
+    private readonly discoverTerms: DiscoverTermsService,
   ) {
     this.tenantJwtService = new JwtService({
       secret: this.configService.get<string>('JWT_SECRET'),
@@ -216,7 +231,12 @@ export class PlatformTenantService {
 
   // One church with live health from its own schema: only when it is opened.
   async getTenant(id: string): Promise<TenantWithHealth> {
-    return this.toHealthShape(await this.findTenantOrThrow(id));
+    const tenant = await this.findTenantOrThrow(id);
+    const [shape, discoverTerms] = await Promise.all([
+      this.toHealthShape(tenant),
+      this.discoverTerms.status(id),
+    ]);
+    return { ...shape, discoverTerms };
   }
 
   // Name search for pickers, and names for ids already chosen; never the whole list.
@@ -337,16 +357,22 @@ export class PlatformTenantService {
       phone_number: string | null;
       role: string | null;
       last_login: Date | null;
-    }[] = await this.dataSource.query(
-      `SELECT m.firstname, m.lastname, m.email, m.phone_number, r.name AS role, ms.last_login
+    }[] = await this.dataSource
+      .query(
+        `SELECT m.firstname, m.lastname, m.email, m.phone_number, r.name AS role, ms.last_login
          FROM "${s}".admins a
          JOIN "${s}".members m ON m.id = a.member_id
          LEFT JOIN "${s}".admin_roles r ON r.id = a.admin_role_id
          LEFT JOIN "${s}".member_sessions ms ON ms.member_id = m.id AND ms.surface = $1
         WHERE a.is_active
         ORDER BY ms.last_login DESC NULLS LAST, m.firstname`,
-      [SessionSurface.ADMIN],
-    );
+        [SessionSurface.ADMIN],
+      )
+      // A church waiting for approval has no tables until it's approved.
+      .catch((err: { code?: string }) => {
+        if (err?.code === UNDEFINED_TABLE) return [];
+        throw err;
+      });
     return rows.map((r) => ({
       name: `${r.firstname} ${r.lastname}`.trim(),
       email: r.email,
@@ -401,6 +427,8 @@ export class PlatformTenantService {
       );
     }
 
+    // The old plan's recurring billing at the payment provider stops with the change.
+    await this.billing.stopBillingForPlanChange(tenant.id, dto.planId);
     let subscription = await this.subscriptionRepo.findOneBy({
       tenantId: tenant.id,
     });
@@ -581,9 +609,7 @@ export class PlatformTenantService {
   // duration of the del() call is the fix; every cache invalidation in this
   // file must go through this rather than calling cacheService.del() bare.
   private async delTenantCache(tenantId: string, key: string): Promise<void> {
-    await this.cls.runWith({ tenantId } as AppClsStore, () =>
-      this.cacheService.del(key),
-    );
+    await this.cacheService.delForTenant(tenantId, key);
   }
 
   private async getModuleRollout(moduleKey: string): Promise<{
@@ -792,6 +818,57 @@ export class PlatformTenantService {
     return this.toHealthShape(tenant);
   }
 
+  // Only before approval: the church has no tables, app or links yet, so the address and schema name just move.
+  async changeAddress(
+    id: string,
+    dto: ChangeTenantAddressDto,
+    actorId: string,
+  ): Promise<{ subdomain: string; notified: boolean }> {
+    const tenant = await this.findTenantOrThrow(id);
+    if (tenant.onboardingStatus !== TenantOnboardingStatus.AWAITING_APPROVAL) {
+      throw new ConflictException(
+        'An address can only change while the request waits for approval.',
+      );
+    }
+    const to = dto.subdomain;
+    const from = tenant.subdomain;
+    if (to === from) return { subdomain: from, notified: false };
+    if (!addressFitsType(to, tenant.orgType)) {
+      throw new BadRequestException(prefixHint(tenant.orgType));
+    }
+    const check = await this.provisioningService.checkSubdomain(to, {
+      orgType: tenant.orgType,
+    });
+    if (!check.available) {
+      throw new ConflictException(
+        check.reason === 'TAKEN'
+          ? 'That address is taken.'
+          : 'That address is reserved. Choose another.',
+      );
+    }
+    try {
+      await this.tenantRepo.update(tenant.id, {
+        subdomain: to,
+        schemaName: subdomainToSchemaName(to),
+      });
+    } catch (err) {
+      if ((err as { code?: string }).code === UNIQUE_VIOLATION) {
+        throw new ConflictException('That address is taken.');
+      }
+      throw err;
+    }
+    await this.provisioningService.recordEvent(
+      tenant.id,
+      'ADDRESS_CHANGED',
+      TenantOnboardingActorType.PLATFORM_ADMIN,
+      { actorId, metadata: { from, to } },
+    );
+    const notified =
+      dto.notify !== false &&
+      this.churchRequests.addressChanged(tenant, from, to);
+    return { subdomain: to, notified };
+  }
+
   // Issues a short-lived, ACCESS-TOKEN-ONLY JWT scoped to this tenant's
   // schema — deliberately not routed through AuthService.adminLogin().
   // First attempt did exactly that and it looked right (same as
@@ -875,6 +952,7 @@ export class PlatformTenantService {
       verificationStatus: tenant.verificationStatus,
       archivedAt: tenant.archivedAt,
       subdomain: tenant.subdomain,
+      orgType: tenant.orgType,
       name: tenant.name,
       logoUrl: tenant.logoUrl,
       tagline: tenant.tagline,

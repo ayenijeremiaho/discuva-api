@@ -1,4 +1,5 @@
 import { ProtectedNameService } from '../../protected-name/protected-name.service';
+import { DiscoverQueueService } from '../../discover/service/discover-queue.service';
 import {
   BadRequestException,
   ConflictException,
@@ -113,6 +114,7 @@ export class ChurchRequestService {
     private readonly utilityService: UtilityService,
     private readonly configService: ConfigService,
     private readonly protectedNames: ProtectedNameService,
+    private readonly discover: DiscoverQueueService,
   ) {}
 
   // A confirmed request can't be replaced by a fresh form.
@@ -336,6 +338,12 @@ export class ChurchRequestService {
     }
     await this.mergeDetails(tenant.id, { decisionNote: note });
     this.verification.clear(tenant.id);
+    if (approved)
+      this.discover
+        .rebuildNow(tenant.id)
+        .catch((err: Error) =>
+          this.logger.warn(`Discover listing not queued: ${err.message}`),
+        );
     const details = detailsOf(tenant);
     const to = details?.adminEmail;
     if (to) {
@@ -353,6 +361,23 @@ export class ChurchRequestService {
         },
       );
     }
+  }
+
+  addressChanged(tenant: Tenant, from: string, to: string): boolean {
+    const email = detailsOf(tenant)?.adminEmail;
+    if (!email) return false;
+    const domain = this.configService.get<string>('APP_BASE_DOMAIN') ?? '';
+    this.utilityService.sendEmailWithTemplate(
+      email,
+      `Your ${tenant.name} address has changed`,
+      'church-address-changed',
+      {
+        organisation_name: tenant.name,
+        old_address: `${from}.${domain}`,
+        new_address: `${to}.${domain}`,
+      },
+    );
+    return true;
   }
 
   // Approving a held church or NGO is its verification, so it gets one review and no second step.

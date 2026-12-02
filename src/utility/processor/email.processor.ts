@@ -24,6 +24,8 @@ import { AppClsStore } from '../../tenant/interface/tenant-cls-store.interface';
 import { TenantJobEnvelope } from '../../tenant/utility/job-envelope';
 import { runInTenantContext } from '../../tenant/utility/run-in-tenant-context';
 import { EmailCredentialResolverService } from '../../communication-provider/service/email-credential-resolver.service';
+import { ConnectionHealthService } from '../../connection-health/service/connection-health.service';
+import { ConnectionKind } from '../../connection-health/connection-health.constants';
 
 export interface EmailAttachment {
   filename: string;
@@ -31,8 +33,13 @@ export interface EmailAttachment {
   encoding: 'base64';
 }
 
+// platform: always Discuva's own mail service (alerts about the church's own email).
+// tenant: only the church's own email account, never Discuva's (tickets and messages to buyers).
+export type EmailRoute = 'platform' | 'tenant';
+
 export interface EmailJobData extends TenantJobEnvelope {
   to: string | string[];
+  route?: EmailRoute;
   cc?: string | string[];
   subject: string;
   html: string;
@@ -78,6 +85,7 @@ export class EmailProcessor {
     private readonly cls: ClsService<AppClsStore>,
     private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
     private readonly usage: NotificationUsageService,
+    private readonly health: ConnectionHealthService,
   ) {
     this.defaultFromAddress =
       this.configService.get<string>('EMAIL_FROM') ??
@@ -101,7 +109,14 @@ export class EmailProcessor {
   private send(job: Job<EmailJobData>): Promise<SendResult> {
     return runInTenantContext(this.cls, this.txHost, job.data, async () => {
       const { to, cc, subject, html, attachments } = job.data;
-      const config = await this.emailCredentialResolverService.resolveConfig();
+      const config =
+        job.data.route === 'platform'
+          ? undefined
+          : await this.emailCredentialResolverService.resolveConfig();
+      if (!config && job.data.route === 'tenant')
+        throw new Error(
+          "No email account connected: this email only goes from the church's own account.",
+        );
 
       const provider = config
         ? this.resolveProvider(config.providerId)
@@ -123,6 +138,11 @@ export class EmailProcessor {
         { from, to, cc, subject, html, attachments },
         config?.credentials,
       );
+      if (config)
+        this.health.succeeded(ConnectionKind.EMAIL, {
+          provider: provider.providerName,
+          label: from,
+        });
       this.logger.debug(
         `Email sent via ${provider.providerName}: "${subject}" to ${Array.isArray(to) ? to.join(', ') : to} (attempt ${job.attemptsMade + 1})`,
       );
@@ -198,6 +218,12 @@ export class EmailProcessor {
   async onFailed(job: Job<EmailJobData>, error: Error): Promise<void> {
     const maxAttempts = job.opts.attempts ?? 1;
     if (job.attemptsMade < maxAttempts) return; // transient failure — Bull will retry
+
+    if (job.data.resolvedSource === 'tenant')
+      this.health.failed(ConnectionKind.EMAIL, error, {
+        tenantId: job.data.tenantId,
+        provider: job.data.resolvedProviderName,
+      });
 
     this.logger.error(
       `Email permanently failed after ${job.attemptsMade} attempts: "${job.data.subject}" to ${Array.isArray(job.data.to) ? job.data.to.join(', ') : job.data.to} — ${error.message}`,
