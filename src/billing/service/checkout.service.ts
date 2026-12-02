@@ -266,6 +266,7 @@ export class CheckoutService {
 
     if (stillWithinPaidPeriod) {
       subscription.cancelAtPeriodEnd = true;
+      subscription.canceledAt = new Date();
       await this.subscriptionRepo.save(subscription);
     } else {
       subscription.planId = await tenantFreePlanId(this.tenantRepo, tenantId);
@@ -494,6 +495,7 @@ export class CheckoutService {
         subscription.billingProviderCustomerId =
           session.providerCustomerId ?? subscription.billingProviderCustomerId;
         subscription.cancelAtPeriodEnd = false;
+        subscription.canceledAt = null;
         subscription.currentPeriodEnd = currentPeriodEnd;
         await manager.save(subscription);
       }
@@ -795,6 +797,7 @@ export class CheckoutService {
     ) {
       subscription.billingProviderSubscriptionId = null;
       subscription.cancelAtPeriodEnd = true;
+      subscription.canceledAt = new Date();
       await this.subscriptionRepo.save(subscription);
       return;
     }

@@ -791,7 +791,11 @@ describe('CheckoutService', () => {
 
       expect(mockProvider.cancelSubscription).toHaveBeenCalledWith('SUB_123');
       expect(mockSubscriptionRepo.save).toHaveBeenCalledWith(
-        expect.objectContaining({ cancelAtPeriodEnd: true, planId: 'pro' }),
+        expect.objectContaining({
+          cancelAtPeriodEnd: true,
+          planId: 'pro',
+          canceledAt: expect.any(Date),
+        }),
       );
     });
 
