@@ -8,6 +8,7 @@ import {
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { Tenant } from '../../tenant/entity/tenant.entity';
+import { TenantOnboardingStatus } from '../../tenant/enum/tenant-onboarding-status.enum';
 import { PlatformSettingsService } from '../../platform-admin/service/platform-settings.service';
 import { PlatformSettingKey } from '../../platform-admin/enum/platform-setting-key.enum';
 import { PlatformAdminSecurityEvent } from '../../platform-admin/entity/platform-admin-security-event.entity';
@@ -171,11 +172,7 @@ export class CreditAdminService {
       throw new BadRequestException('Enter a whole number of credits.');
     if (reason.trim().length < 10)
       throw new BadRequestException('Write the reason for the change.');
-    const tenant = await this.tenantRepo.findOne({
-      where: { id: tenantId },
-      select: { id: true },
-    });
-    if (!tenant) throw new NotFoundException('Church not found.');
+    await this.assertAdjustable(tenantId);
     const above = await this.settings.getNumber(
       PlatformSettingKey.CREDIT_ADJUST_APPROVAL_ABOVE,
     );
@@ -233,7 +230,25 @@ export class CreditAdminService {
       await this.log(actorId, `declined credit adjustment ${adjustment.id}`);
       return { ...adjustment, status: AdjustmentStatus.DECLINED };
     }
+    await this.assertAdjustable(adjustment.tenantId);
     return this.apply(adjustment, actorId);
+  }
+
+  // A suspended church or an unfinished sign-up can't spend credits, so none are added or taken.
+  private async assertAdjustable(tenantId: string): Promise<void> {
+    const tenant = await this.tenantRepo.findOne({
+      where: { id: tenantId },
+      select: { id: true, isActive: true, onboardingStatus: true },
+    });
+    if (!tenant) throw new NotFoundException('Church not found.');
+    if (tenant.onboardingStatus !== TenantOnboardingStatus.ACTIVE)
+      throw new ConflictException(
+        'Credits can be adjusted once this church is set up.',
+      );
+    if (!tenant.isActive)
+      throw new ConflictException(
+        'Credits can be adjusted while the church is active.',
+      );
   }
 
   private async apply(adjustment: CreditAdjustment, actorId: string) {

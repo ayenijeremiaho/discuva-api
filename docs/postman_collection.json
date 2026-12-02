@@ -4654,7 +4654,7 @@
                 "adjustments"
               ]
             },
-            "description": "credits:adjust. Above the approval setting it waits for a second staff member. `kind`: `paid` (default) or `promo` (welcome/free credits). A negative amount takes back only what is left of that kind: the response's `appliedAmount` is what was really removed and `short` is how many were already spent; 409 when none of that kind is left.",
+            "description": "credits:adjust. Above the approval setting it waits for a second staff member. `kind`: `paid` (default) or `promo` (welcome/free credits). A negative amount takes back only what is left of that kind: the response's `appliedAmount` is what was really removed and `short` is how many were already spent; 409 when none of that kind is left. Refused with 409 for a suspended church or a sign-up that is not set up.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"tenantId\": \"{{platformTenantId}}\",\n  \"amount\": 20,\n  \"reason\": \"Goodwill after an outage\",\n  \"kind\": \"paid\"\n}"
