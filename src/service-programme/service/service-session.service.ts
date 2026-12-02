@@ -103,6 +103,9 @@ export interface MyLiveSlotStatus {
   hasPassed: boolean;
   // null when it's already my turn, or my slot has already passed
   estimatedSecondsUntilMyTurn: number | null;
+  // While it's my turn: time left on the live clock (negative once over), counting added time and pauses.
+  myRemainingSeconds: number | null;
+  isPaused: boolean;
   runningOrder: EffectiveSessionSlot[];
 }
 
@@ -1819,6 +1822,15 @@ export class ServiceSessionService {
       isMyTurnNow,
       hasPassed,
       estimatedSecondsUntilMyTurn,
+      myRemainingSeconds: isMyTurnNow
+        ? Math.round(
+            (mySlot.adjustedAllocatedMinutes ??
+              mySlot.programmeSlot.allocatedMinutes) *
+              60 -
+              this.calcElapsed(anchor, Date.now()),
+          )
+        : null,
+      isPaused: anchor.isPaused,
       runningOrder: withEffectiveSessionSlots(sessionSlots),
     };
   }

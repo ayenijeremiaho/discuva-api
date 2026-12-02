@@ -1443,6 +1443,36 @@ describe('ServiceSessionService', () => {
       expect(result.estimatedSecondsUntilMyTurn).toBeNull();
     });
 
+    it("counts added time and pauses in the speaker's time left", async () => {
+      mockSessionRepo.findOne.mockResolvedValue({
+        ...mockSession,
+        sessionSlots: [
+          buildSlot({
+            position: 0,
+            programmeSlot: {
+              ...buildSlot({}).programmeSlot,
+              member: { id: 'member-1' },
+            },
+          }),
+        ],
+      });
+      const pausedAt = Date.now();
+      // Paused after 4 of 10 minutes: 6 minutes left, and it stays there while paused.
+      mockCacheService.get.mockResolvedValue({
+        ...liveAnchor,
+        currentSlotPosition: 0,
+        slotStartedAt: pausedAt - 240_000,
+        slotBaseSeconds: 0,
+        isPaused: true,
+        pausedAt,
+      });
+
+      const result = await service.getMyLiveStatus('SVC-ABC123', 'member-1');
+
+      expect(result.myRemainingSeconds).toBe(360);
+      expect(result.isPaused).toBe(true);
+    });
+
     it('matches a member through their department, and says so', async () => {
       mockDepartmentAccessService.findDepartmentIdsForMember.mockResolvedValueOnce(
         ['dept-choir'],
