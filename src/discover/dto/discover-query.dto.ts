@@ -16,7 +16,10 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
-import type { DiscoverType } from '../service/discover-public.service';
+import {
+  NEAR_KM_CHOICES,
+  type DiscoverType,
+} from '../service/discover-public.service';
 
 const TYPES: DiscoverType[] = ['church', 'group'];
 
@@ -39,6 +42,11 @@ export class DiscoverSearchDto {
   @Type(() => Number)
   @IsLongitude()
   lng?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsIn([...NEAR_KM_CHOICES])
+  km?: number;
 
   @IsOptional()
   @Type(() => Number)
@@ -85,6 +93,11 @@ export class DiscoverEventsDto {
   @Type(() => Number)
   @IsLongitude()
   lng?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsIn([...NEAR_KM_CHOICES])
+  km?: number;
 
   // The visitor's own window (Today, This weekend…), worked out in their time zone.
   @IsOptional()

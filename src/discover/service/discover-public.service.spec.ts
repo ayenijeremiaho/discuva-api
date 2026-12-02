@@ -219,6 +219,20 @@ describe('DiscoverPublicService', () => {
     expect(res.data[0]).not.toHaveProperty('tenantId');
   });
 
+  it('keeps near me inside the chosen circle, 100 km unless told', async () => {
+    await service.search({ lat: 6.6, lng: 3.35 });
+    expect(qb.andWhere).toHaveBeenCalledWith(
+      expect.stringContaining('<= :nearKm'),
+      expect.objectContaining({ nearKm: 100, lat: 6.6, lng: 3.35 }),
+    );
+    qb.andWhere.mockClear();
+    await service.search({ lat: 6.6, lng: 3.35, km: 25 });
+    expect(qb.andWhere).toHaveBeenCalledWith(
+      expect.stringContaining('<= :nearKm'),
+      expect.objectContaining({ nearKm: 25 }),
+    );
+  });
+
   it('caches a search for five minutes', async () => {
     await service.search({ q: 'grace' });
     await service.search({ q: 'grace' });
@@ -322,6 +336,14 @@ describe('DiscoverPublicService', () => {
           from: new Date('2026-11-20T00:00:00Z'),
           to: new Date('2027-01-21T00:00:00Z'),
         },
+      );
+    });
+
+    it('searches events within the chosen distance', async () => {
+      await service.events({ lat: 6.6, lng: 3.35, km: 10 });
+      expect(eqb.andWhere).toHaveBeenCalledWith(
+        expect.stringContaining('e.latitude'),
+        expect.objectContaining({ nearKm: 10 }),
       );
     });
 
