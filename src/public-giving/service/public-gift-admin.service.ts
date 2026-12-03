@@ -28,16 +28,20 @@ import {
 } from '../dto/public-giving.dto';
 import { PublicGiftStatus, settingsCacheKey } from '../public-giving.constants';
 import { TenantCurrencyService } from '../../utility/service/tenant-currency.service';
+import { formatInTimeZone, fromZonedTime } from 'date-fns-tz';
 
-const monthRange = (month?: string) => {
+// Months run midnight to midnight in the church's own timezone, not UTC.
+export const monthRange = (month: string | undefined, timeZone: string) => {
   const m = /^\d{4}-\d{2}$/.test(month ?? '')
     ? month!
-    : new Date().toISOString().slice(0, 7);
+    : formatInTimeZone(new Date(), timeZone, 'yyyy-MM');
   const [y, mo] = m.split('-').map(Number);
+  const next =
+    mo === 12 ? `${y + 1}-01` : `${y}-${String(mo + 1).padStart(2, '0')}`;
   return {
     month: m,
-    from: new Date(Date.UTC(y, mo - 1, 1)),
-    to: new Date(Date.UTC(y, mo, 1)),
+    from: fromZonedTime(`${m}-01T00:00:00`, timeZone),
+    to: fromZonedTime(`${next}-01T00:00:00`, timeZone),
   };
 };
 
@@ -139,7 +143,7 @@ export class PublicGiftAdminService {
   }
 
   async list(q: PublicGiftsQueryDto) {
-    const { month, from, to } = monthRange(q.month);
+    const { month, from, to } = monthRange(q.month, await this.timeZone());
     const page = q.page ?? 1;
     const limit = q.limit ?? 20;
     const [[items, total], [totals]] = await Promise.all([
@@ -168,7 +172,7 @@ export class PublicGiftAdminService {
   }
 
   async csv(month?: string): Promise<string> {
-    const { from, to } = monthRange(month);
+    const { from, to } = monthRange(month, await this.timeZone());
     const rows = await this.paidQb(from, to)
       .leftJoinAndSelect('g.givingOption', 'o')
       .leftJoinAndSelect('g.linkedMember', 'm')
@@ -282,6 +286,14 @@ export class PublicGiftAdminService {
       metadata: { memberId: gift.linkedMemberId },
     });
     return { linkedMember: null };
+  }
+
+  private async timeZone(): Promise<string> {
+    const t = await this.tenantRepo.findOne({
+      where: { id: this.cls.get('tenantId') },
+      select: { id: true, timezone: true },
+    });
+    return t?.timezone || 'UTC';
   }
 
   private paidQb(from: Date, to: Date) {
