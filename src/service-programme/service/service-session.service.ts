@@ -1107,8 +1107,8 @@ export class ServiceSessionService {
     const session = await this.getSessionOrThrow(sessionCode);
     const now = Date.now();
 
-    const elapsed = this.calcElapsed(anchor, now);
-    const newElapsed = Math.max(0, elapsed - deltaSeconds);
+    // Unclamped so added time beyond what has elapsed is kept; time left = allocated - elapsed.
+    const newElapsed = this.calcRawElapsed(anchor, now) - deltaSeconds;
 
     const newAnchor: SessionAnchor = anchor.isPaused
       ? { ...anchor, slotBaseSeconds: newElapsed }
@@ -1793,7 +1793,7 @@ export class ServiceSessionService {
         const currentAllocatedSeconds =
           (currentSlot.adjustedAllocatedMinutes ??
             currentSlot.programmeSlot.allocatedMinutes) * 60;
-        const elapsed = this.calcElapsed(anchor, Date.now());
+        const elapsed = this.calcRawElapsed(anchor, Date.now());
         const remainingCurrent = Math.max(0, currentAllocatedSeconds - elapsed);
 
         const between = sessionSlots.filter(
@@ -1827,7 +1827,7 @@ export class ServiceSessionService {
             (mySlot.adjustedAllocatedMinutes ??
               mySlot.programmeSlot.allocatedMinutes) *
               60 -
-              this.calcElapsed(anchor, Date.now()),
+              this.calcRawElapsed(anchor, Date.now()),
           )
         : null,
       isPaused: anchor.isPaused,
@@ -2701,12 +2701,14 @@ export class ServiceSessionService {
   }
 
   private calcElapsed(anchor: SessionAnchor, nowMs: number): number {
-    const base =
-      anchor.isPaused && anchor.pausedAt
-        ? anchor.slotBaseSeconds +
-          (anchor.pausedAt - anchor.slotStartedAt) / 1000
-        : anchor.slotBaseSeconds + (nowMs - anchor.slotStartedAt) / 1000;
-    return Math.max(0, base);
+    return Math.max(0, this.calcRawElapsed(anchor, nowMs));
+  }
+
+  // Negative once more time was added than had elapsed.
+  private calcRawElapsed(anchor: SessionAnchor, nowMs: number): number {
+    return anchor.isPaused && anchor.pausedAt
+      ? anchor.slotBaseSeconds + (anchor.pausedAt - anchor.slotStartedAt) / 1000
+      : anchor.slotBaseSeconds + (nowMs - anchor.slotStartedAt) / 1000;
   }
 
   private stateKey(sessionCode: string): string {
