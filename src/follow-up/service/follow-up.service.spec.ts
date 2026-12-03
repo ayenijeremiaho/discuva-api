@@ -1752,6 +1752,21 @@ describe('FollowUpService', () => {
       expect(result.linkedConvert).toBeNull();
     });
 
+    it('dates the initial visit by the day they visited, not when the card was typed in', async () => {
+      mockFirstTimerRepo.findOne.mockResolvedValueOnce({
+        id: 'ft-1',
+        createdAt: new Date('2026-01-20T09:00:00Z'),
+        visitedOn: '2026-01-04',
+        visits: [],
+      });
+      mockSundaySchoolAttendanceRepo.find.mockResolvedValueOnce([]);
+
+      const result = await service.getFirstTimerDetail('ft-1');
+
+      const initial = result.timeline.find((t) => t.source === 'INITIAL_VISIT');
+      expect(initial?.occurredAt).toEqual(new Date('2026-01-04T12:00:00Z'));
+    });
+
     it("puts a linked convert's outreach history first without counting it as visits", async () => {
       mockFirstTimerRepo.findOne.mockResolvedValueOnce({
         id: 'ft-1',

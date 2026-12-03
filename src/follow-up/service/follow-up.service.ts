@@ -338,7 +338,10 @@ export class FollowUpService {
       {
         source: 'INITIAL_VISIT' as const,
         label: firstTimer.visitedEvent?.name ?? 'Initial visit',
-        occurredAt: firstTimer.createdAt,
+        // Midday UTC keeps the visit's calendar day in any timezone.
+        occurredAt: firstTimer.visitedOn
+          ? new Date(`${firstTimer.visitedOn}T12:00:00Z`)
+          : firstTimer.createdAt,
       },
       ...(firstTimer.visits ?? []).map((v) => ({
         source: 'LOGGED_VISIT' as const,
