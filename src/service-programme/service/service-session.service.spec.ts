@@ -1881,15 +1881,22 @@ describe('ServiceSessionService', () => {
       expect(newAnchor.slotBaseSeconds).toBeCloseTo(20, 0);
     });
 
-    it('clamps elapsed time to zero when the delta exceeds it', async () => {
-      mockCacheService.get.mockResolvedValue(liveAnchor);
-      const newAnchor = await service.adjustTime(
-        'SVC-ABC123',
-        1000,
-        'member-1',
-      );
-
-      expect(newAnchor.slotBaseSeconds).toBe(0);
+    it('keeps the full added time when it exceeds the time elapsed', async () => {
+      const fixedNow = liveAnchor.slotStartedAt + 18_000;
+      const nowSpy = jest.spyOn(Date, 'now').mockReturnValue(fixedNow);
+      try {
+        mockCacheService.get.mockResolvedValue(liveAnchor);
+        const newAnchor = await service.adjustTime(
+          'SVC-ABC123',
+          300,
+          'member-1',
+        );
+        expect(newAnchor.slotBaseSeconds).toBe(
+          liveAnchor.slotBaseSeconds + 18 - 300,
+        );
+      } finally {
+        nowSpy.mockRestore();
+      }
     });
   });
 
