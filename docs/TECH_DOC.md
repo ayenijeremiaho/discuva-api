@@ -1772,6 +1772,8 @@ Always restricted to `ACTIVE` members with a non-null `phoneNumber`, further fil
 `resolvePhoneNumbers` takes a plain `{ audience, departmentId?, targetMemberId?, groupId?, classId? }` target rather than an
 `Announcement` entity, so it's reusable outside the announcement-creation flow — see `sendSmsBroadcast` below.
 
+**Create response carries the author's name:** `POST /announcements` returns `author` as `{ id, firstname, lastname }` (loaded after save; only those three fields), so the admin feed can show "By <name>" for the item it prepends without a refetch.
+
 **SMS-only broadcast (`POST /announcements/sms-broadcast`), no announcement created:** For sending a text blast to an
 audience without publishing anything to the in-app feed. Guarded solely by `SMS_SEND` (not `ANNOUNCEMENTS_WRITE` —
 an admin with SMS access but no announcement-authoring access can use this). Body: `SendSmsBroadcastDto` —

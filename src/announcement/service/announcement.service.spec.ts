@@ -85,6 +85,7 @@ const mockAnnouncementRepo = {
   remove: jest.fn(),
   update: jest.fn(),
   createQueryBuilder: jest.fn(),
+  manager: { findOne: jest.fn().mockResolvedValue(null) },
 };
 
 const mockReactionRepo = {
@@ -192,6 +193,37 @@ describe('AnnouncementService', () => {
       expect(createCall.publishedAt.getTime()).toBeGreaterThanOrEqual(
         before.getTime(),
       );
+    });
+
+    it("returns the author's name so the feed can show who sent it", async () => {
+      const announcement = {
+        id: 'ann-1',
+        title: 'T',
+        author: { id: 'member-1' },
+      };
+      mockAnnouncementRepo.create.mockReturnValue(announcement);
+      mockAnnouncementRepo.save.mockResolvedValue(announcement);
+      mockAnnouncementRepo.manager.findOne.mockResolvedValueOnce({
+        id: 'member-1',
+        firstname: 'Grace',
+        lastname: 'Okon',
+      });
+
+      const result = await service.create(
+        {
+          title: 'T',
+          body: 'B',
+          audience: AnnouncementAudienceEnum.ALL,
+        } as never,
+        'member-1',
+        noSmsAdmin,
+      );
+
+      expect(result.author).toEqual({
+        id: 'member-1',
+        firstname: 'Grace',
+        lastname: 'Okon',
+      });
     });
 
     it('should save announcement for DEPARTMENT audience when departmentId is provided', async () => {
