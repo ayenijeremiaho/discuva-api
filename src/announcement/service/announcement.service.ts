@@ -163,7 +163,13 @@ export class AnnouncementService {
       ? await this.dispatchSms(saved)
       : undefined;
 
-    return smsDispatch ? { ...saved, smsDispatch } : saved;
+    // The saved entity only holds the author's id; the feed shows "By <name>" from this response.
+    const author = await this.announcementRepo.manager.findOne(Member, {
+      where: { id: authorId },
+      select: { id: true, firstname: true, lastname: true },
+    });
+    const result = { ...saved, author: author ?? saved.author };
+    return smsDispatch ? { ...result, smsDispatch } : result;
   }
 
   // Resolves and pushes to every audience type, not just GROUP — previously
