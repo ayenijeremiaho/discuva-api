@@ -18,6 +18,7 @@ import { TitheDisputeRecord } from '../entity/tithe-dispute-record.entity';
 import { Member } from '../../member/entity/member.entity';
 import { GivingOption } from '../../finance/entity/giving-option.entity';
 import { TitheBatchStatus } from '../enum/tithe.enum';
+import { TitheSource } from '../../finance/enum/finance.enum';
 import { AppClsStore } from '../../tenant/interface/tenant-cls-store.interface';
 import { TenantJobEnvelope } from '../../tenant/utility/job-envelope';
 import { runInTenantContext } from '../../tenant/utility/run-in-tenant-context';
@@ -142,6 +143,7 @@ export class TitheProcessor {
             manager.create(TitheRecord, {
               member: { id: member.id },
               batch: { id: batchId },
+              source: TitheSource.BULK_UPLOAD,
               amount: row.amount,
               paymentDate: row.paymentDate,
               reference: row.reference ?? null,

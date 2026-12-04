@@ -627,6 +627,7 @@ export class TitheService {
       this.recordRepo.create({
         member: { id: dispute.member.id },
         batch: { id: dispute.batch.id },
+        source: TitheSource.BULK_UPLOAD,
         amount: dispute.amount,
         paymentDate: dispute.paymentDate,
         reference: dispute.reference,

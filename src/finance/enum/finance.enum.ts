@@ -152,6 +152,7 @@ export enum ReconciliationRowStatus {
 export enum TitheSource {
   MANUAL_PROOF = 'MANUAL_PROOF',
   PAYMENT_GATEWAY = 'PAYMENT_GATEWAY',
+  BULK_UPLOAD = 'BULK_UPLOAD',
 }
 
 export enum AmountConvention {
