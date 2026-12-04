@@ -1,6 +1,9 @@
 import { ConflictException } from '@nestjs/common';
 import { BadRequestException } from '@nestjs/common';
-import { PublicGiftAdminService } from './public-gift-admin.service';
+import {
+  PublicGiftAdminService,
+  monthRange,
+} from './public-gift-admin.service';
 import { PublicGiftStatus } from '../public-giving.constants';
 import { mockDiscoverTerms } from '../../discover-terms/testing/discover-terms.mock';
 
@@ -161,5 +164,19 @@ describe('PublicGiftAdminService', () => {
       showPublic: true,
     });
     expect(cache.delGlobal).toHaveBeenCalledWith('public-giving:settings:t1');
+  });
+});
+
+describe('monthRange', () => {
+  it("runs from midnight to midnight in the church's timezone", () => {
+    const { from, to } = monthRange('2026-12', 'Africa/Lagos');
+    expect(from.toISOString()).toBe('2026-11-30T23:00:00.000Z');
+    expect(to.toISOString()).toBe('2026-12-31T23:00:00.000Z');
+  });
+
+  it('rolls December over into January', () => {
+    expect(monthRange('2026-12', 'UTC').to.toISOString()).toBe(
+      '2027-01-01T00:00:00.000Z',
+    );
   });
 });
