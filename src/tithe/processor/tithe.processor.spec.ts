@@ -80,7 +80,10 @@ describe('TitheProcessor', () => {
 
     expect(mockManager.create).toHaveBeenCalledWith(
       TitheRecord,
-      expect.objectContaining({ givingOption: { id: 'go-tithe' } }),
+      expect.objectContaining({
+        givingOption: { id: 'go-tithe' },
+        source: 'BULK_UPLOAD',
+      }),
     );
   });
 

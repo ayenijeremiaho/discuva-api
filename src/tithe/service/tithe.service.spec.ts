@@ -567,6 +567,9 @@ describe('TitheService', () => {
       await service.approveDispute('disp-1', mockAdmin);
 
       expect(mockRecordRepo.save).toHaveBeenCalled();
+      expect(mockRecordRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({ source: 'BULK_UPLOAD' }),
+      );
       expect(mockDisputeRepo.save).toHaveBeenCalledWith(
         expect.objectContaining({
           status: TitheDisputeStatus.CONFIRMED_VALID,
